@@ -453,8 +453,8 @@ String rootXml = bundle.documents().get(bundle.rootDocument());
 // Encode strings as UTF-8 when saving them. The exporter performs no external writes.
 ```
 
-The default is **DMN 1.6**. The overload accepting `DmnVersion` currently supports only
-`DMN_1_6`; every other enum value fails with `DmnIrExportException.Category.UNSUPPORTED_VERSION`.
+The default is **DMN 1.6**. The overload accepting `DmnVersion` supports
+`DMN_1_3`, `DMN_1_5`, and `DMN_1_6`; every other enum value fails with `DmnIrExportException.Category.UNSUPPORTED_VERSION`.
 This does not change `DmnWriter`'s existing 1.5 fallback default for other callers.
 
 The exporter consumes only the verified artifact and derives source declarations and FEEL

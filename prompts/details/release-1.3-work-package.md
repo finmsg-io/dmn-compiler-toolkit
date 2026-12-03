@@ -1,6 +1,6 @@
 # Release 1.3.0 work package — Dependable authoring, artifact compatibility, and release verification
 
-Date: 2026-12-03. Status: draft — ready for `R13-00` baseline inventory and contract review.
+Date: 2026-12-03. Status: active — `R13-00` baseline inventory, CI verification, and doc/ideation reconciliation complete; next gate is `R13-01` (DMNIR `v1` compatibility & canonical-wire SHA-256 contract).
 Delivery owner: unassigned.
 Accepted representation architecture: [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0018](../../docs/architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) (Protobuf schema evolution), and [ADR-0025](../../docs/architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) (persistence boundary).
 Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26). No product version or code is changed by this planning document.
@@ -241,3 +241,39 @@ These workstreams may proceed in parallel using pinned `1.2.0`/`1.3.0` artifacts
 Read `prompts/actual-task.md`, `prompts/generall-prompt.md`, `prompts/details/guardrails.md`, this work package (`prompts/details/release-1.3-work-package.md`), `docs/architecture/chapters/02-Architecture Principles.md`, and ADRs `0012`, `0018`, `0025`, and `0026`.
 
 Start with **`R13-00`** (baseline inventory, CI run verification, and documentation/ideation reconciliation) and **`R13-01`** (DMNIR `v1` compatibility matrix and canonical-wire SHA-256 specification). Do not freeze `dmnir/v1` or wire format-on-save into VS Code before completing their prerequisite contract gates (`R13-01` and `R13-03`/`R13-04`). Keep `IDEA-021` (native CLI) and `IDEA-016` (cross-provider benchmarks) off the `1.3.0` critical path, treat unmeasured performance numbers as hypotheses, and do not publish externally without explicit authorization.
+
+---
+
+## 11. `R13-00` baseline inventory and reconciliation — 2026-12-03
+
+Status: **complete** (local uncommitted changes on `feature/release-1.3` and `dmn-compiler-toolkit-ideation`).
+
+### Verified baseline & local toolchains
+- **Branch / HEAD:** `feature/release-1.3` at `f1eb8e894bdc93b1bbe5b193c5710a1db5fa6af2` (branched from `v1.2.0` / `main` at `c7091ce3b4c24f4b4709ecaa34d7f25ac9b8b68d`).
+- **Java:** OpenJDK `25.0.2` (Zulu `25.32+21-CA`, Windows 11 `amd64`).
+- **Maven:** Apache Maven `3.9.12` (`C:\10-tools\apache-maven-3.9.12\bin\mvn.cmd`).
+- **Rust:** `rustc 1.99.1`, `cargo 1.99.1`.
+- **Python:** `3.11.1`.
+
+### Verified GitHub Actions CI run status (`gh run list`)
+- **`v1.2.0` / `main` (`c7091ce3b4c24f4b4709ecaa34d7f25ac9b8b68d`, 2026-11-26):**
+  - `Maven CI` (`main`, run `45901354947`): `success`
+  - `Rust artifact parity` (`main`, run `45901354907`; `v1.2.0`, run `45901363194`): `success`
+  - `Deploy Documentation` (`main`, run `45901355016`): `success`
+  - `Publish Maven release` (`v1.2.0`, run `45901363182`): `success`
+- **`feature/release-1.3` (`f1eb8e894bdc93b1bbe5b193c5710a1db5fa6af2`, 2026-12-03):**
+  - `Maven CI` (run `47183638157`): triggered on push (`in_progress` at check time).
+
+### Reconciled documentation & ideation files
+- `dmn-compiler-toolkit`:
+  - `SECURITY.md` — updated active supported line to `1.2.x` and aligned security boundary wording with `dmn-ir-codec` and default-deny external Java policy.
+  - `docs/dmnir.md` — fixed `DmnIrScalarDmnExporter` overload note to reflect verified `DMN_1_3`, `DMN_1_5`, and `DMN_1_6` support (verified against `DmnIrScalarDmnExporter.java` lines 362–368).
+  - `docs/todos/index.md` — refreshed review date (`2026-12-03`), recorded `1.2.0` milestone, added `1.2.0` reactor/standalone modules (`dmn-ir-protobuf`, `dmn-ir-codec`, `dmn-frontend-dsl`, `dmn-tck`, `dmn-generator-rust`), and updated future initiatives.
+- `dmn-compiler-toolkit-ideation`:
+  - `README.md` — updated index range from `IDEA-001 through IDEA-020` to `IDEA-001 through IDEA-021`.
+  - `doc/index.md` — reconciled statuses for `IDEA-001`, `IDEA-003`, `IDEA-004`, `IDEA-009`, `IDEA-010`, `IDEA-015`, `IDEA-016`, and `IDEA-021` against `1.2.0` reality and `1.3.0`/`1.4.0` plans.
+
+### Verification evidence
+- `python tools/verify_documentation.py` — **exit 0** (15 reactor modules verified; Spark checkpoint matches 3,407 unique native passing outcomes; 71 maintained pages and all navigation targets checked).
+- `python -m unittest discover -s tools/tests -v` — **exit 0** (`Ran 73 tests in 20.858s — OK`).
+- `mkdocs build --strict` — **exit 0** (`Documentation built in 16.58 seconds`).

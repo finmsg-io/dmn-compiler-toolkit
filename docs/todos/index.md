@@ -1,6 +1,6 @@
 # Module TODOs and active backlog
 
-Last reviewed: 2026-10-29
+Last reviewed: 2026-12-03
 
 Module delivery status records the implemented foundation, not completion of all
 security, correctness, operational or documentation work. Spark SQL and gRPC are
@@ -26,6 +26,15 @@ initiative has not been accepted for implementation. `done` applies only to the
 named deliverable with evidence. The former `ready` label is not proof of delivery.
 
 ## Completed milestones and continuing boundaries
+
+- Release `1.2.0` delivered (2026-11-26): **3,407/3,407 (100.00%)** pinned official TCK parity
+  (revision `5cd912f281831bc535e710aba435e16de198028a`) across all 7 execution backends
+  (Portable DMNIR Java, Standalone Rust, Java Interpreter, Direct Generated Java, Native Spark SQL
+  with 0 fallback, Generic gRPC, and Typed gRPC), portable structured DMNIR (`dmn-ir-protobuf`,
+  `dmn-ir-codec`, schemas `0.0`–`0.11`), artifact-only DMN 1.3/1.5/1.6 XML regeneration
+  (10,221/10,221 round-trip executions), and the `.decision` DSL + CLI (`dmn-frontend-dsl`,
+  `dmn-compiler-1.2.0-cli.jar`). Stable DMNIR `v1` wire compatibility, canonical-wire hashing,
+  DSL source spans/comment-preserving formatting, and VS Code/LSP support remain open for `1.3.0`.
 
 Surefire shutdown cleanup is complete: full interpreter, Spark and typed gRPC TCK
 runs each passed all 3,391 cases and exited cleanly under the final reporting
@@ -87,32 +96,33 @@ records the cause, retained diagnostics and final typed rerun.
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
 | `dmn-protobuf` | Semantic model and bindings | [Module scope](dmn-protobuf.md) |
+| `dmn-ir-protobuf` | Portable structured DMNIR schema (`0.0`–`0.11`) | `v1` wire compatibility contract and canonical-wire hashing (1.3.0) |
+| `dmn-ir-codec` | Bounded wire decoding and semantic graph verification | `v1` compatibility matrix and retained-1.2 fixture checks (1.3.0) |
 | `dmn-frontend-xml` | Supported-subset reader/writer | [Deferred model scope](dmn-frontend-xml.md) |
+| `dmn-frontend-dsl` | ANTLR4 `.decision` DSL parser, formatter, and lowerer | Full `SourceSpan` propagation and comment-preserving formatting (1.3.0) |
 | `dmn-feel-parser` | FEEL parsing and bounded hostile-input tests | [Continuous fuzzing](dmn-feel-parser.md) |
 | `dmn-semantic-analysis` | Semantic validation | [Module scope](dmn-semantic-analysis.md); rejection audit above |
 | `dmn-runtime-ir` | Runtime IR contracts and lowering | [Future P20 dependency](dmn-runtime-ir.md) |
 | `dmn-runtime` | Process-local interpreter | [Module scope](dmn-runtime.md); HARD-01 and concurrency follow-up above |
 | `dmn-optimizer` | Optimization passes | [Module scope](dmn-optimizer.md); external-call policy must cover folding |
-| `dmn-compiler` | Compilation facade and linking | [P20 proposal owner](dmn-compiler.md); cross-module hardening above |
-| `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 remains open |
+| `dmn-compiler` | Compilation facade, DMNIR producer/exporter, and CLI | [P20 proposal owner](dmn-compiler.md); structured CLI diagnostics and cross-module hardening |
+| `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 verified |
 | `dmn-generator-sparksql` | Generator, hybrid bridge and native executable-TCK milestone | [Current scope and extensions](dmn-generator-sparksql.md) |
 | `dmn-grpc` | Contract, adapter generation and integration tests | [Module scope](dmn-grpc.md); deployment responsibility investigation above |
 | `dmn-smoke-test` | Local external-consumer verification | [Published-package verification](dmn-smoke-test.md) |
 
-## Opt-in verification, benchmark and sample modules
+## Opt-in verification, benchmark, sample, and standalone modules
 
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
+| `dmn-tck` | Pre-compiled `.dmnir` TCK archive (151 artifacts, 3,407 cases) | Retained-artifact compatibility fixtures for `v1` (1.3.0) |
 | `dmn-tck-runner` | Official runner and accounting | [Ratchet, timeout and rejection work](dmn-tck-runner.md) |
+| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,407/3,407 TCK) | Versioned external consumer distribution and `v1` digest parity (1.3.0) |
 | `dmn-benchmarks` | Benchmark suite and summarization | [CI monitoring](dmn-benchmarks.md) |
 | `dmn-models` | Sample models and streaming ingestion helpers | [Module scope](dmn-models.md) |
 
 ## Proposed future initiatives
 
-- **P20: cross-language code generation** (Rust/Go/C++): one proposal owned by
-  [the compiler backlog](dmn-compiler.md), with Java-generator and Runtime-IR
-  dependencies linked there. Do not count the three module entries as three
-  separate approved deliveries or promise zero-GC behavior without evidence.
-- Authoring DSL/LSP/CLI, optimized-IR XML synthesis, Spark streaming integration
-  and comparative Spark benchmarks remain [roadmap](../roadmap.md) work. Revalidate
-  their scope and evidence before assigning implementation priority.
+- **P20: additional cross-language code generation** (Go/C++/Wasm): Rust is delivered in `1.2.0` (`dmn-generator-rust`); Go, C++, and Wasm remain deferred proposals owned by [the compiler backlog](dmn-compiler.md). Do not promise zero-GC or latency targets without reproducible evidence.
+- **LSP/VS Code extension, DMNIR `v1` stabilization, and external-consumer gates**: scoped in `prompts/details/release-1.3-work-package.md` and [roadmap](../roadmap.md).
+- **Spark streaming integration and comparative benchmarks**: remain [roadmap](../roadmap.md) work (targeted for `1.4.0`). Revalidate scope and evidence before assigning implementation priority.
