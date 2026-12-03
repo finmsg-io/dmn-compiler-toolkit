@@ -1,6 +1,6 @@
 # Release 1.3.0 work package — Dependable authoring, artifact compatibility, and release verification
 
-Date: 2026-12-03. Status: active — `R13-00` baseline inventory, CI verification, and doc/ideation reconciliation complete; next gate is `R13-01` (DMNIR `v1` compatibility & canonical-wire SHA-256 contract).
+Date: 2026-12-03. Status: active — `R13-00` and `R13-01` (`ADR-0027` accepted) complete; active slice is `R13-06a` (OMG DMN TCK update to 3,437 cases across all 7 engines).
 Delivery owner: unassigned.
 Accepted representation architecture: [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0018](../../docs/architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) (Protobuf schema evolution), and [ADR-0025](../../docs/architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) (persistence boundary).
 Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26). No product version or code is changed by this planning document.
@@ -25,13 +25,17 @@ Release 1.3.0 focuses on **dependable authoring, stable artifact compatibility, 
 3. **Focused VS Code extension and Language Server (`IDEA-015` bounded MVP):**
    - Thin JVM Language Server (LSP) backed directly by `dmn-frontend-dsl`, `dmn-semantic-analysis`, `DmnDslFormatter`, and `DmnDslTestRunner` (no duplicate JavaScript/TypeScript FEEL parser).
    - Deliver TextMate syntax highlighting, live compiler-backed diagnostics (with unsaved-buffer handling and stale-result cancellation/discard), comment-safe formatting, basic symbol/field completion, and inline `test` execution.
-4. **Release, compatibility, and regression verification:**
+4. **Official OMG DMN TCK update (`3,407` → `3,437` cases) and 100% compliance across all 7 engines:**
+   - Update the pinned `dmn-tck-runner/src/test/resources/tck-official` submodule (`https://github.com/dmn-tck/tck.git`) to the target official TCK revision expanding the inventory from **3,407** to **3,437** cases (+30 cases).
+   - Achieve **3,437 / 3,437 (100.00%)** passing compliance across **all 7 execution backends** (`optimized-interpreter`, `optimized-generated-java`, `optimized-generated-portable-java`, `dmnir -> rust`, `optimized-generated-sparksql-hybrid` with `0` fallback, `optimized-generated-grpc`, and `optimized-generated-typed-grpc`), plus DMNIR → DMN 1.3 / 1.5 / 1.6 XML round-trip parity (`10,311 / 10,311` executions).
+   - Regenerate the pre-compiled `dmn-tck` `.dmnir` archive at `v1.0` for the 3,437-case inventory while preserving a dedicated retained `1.2.0` `v0` compatibility fixture set for `GV-03`.
+5. **Release, compatibility, and regression verification:**
    - Clean external-consumer smoke verification of published release packages (`P17.4`).
-   - Explicit TCK case-key and outcome regression ratchet across all seven backends (`P19.1`).
+   - Explicit TCK case-key and outcome regression ratchet across all seven backends locked to the new **3,437**-case denominator (`P19.1`).
    - Automated Java public API and Protobuf wire-compatibility checks under an explicit policy.
    - Reproducible internal performance baselines and regression checks (`dmn-benchmarks`).
-   - Documentation and ideation portfolio reconciliation (`SECURITY.md`, `docs/todos/index.md`, `docs/dmnir.md`, ideation `doc/index.md` and `README.md`).
-5. **One bounded end-to-end adoption example (`IDEA-009` minimal slice):**
+   - Documentation and ideation portfolio reconciliation (`SECURITY.md`, `docs/todos/index.md`, `docs/dmnir.md`, conformance ledgers, `tools/verify_documentation.py`, and ideation `doc/index.md` / `README.md`).
+6. **One bounded end-to-end adoption example (`IDEA-009` minimal slice):**
    - One reusable data-quality BKM library and one realistic multi-file `.decision` model exercising the complete 1.3 workflow: VS Code authoring, inline tests, `.dmnir` compilation, DMN 1.6 XML export, and identical Java/Rust execution with reproducible measurements.
 
 Toolkit release `1.3.0`, DMN standard version (`1.3`/`1.5`/`1.6`), DSL syntax version, DMNIR wire version, and semantic-runtime version remain independent version axes.
@@ -145,7 +149,8 @@ Sizes are relative planning indicators (`S`/`M`/`L`), not dates. Assign an owner
 | `R13-03` | DSL full `SourceSpan` propagation (including embedded FEEL & imports) and structured CLI diagnostics | `00` | M | Multiline, Unicode, embedded-FEEL, and cross-file diagnostics report exact start/end ranges; CLI structured output and exit codes verified |
 | `R13-04` | Comment-preserving canonical DSL formatter | `03` | M | `format(format(x)) == format(x)` with zero comment loss across headers, records, tables, expressions, and tests; existing formatter tests preserved |
 | `R13-05` | JVM Language Server (`dmn-lsp`) and bounded VS Code extension (`IDEA-015` MVP) | `03`, `04` | L | Highlighting, live diagnostics (unsaved buffers + stale-result discard), comment-safe formatting, basic symbol/field completion, and inline test execution verified end-to-end |
-| `R13-06` | Release & compatibility gates: external consumer smoke (`P17.4`), TCK regression ratchet (`P19.1`), Java/Protobuf API checks, and internal benchmark baselines | `02`, `03` | M | Clean external Maven + Rust consumer projects pass; TCK case-key/outcome ratchet guards all 7 backends; API/wire checks and internal benchmark baseline recorded |
+| `R13-06a` | Official OMG DMN TCK update (`3,407` → `3,437` cases) and 100% compliance across all 7 engines + DMN XML round-trip | `02` | L | `tck-official` submodule updated; **3,437 / 3,437 (100.00%)** verified across all 7 backends (`0` Spark fallback) and DMN 1.3/1.5/1.6 round-trip (`10,311 / 10,311`); `dmn-tck` `.dmnir` archive regenerated at `v1.0` (with retained `1.2.0` `v0` fixtures preserved); ledgers and `verify_documentation.py` updated |
+| `R13-06` | Release & compatibility gates: external consumer smoke (`P17.4`), 3,437-case TCK regression ratchet (`P19.1`), Java/Protobuf API checks, and internal benchmark baselines | `02`, `03`, `06a` | M | Clean external Maven + Rust consumer projects pass; TCK case-key/outcome ratchet guards all 7 backends at 3,437 cases; API/wire checks and internal benchmark baseline recorded |
 | `R13-07` | One bounded end-to-end adoption example (`IDEA-009` minimal slice) | `02`, `05`, `06` | M | Reusable data-quality BKM library + one multi-file `.decision` model passing VS Code inline tests, `.dmnir` compilation, DMN 1.6 XML export, and Java/Rust parity with reproducible measurements |
 | `R13-08` | Release `1.3.0` readiness, changelog, and publication gates | `06`, `07` | S | Full reactor, TCK ratchet, Rust CI, VS Code extension package, docs/link/MkDocs checks, and release dry-run pass; publishing authorized separately |
 
@@ -158,8 +163,10 @@ flowchart TD
     R03 --> R04["R13-04<br/>Comment-preserving formatter"]
     R03 --> R05["R13-05<br/>dmn-lsp & VS Code MVP"]
     R04 --> R05
+    R02 --> R06a["R13-06a<br/>TCK 3,437 update & 100% 7-engine parity"]
     R02 --> R06["R13-06<br/>Consumer, TCK ratchet & API gates"]
     R03 --> R06
+    R06a --> R06
     R02 --> R07["R13-07<br/>End-to-end adoption example"]
     R05 --> R07
     R06 --> R07
@@ -189,7 +196,7 @@ flowchart LR
 4. **Precise diagnostics:** Syntax errors, type mismatches, and unresolved references inside multiline FEEL expressions, decision table cells, Unicode identifiers, and imported `.decision` files report accurate start/end line and column ranges in both CLI and VS Code.
 5. **VS Code unsaved-buffer & stale-result safety:** Rapidly editing an unsaved `.decision` file updates diagnostics accurately without stale diagnostics from an older revision overwriting newer state; inline `test` blocks run from the editor and report expected-vs-actual diffs.
 6. **External consumer verification:** A clean external Maven project (consuming published `1.3.0` artifacts) and a clean external Rust project (consuming packaged `dmn-generator-rust` + `.dmnir`) compile and execute the adoption example with identical named results and errors, without monorepo internals.
-7. **TCK regression ratchet:** All 7 execution backends pass the full pinned official TCK inventory (3,407 cases each, zero unexpected regressions, zero silent denominator shrinkage), checked automatically against the committed case-key/outcome baseline.
+7. **Official TCK 3,437-case parity & regression ratchet:** All 7 execution backends pass the updated pinned official TCK inventory (**3,437 / 3,437 cases each**, `0` failures, `0` errors, `0` Spark fallbacks) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,311 / 10,311`), guarded automatically by the committed case-key/outcome regression ratchet (`P19.1`).
 8. **End-to-end adoption example:** The multi-file data-quality example (`IDEA-009` slice) passes inline tests, exports valid DMN 1.6 XML, compiles to DMNIR `v1`, and produces identical outputs in Java and Rust with reproducible recorded timings.
 9. **Documentation & portfolio truth:** `SECURITY.md`, `docs/todos/index.md`, `docs/dmnir.md`, `CHANGELOG.md`, and ideation `doc/index.md` / `README.md` match actual delivered capabilities, verified evidence, and current supported release lines.
 

@@ -59,6 +59,7 @@ ADRs provide historical context, improve maintainability, and help future contri
 | [ADR-0019](adr-0019-generic-grpc-dynamic-value-schema.md) | Generic gRPC dynamic-value schema |
 | [ADR-0025](adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) | Runtime IR persistence and compatibility boundary |
 | [ADR-0026](adr-0026-structured-portable-dmnir.md) | One authoritative structured portable DMNIR |
+| [ADR-0027](adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) | DMNIR `v1` wire compatibility, evolution policy, and canonical-wire digest |
 
 ---
 
