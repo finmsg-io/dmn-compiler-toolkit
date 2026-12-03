@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
  * </pre>
  */
 class TckDmnIrExporterTest {
-	private static final String TCK_REVISION = "5cd912f281831bc535e710aba435e16de198028a";
+	private static final String TCK_REVISION = "ce9dbb4fd378cd5e07f38282dd32ad253b22d940";
 	private static final String DMNIR_SCHEMA_VERSION = "0.11";
 	private static final List<String> CATALOGUE_ROOTS = List.of("compliance-level-2", "compliance-level-3");
 
@@ -169,7 +169,8 @@ class TckDmnIrExporterTest {
 			DmnModelResolver resolver = scoped.size() > 1
 					? new InMemoryDmnModelResolver(scoped.subList(1, scoped.size()))
 					: new InMemoryDmnModelResolver(List.of());
-			DmnIrArtifactReader.VerifiedArtifact produced = new DmnIrScalarProducer().produce(root, resolver);
+			DmnIrArtifactReader.VerifiedArtifact produced = new DmnIrScalarProducer().produce(root, resolver,
+					io.finmsg.dmn.compiler.DmnModelLoadOptions.defaults().withAllowImportCycles(true));
 			byte[] protoBytes = produced.artifact().toByteArray();
 			// Verify round-trip bounded verification before storing in dmn-tck archive.
 			new DmnIrArtifactReader().read(protoBytes);

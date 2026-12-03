@@ -19,9 +19,14 @@ public final class DmnIrScalarProducer {
 	}
 
 	public VerifiedArtifact produce(DmnSource source, DmnModelResolver resolver) {
+		return produce(source, resolver, DmnModelLoadOptions.defaults());
+	}
+
+	public VerifiedArtifact produce(DmnSource source, DmnModelResolver resolver, DmnModelLoadOptions loadOptions) {
 		Objects.requireNonNull(source, "source");
 		Objects.requireNonNull(resolver, "resolver");
-		var loaded = new DmnModelLoader().load(source, resolver);
+		Objects.requireNonNull(loadOptions, "loadOptions");
+		var loaded = new DmnModelLoader().load(source, resolver, loadOptions);
 		var semantic = new DmnModelSetSemanticAnalyzer().analyzeForPortableDmnIr(loaded);
 		if (semantic.hasErrors()) {
 			throw new DmnIrProductionException(SOURCE_INVALID, null, semantic.diagnostics(), null);
@@ -105,6 +110,7 @@ public final class DmnIrScalarProducer {
 			var output = DmnIrModel.newBuilder().setNamespace(model.identity().namespace())
 					.setIdentity(identity(model.model().getNode()));
 			for (var imported : model.model().getImportsList().stream()
+					.filter(i -> !i.getNamespace().equals(model.identity().namespace()))
 					.sorted(Comparator.comparing(io.finmsg.dmn.model.Import::getNamespace)
 							.thenComparing(io.finmsg.dmn.model.Import::getName))
 					.toList()) {

@@ -168,11 +168,13 @@ class DmnIrScalarDmnExporterTest {
 		parity(verified, bundle, Map.of(key("input"), BigDecimal.ONE,
 				new DmnIrRuntimeAdapter.ElementId("urn:example:rates", "input"), new BigDecimal("97")),
 				Map.of("Amount", BigDecimal.ONE, "Rate", new BigDecimal("97")));
-		var ambiguous = verified.artifact().toBuilder();
-		ambiguous.getModelsBuilder(1).getInputsBuilder(0).getIdentityBuilder().setName("Amount");
-		ambiguous.getModelsBuilder(1).getInputsBuilder(0).getVariableBuilder().setName("Amount");
-		ambiguous.getModelsBuilder(0).getDecisionsBuilder(0).addDependencies(ref(NS, "input"));
-		rejected(read(ambiguous.build()));
+		var sameNameImported = verified.artifact().toBuilder();
+		sameNameImported.getModelsBuilder(1).getInputsBuilder(0).getIdentityBuilder().setName("Amount");
+		sameNameImported.getModelsBuilder(1).getInputsBuilder(0).getVariableBuilder().setName("Amount");
+		sameNameImported.getModelsBuilder(0).getDecisionsBuilder(0).addDependencies(ref(NS, "input"));
+		var sameNameBundle = new DmnIrScalarDmnExporter().export(read(sameNameImported.build()));
+		validate(sameNameBundle);
+		assertTrue(sameNameBundle.documents().get(sameNameBundle.rootDocument()).contains("rates.Amount"));
 	}
 
 	@Test

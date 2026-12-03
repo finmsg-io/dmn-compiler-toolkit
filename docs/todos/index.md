@@ -126,3 +126,14 @@ records the cause, retained diagnostics and final typed rerun.
 - **P20: additional cross-language code generation** (Go/C++/Wasm): Rust is delivered in `1.2.0` (`dmn-generator-rust`); Go, C++, and Wasm remain deferred proposals owned by [the compiler backlog](dmn-compiler.md). Do not promise zero-GC or latency targets without reproducible evidence.
 - **LSP/VS Code extension, DMNIR `v1` stabilization, and external-consumer gates**: scoped in `prompts/details/release-1.3-work-package.md` and [roadmap](../roadmap.md).
 - **Spark streaming integration and comparative benchmarks**: remain [roadmap](../roadmap.md) work (targeted for `1.4.0`). Revalidate scope and evidence before assigning implementation priority.
+
+## TCK & build-time performance optimization opportunities
+
+Observed bottlenecks during full 3,437-case TCK runs (harness/compilation overhead rather than runtime evaluation latency; unimplemented candidate optimizations):
+
+| Backend / area | Observed bottleneck | Candidate optimization |
+| --- | --- | --- |
+| Standalone Rust (`dmn-generator-rust`) | Each of the 172 generated crates inlines its own full copy of the Rust FEEL runtime (`decimal.rs`, `date.rs`, `generated_*.rs.txt`), causing `rustc`/LLVM to compile the same runtime 172 times (~2.2 min warm). | Extract the shared FEEL runtime into a single pre-compiled `dmn-rust-runtime` library crate (zero JVM dependency) so `rustc` compiles it once instead of 172 times. |
+| Typed gRPC (`dmn-grpc` / `TypedGrpcTckExecution`) | Generates 172 separate `.proto` files and `javac`-compiles 12 batches of thousands of Protobuf message/stub classes (e.g., `0100-arithmetic` generates 1,087 request/response pairs), taking ~10–15 min before RPC execution (~seconds). | Cache compiled `protoc` + `javac` outputs keyed by model/schema hash and share common `TypedValue_*` wrapper messages across generated schemas. |
+| Spark SQL (`OfficialTckSuiteTest`) | Executes 3,437 separate 1-row Spark queries (`newSession()` + 1-row `DataFrame` + temp view + full Catalyst planning ≈ ~100 ms/case, ~6 min total) with `NO_CODEGEN`. | Batch test cases sharing the same model into a single multi-row `DataFrame` (keyed by `case_id`) so Catalyst plans each model's CTE once per model instead of once per test case. |
+| Portable DMNIR Java & Maven runs | `OfficialTckSuiteTest` batch-compiles all 172 generated Java engines upfront (~50 s) on every run; `-pl dmn-tck-runner -am` walks all 17 modules (~15–20 s). | Cache pre-compiled `.class` outputs keyed by `dmn-tck` `.dmnir` manifest hash; install reactor once (`mvn -o install -DskipTests`) for fast single-module `-pl dmn-tck-runner` runs. |

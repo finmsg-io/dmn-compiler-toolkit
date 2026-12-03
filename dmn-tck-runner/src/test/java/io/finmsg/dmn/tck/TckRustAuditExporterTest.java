@@ -186,11 +186,11 @@ class TckRustAuditExporterTest {
 						.append(rustString(inp.getIdentity().getId())).append("), Value::Null); ");
 			}
 		}
-		for (Map.Entry<String, TckValue> in : tc.inputs().entrySet()) {
-			String[] key = resolveInputKey(artifact, rootModel, in.getKey(), tc.inputNamespaces().get(in.getKey()));
+		for (TckTestCase.NamespacedInput in : tc.namespacedInputs()) {
+			String[] key = resolveInputKey(artifact, rootModel, in.name(), in.namespace().orElse(null));
 			if (key != null) {
 				sb.append("inputs.insert((").append(rustString(key[0])).append(", ").append(rustString(key[1]))
-						.append("), ").append(renderValue(in.getValue().runtimeValue())).append("); ");
+						.append("), ").append(renderValue(in.value().runtimeValue())).append("); ");
 			}
 		}
 		sb.append("match std::panic::catch_unwind(|| evaluate(&inputs)) { ");
@@ -227,6 +227,11 @@ class TckRustAuditExporterTest {
 							return new String[]{model.getNamespace(), input.getIdentity().getId()};
 						}
 					}
+					for (DmnIrDecision dec : model.getDecisionsList()) {
+						if (matchesName(dec.getIdentity().getName(), dec.getVariable().getName(), name)) {
+							return new String[]{model.getNamespace(), dec.getIdentity().getId()};
+						}
+					}
 				}
 			}
 		}
@@ -239,6 +244,18 @@ class TckRustAuditExporterTest {
 			for (DmnIrInput input : model.getInputsList()) {
 				if (matchesName(input.getIdentity().getName(), input.getVariable().getName(), name)) {
 					return new String[]{model.getNamespace(), input.getIdentity().getId()};
+				}
+			}
+		}
+		for (DmnIrDecision dec : rootModel.getDecisionsList()) {
+			if (matchesName(dec.getIdentity().getName(), dec.getVariable().getName(), name)) {
+				return new String[]{rootModel.getNamespace(), dec.getIdentity().getId()};
+			}
+		}
+		for (DmnIrModel model : artifact.getModelsList()) {
+			for (DmnIrDecision dec : model.getDecisionsList()) {
+				if (matchesName(dec.getIdentity().getName(), dec.getVariable().getName(), name)) {
+					return new String[]{model.getNamespace(), dec.getIdentity().getId()};
 				}
 			}
 		}

@@ -116,9 +116,11 @@ public final class DmnModelLoader {
 						continue;
 					}
 					if (activePath.contains(target.id())) {
-						List<DmnSourceId> cycle = canonicalCycle(target.id());
-						diagnostics.add(diagnostic(DmnDiagnosticCodes.IMPORT_CYCLE, index, request, cycle, cycle,
-								"Cyclic DMN import: " + cycle));
+						if (!options.allowImportCycles()) {
+							List<DmnSourceId> cycle = canonicalCycle(target.id());
+							diagnostics.add(diagnostic(DmnDiagnosticCodes.IMPORT_CYCLE, index, request, cycle, cycle,
+									"Cyclic DMN import: " + cycle));
+						}
 						continue;
 					}
 					load(target, depth + 1, edge);
@@ -173,13 +175,22 @@ public final class DmnModelLoader {
 		}
 
 		private DmnSource cachedTarget(DmnImportRequest request) {
-			if (request.resolvedLocation().isEmpty()) {
-				return null;
+			if (request.resolvedLocation().isPresent()) {
+				DmnSourceId requestedId = request.resolvedLocation().get();
+				DmnSourceId actualId = aliases.getOrDefault(requestedId, requestedId);
+				LoadedDmnModel cached = models.get(actualId);
+				if (cached != null) {
+					return cached.source();
+				}
 			}
-			DmnSourceId requestedId = request.resolvedLocation().get();
-			DmnSourceId actualId = aliases.getOrDefault(requestedId, requestedId);
-			LoadedDmnModel cached = models.get(actualId);
-			return cached == null ? null : cached.source();
+			if (request.namespace() != null && !request.namespace().isBlank()) {
+				List<LoadedDmnModel> byNamespace = models.values().stream()
+						.filter(model -> request.namespace().equals(model.model().getNamespace())).toList();
+				if (byNamespace.size() == 1) {
+					return byNamespace.getFirst().source();
+				}
+			}
+			return null;
 		}
 
 		private Definitions parse(DmnSource source) {

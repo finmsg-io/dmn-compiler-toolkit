@@ -23,16 +23,67 @@ public class DmnGrpcGenerator {
 		sb.append("  public ").append(options.serviceClassName())
 				.append("(io.finmsg.dmn.runtime.ExternalJavaPolicy policy) { this.engine = new ")
 				.append(compiledEngineFqcn).append("(policy); }\n");
+		String rootNs = compilation.semanticResult().model(compilation.rootId()).map(m -> m.identity().namespace())
+				.orElse("");
+		Map<String, Integer> bareInputSlots = new LinkedHashMap<>();
+		Map<String, Integer> bareDecisionSlots = new LinkedHashMap<>();
+		Map<String, Integer> qualifiedSlots = new LinkedHashMap<>();
+		int elemSlot = 0;
+		for (var semantic : compilation.semanticResult().models()) {
+			String ns = semantic.identity().namespace();
+			boolean isRoot = ns.equals(rootNs);
+			for (var element : semantic.model().getDrgElementsList()) {
+				if (element.hasInputData()) {
+					String name = element.getInputData().getNode().getName();
+					qualifiedSlots.put(ns + "#" + name, elemSlot);
+					if (isRoot) {
+						bareInputSlots.put(name, elemSlot);
+					} else {
+						bareInputSlots.putIfAbsent(name, elemSlot);
+					}
+					elemSlot++;
+				} else if (element.hasDecision()) {
+					String name = element.getDecision().getNode().getName();
+					qualifiedSlots.put(ns + "#" + name, elemSlot);
+					if (isRoot) {
+						bareDecisionSlots.put(name, elemSlot);
+					} else {
+						bareDecisionSlots.putIfAbsent(name, elemSlot);
+					}
+					elemSlot++;
+				} else if (element.hasBusinessKnowledgeModel() || element.hasDecisionService()) {
+					if (element.hasDecisionService()) {
+						String name = element.getDecisionService().getNode().getName();
+						if (isRoot) {
+							bareDecisionSlots.put(name, elemSlot);
+						} else {
+							bareDecisionSlots.putIfAbsent(name, elemSlot);
+						}
+					}
+					elemSlot++;
+				}
+			}
+		}
+		Map<String, Integer> allInputLookup = new LinkedHashMap<>();
+		allInputLookup.putAll(bareInputSlots);
+		for (var dec : bareDecisionSlots.entrySet()) {
+			allInputLookup.putIfAbsent(dec.getKey(), dec.getValue());
+		}
+		allInputLookup.putAll(qualifiedSlots);
+
+		sb.append("  private static final Map<String, Integer> INPUT_SLOTS = buildInputSlots();\n");
+		sb.append("  private static final Map<String, Integer> OUTPUT_SLOTS = buildOutputSlots();\n");
+		emitChunkedSlotMap(sb, "buildInputSlots", "initInputSlots_", allInputLookup);
+		emitChunkedSlotMap(sb, "buildOutputSlots", "initOutputSlots_", bareDecisionSlots);
+
 		sb.append(
 				"  @Override public void evaluate(DmnEvaluationRequest request, StreamObserver<DmnEvaluationResponse> observer) {\n");
 		sb.append("    try {\n      Object[] slots = new Object[")
 				.append(compilation.optimizedRuntimeModel().orElseThrow().model().valueSlotCount()).append("];\n");
-		sb.append("      Map<String, Value> inputs = request.getInputsMap();\n");
-		for (var input : model.inputSlots().entrySet()) {
-			sb.append("      if (inputs.containsKey(").append(quote(input.getKey())).append(")) slots[")
-					.append(input.getValue()).append("] = DmnGrpcValueConverter.toJavaObject(inputs.get(")
-					.append(quote(input.getKey())).append("));\n");
-		}
+		sb.append("      for (var entry : request.getInputsMap().entrySet()) {\n");
+		sb.append("        Integer slot = INPUT_SLOTS.get(entry.getKey());\n");
+		sb.append("        if (slot != null) slots[slot] = DmnGrpcValueConverter.toJavaObject(entry.getValue());\n");
+		sb.append("      }\n");
 		sb.append("      DmnEvaluationResponse.Builder response = DmnEvaluationResponse.newBuilder()")
 				.append(".setModelNamespace(request.getModelNamespace()).setModelName(request.getModelName());\n");
 		sb.append("      if (!request.getInvocableName().isEmpty()) {\n");
@@ -42,10 +93,10 @@ public class DmnGrpcGenerator {
 		sb.append(
 				"        observer.onError(io.grpc.Status.NOT_FOUND.withDescription(\"Unknown invocable: \" + request.getInvocableName()).asRuntimeException()); return;\n      }\n");
 		sb.append("      Object[] results = engine.evaluate(slots);\n");
-		for (var output : model.decisionSlots().entrySet()) {
-			sb.append("      response.putOutputs(").append(quote(output.getKey()))
-					.append(", DmnGrpcValueConverter.toProtoValue(results[").append(output.getValue()).append("]));\n");
-		}
+		sb.append("      for (var output : OUTPUT_SLOTS.entrySet()) {\n");
+		sb.append(
+				"        response.putOutputs(output.getKey(), DmnGrpcValueConverter.toProtoValue(results[output.getValue()]));\n");
+		sb.append("      }\n");
 		sb.append("      observer.onNext(response.build()); observer.onCompleted();\n")
 				.append("    } catch (Exception failure) {\n")
 				.append("      observer.onError(io.grpc.Status.INTERNAL.withDescription(failure.getMessage()).withCause(failure).asRuntimeException());\n")
@@ -60,9 +111,12 @@ public class DmnGrpcGenerator {
 		Map<Integer, RuntimeBkm> bySlot = new HashMap<>();
 		compilation.optimizedRuntimeModel().orElseThrow().model().businessKnowledgeModels()
 				.forEach(bkm -> bySlot.put(bkm.resultSlot(), bkm));
+		String rootNs = compilation.semanticResult().model(compilation.rootId()).map(m -> m.identity().namespace())
+				.orElse("");
 		var result = new LinkedHashMap<String, Invocable>();
 		int slot = 0;
 		for (var semantic : compilation.semanticResult().models()) {
+			boolean isRoot = semantic.identity().namespace().equals(rootNs);
 			for (var element : semantic.model().getDrgElementsList()) {
 				if (element.hasInputData() || element.hasDecision()) {
 					slot++;
@@ -87,8 +141,11 @@ public class DmnGrpcGenerator {
 					} else {
 						outputs.add(name);
 					}
-					if (result.putIfAbsent(name, new Invocable(bkm, List.copyOf(outputs))) != null)
-						throw new IllegalArgumentException("Ambiguous invocable name " + name);
+					if (isRoot) {
+						result.put(name, new Invocable(bkm, List.copyOf(outputs)));
+					} else {
+						result.putIfAbsent(name, new Invocable(bkm, List.copyOf(outputs)));
+					}
 				}
 			}
 		}
@@ -129,6 +186,29 @@ public class DmnGrpcGenerator {
 			sb.append("));\n");
 		}
 		sb.append("          observer.onNext(response.build()); observer.onCompleted(); return;\n        }\n");
+	}
+
+	private static void emitChunkedSlotMap(StringBuilder sb, String builderName, String chunkPrefix,
+			Map<String, Integer> entries) {
+		int chunkSize = 200;
+		List<Map.Entry<String, Integer>> list = new ArrayList<>(entries.entrySet());
+		int chunks = (list.size() + chunkSize - 1) / chunkSize;
+		sb.append("  private static Map<String, Integer> ").append(builderName).append("() {\n");
+		sb.append("    java.util.LinkedHashMap<String, Integer> map = new java.util.LinkedHashMap<>();\n");
+		for (int c = 0; c < chunks; c++) {
+			sb.append("    ").append(chunkPrefix).append(c).append("(map);\n");
+		}
+		sb.append("    return java.util.Collections.unmodifiableMap(map);\n  }\n");
+		for (int c = 0; c < chunks; c++) {
+			sb.append("  private static void ").append(chunkPrefix).append(c)
+					.append("(java.util.Map<String, Integer> map) {\n");
+			int end = Math.min((c + 1) * chunkSize, list.size());
+			for (int i = c * chunkSize; i < end; i++) {
+				var e = list.get(i);
+				sb.append("    map.put(").append(quote(e.getKey())).append(", ").append(e.getValue()).append(");\n");
+			}
+			sb.append("  }\n");
+		}
 	}
 
 	private static String quote(String value) {

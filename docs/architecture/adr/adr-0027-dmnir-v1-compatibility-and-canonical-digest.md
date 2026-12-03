@@ -6,7 +6,7 @@
 | Decision | ADR-0027 |
 | Date | 2026-12-03 |
 | Approval | Approved by user on 2026-12-03 |
-| Work Package | `R13-01` ([Release 1.3.0 work package](../../../prompts/details/release-1.3-work-package.md)) |
+| Work Package | `R13-01` (`prompts/details/release-1.3-work-package.md`) |
 | Delivery target | 1.3.0 |
 
 ## Context
@@ -106,4 +106,4 @@ Implementation of `R13-02` requires a committed cross-language golden vector sui
 - [ADR-0025 — Runtime IR Persistence and Compatibility Boundary](adr-0025-runtime-ir-persistence-and-compatibility-boundary.md)
 - [ADR-0026 — One Authoritative Structured Portable DMNIR](adr-0026-structured-portable-dmnir.md)
 - [Experimental portable DMNIR documentation](../../dmnir.md)
-- [Release 1.3.0 work package](../../../prompts/details/release-1.3-work-package.md)
+- Release 1.3.0 work package: `prompts/details/release-1.3-work-package.md`

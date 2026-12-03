@@ -34,14 +34,14 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 7 execution backends** (**3,407 / 3,407** pinned official OMG DMN TCK cases each on revision `5cd912f281831bc535e710aba435e16de198028a`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
-  - **Portable DMNIR Java (`dmnir -> java`)**: **3,407 / 3,407 (100.00%)** via 151 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
-  - **Standalone Rust (`dmnir -> rust`)**: **3,407 / 3,407 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
-  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,407 / 3,407 (100.00%)** each
-  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,407 / 3,407 native (100.00%, 0 fallback)**
-  - **Generic gRPC (`optimized-generated-grpc`)**: **3,407 / 3,407 (100.00%)** over real HTTP/2 and binary Protobuf
-  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,407 / 3,407 (100.00%)** across 3,510 completed typed RPCs
-- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,407 / 3,407 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (151 / 151 artifacts) plus multi-file `dmn-models` suites
+- **100.00% self-verified conformance across all 7 execution backends** (**3,437 / 3,437** pinned official OMG DMN TCK cases each on revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+  - **Portable DMNIR Java (`dmnir -> java`)**: **3,437 / 3,437 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
+  - **Standalone Rust (`dmnir -> rust`)**: **3,437 / 3,437 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
+  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,437 / 3,437 (100.00%)** each
+  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
+  - **Generic gRPC (`optimized-generated-grpc`)**: **3,437 / 3,437 (100.00%)** over real HTTP/2 and binary Protobuf
+  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,437 / 3,437 (100.00%)** across 3,540 completed typed RPCs
+- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,437 / 3,437 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (172 / 172 artifacts) plus multi-file `dmn-models` suites
 - **`.decision` Authoring DSL & CLI (`dmn-frontend-dsl`, `dmn-compiler-1.2.0-cli.jar`)**: ANTLR4 grammar (`DecisionDsl.g4`), canonical formatter, inline `test` blocks, and `check` / `format` / `test` / `compile` / `export` CLI; see the [Authoring DSL guide](docs/dsl.md)
 - Static optimization passes (`dmn-optimizer`) enabled by default through `DmnCompiler`
 - TCK and benchmarks isolated behind opt-in verification profiles to preserve fast builds

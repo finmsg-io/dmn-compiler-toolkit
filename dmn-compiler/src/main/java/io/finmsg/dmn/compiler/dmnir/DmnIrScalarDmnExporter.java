@@ -249,8 +249,8 @@ public final class DmnIrScalarDmnExporter {
 				var address = ref(model.getNamespace(), decision.getIdentity().getId());
 				var output = Decision.newBuilder().setNode(node(decision.getIdentity()))
 						.setVariable(variable(decision.getVariable(), types, fullProfile, relaxNullTypeRef));
-				// The source analyzer also exposes imported names unqualified: reject
-				// collisions among required names in strict profiles.
+				// Reject collisions among effective FEEL reference names (local name or
+				// alias.name) in strict profiles.
 				Set<String> requiredNames = new HashSet<>();
 				for (var dependency : decision.getDependenciesList().stream().sorted(Comparator
 						.comparing(DmnIrReference::getModelNamespace).thenComparing(DmnIrReference::getElementId))
@@ -258,7 +258,8 @@ public final class DmnIrScalarDmnExporter {
 					var declaration = declarations.get(dependency);
 					if (declaration == null)
 						throw invalid(address);
-					if (!fullProfile && !requiredNames.add(declaration.name()))
+					if (!fullProfile && !requiredNames
+							.add(referenceName(dependency, declaration.name(), model, address, Map.of(), false)))
 						throw invalid(address);
 					var reference = elementRef(dependency, model);
 					var requirement = InformationRequirement.newBuilder();
@@ -385,7 +386,8 @@ public final class DmnIrScalarDmnExporter {
 					var decl = declarations.get(dependency);
 					if (decl == null)
 						throw invalid(address);
-					if (!fullProfile && !requiredNames.add(decl.name()))
+					if (!fullProfile && !requiredNames
+							.add(referenceName(dependency, decl.name(), model, address, Map.of(), false)))
 						throw invalid(address);
 					return KnowledgeRequirement.newBuilder().setRequiredKnowledge(elementRef(dependency, model))
 							.build();

@@ -203,7 +203,7 @@ final class DmnIrRecordProducer {
 					.sorted(Map.Entry.comparingByKey(ORDER))
 					.forEach(e -> output.addCollectionDefinitions(e.getValue()));
 			int[] importIdx = {0};
-			model.model().getImportsList().stream()
+			model.model().getImportsList().stream().filter(i -> !i.getNamespace().equals(model.identity().namespace()))
 					.sorted(Comparator.comparing(io.finmsg.dmn.model.Import::getNamespace)
 							.thenComparing(io.finmsg.dmn.model.Import::getName))
 					.forEach(i -> {

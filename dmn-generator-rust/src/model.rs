@@ -1270,10 +1270,11 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         }
     }
     if !extended {
+        let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
         writeln!(
             source,
-            "    if inputs.len() != {} {{ return Err(\"unexpected input\"); }}",
-            ready.len()
+            "    if !inputs.keys().all(|k| matches!(k, {})) {{ return Err(\"unexpected input\"); }}",
+            allowed_keys.join(" | ")
         )
         .unwrap();
     }
@@ -1364,13 +1365,20 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         if extended {
             writeln!(
                 source,
-                "    let v{} = coerce_output({value}, {});",
+                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ coerce_output({value}, {}) }};",
                 slots[&key],
+                declaration.ty.source(),
                 declaration.ty.source()
             )
             .unwrap();
         } else {
-            writeln!(source, "    let v{} = {value};", slots[&key]).unwrap();
+            writeln!(
+                source,
+                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ {value} }};",
+                slots[&key],
+                declaration.ty.source()
+            )
+            .unwrap();
         }
         if version.minor >= Some(6) {
             writeln!(

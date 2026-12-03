@@ -59,7 +59,7 @@ class OfficialTckSuiteTest {
 		t.setDaemon(true);
 		return t;
 	});
-	private static final String TCK_REVISION = "5cd912f281831bc535e710aba435e16de198028a";
+	private static final String TCK_REVISION = "ce9dbb4fd378cd5e07f38282dd32ad253b22d940";
 	private static final List<String> CATALOGUE_ROOTS = List.of("compliance-level-2", "compliance-level-3");
 	private final List<TckCatalogueOutcome> outcomes = Collections.synchronizedList(new ArrayList<>());
 	private final Map<PreparationKey, Preparation> preparationCache = new ConcurrentHashMap<>();
@@ -388,26 +388,32 @@ class OfficialTckSuiteTest {
 		});
 		if (prepared.failure() != null)
 			throw prepared.failure();
-		Map<String, Object> inputs = new LinkedHashMap<>();
-		testCase.inputs().forEach((name, value) -> inputs.put(name, value.runtimeValue()));
 		if (testCase.invocableName().isPresent()) {
+			Map<String, Object> inputs = new LinkedHashMap<>();
+			testCase.inputs().forEach((name, value) -> inputs.put(name, value.runtimeValue()));
 			var actual = prepared.service().executeInvocation(testCase.invocableName().orElseThrow(), inputs,
 					TIMEOUT_SECONDS, typedRequests::incrementAndGet, typedResponses::incrementAndGet);
 			typedCompletedCases.incrementAndGet();
 			assertExpected(testName, testCase, actual, "Generated typed invocation over loopback HTTP/2");
 			return;
 		}
+		DmnToolkitTckEngine.RuntimeNames names = DmnToolkitTckEngine.getRuntimeNames(compilation);
+		Map<Integer, Object> inputsBySlot = new LinkedHashMap<>();
+		for (TckTestCase.NamespacedInput in : testCase.namespacedInputs()) {
+			Integer slot = names.resolveInputSlot(in.namespace().orElse(null), in.name());
+			if (slot != null) {
+				inputsBySlot.put(slot, in.value().runtimeValue());
+			}
+		}
 		Map<String, Integer> requested = new LinkedHashMap<>();
 		for (String name : testCase.expectedResults().keySet()) {
-			Integer slot = compilation.compiledModel().orElseThrow().decisionSlots().get(name);
-			if (slot == null)
-				throw new TypedUnsupported("Existing typed schema has no decision RPC for " + name);
+			int slot = names.requireDecisionSlot(null, name, testCase.id());
 			requested.put(name, slot);
 		}
 		if (requested.isEmpty())
 			throw new TypedUnsupported("Case requests no typed decision RPC");
-		var actual = prepared.service().execute(inputs, requested, TIMEOUT_SECONDS, typedRequests::incrementAndGet,
-				typedResponses::incrementAndGet);
+		var actual = prepared.service().executeBySlot(inputsBySlot, requested, TIMEOUT_SECONDS,
+				typedRequests::incrementAndGet, typedResponses::incrementAndGet);
 		typedCompletedCases.incrementAndGet();
 		assertExpected(testName, testCase, actual, "Generated typed gRPC over loopback HTTP/2");
 	}
@@ -425,8 +431,14 @@ class OfficialTckSuiteTest {
 		var model = compilation.compiledModel().orElseThrow();
 		var request = io.finmsg.dmn.grpc.DmnEvaluationRequest.newBuilder().setModelNamespace(model.namespace())
 				.setModelName(model.modelName());
-		testCase.inputs().forEach((name, value) -> request.putInputs(name,
-				io.finmsg.dmn.grpc.DmnGrpcValueConverter.toProtoValue(value.runtimeValue())));
+		for (TckTestCase.NamespacedInput in : testCase.namespacedInputs()) {
+			var protoVal = io.finmsg.dmn.grpc.DmnGrpcValueConverter.toProtoValue(in.value().runtimeValue());
+			if (in.namespace().isPresent()) {
+				request.putInputs(in.namespace().get() + "#" + in.name(), protoVal);
+			} else {
+				request.putInputs(in.name(), protoVal);
+			}
+		}
 		testCase.invocableName().ifPresent(request::setInvocableName);
 		if (testCase.invocableName().isPresent())
 			testCase.inputs().forEach((name, value) -> request.putArguments(name,
@@ -673,13 +685,8 @@ class OfficialTckSuiteTest {
 			var binding = entry.getValue();
 			String modelNs = binding.id().modelNamespace();
 			String prefix = aliases.getOrDefault(modelNs, "");
-			String declaredNs = testCase.inputNamespaces().get(binding.variableName());
-			TckValue val = declaredNs == null
-					? testCase.inputs().get(prefix + binding.variableName())
-					: declaredNs.equals(modelNs) ? testCase.inputs().get(binding.variableName()) : null;
-			if (val == null && prefix.isEmpty()) {
-				val = testCase.inputs().get(binding.elementName());
-			}
+			TckValue val = findPortableInputValue(testCase, rootNs, modelNs, prefix, binding.variableName(),
+					binding.elementName());
 			if (val != null) {
 				slots[binding.slot()] = val.runtimeValue();
 			}
@@ -688,10 +695,8 @@ class OfficialTckSuiteTest {
 			var binding = entry.getValue();
 			String modelNs = binding.id().modelNamespace();
 			String prefix = aliases.getOrDefault(modelNs, "");
-			TckValue val = testCase.inputs().get(prefix + binding.variableName());
-			if (val == null && prefix.isEmpty()) {
-				val = testCase.inputs().get(binding.elementName());
-			}
+			TckValue val = findPortableInputValue(testCase, rootNs, modelNs, prefix, binding.variableName(),
+					binding.elementName());
 			if (val != null) {
 				slots[binding.slot()] = val.runtimeValue();
 			}
@@ -705,11 +710,35 @@ class OfficialTckSuiteTest {
 			var binding = entry.getValue();
 			String modelNs = binding.id().modelNamespace();
 			String prefix = aliases.getOrDefault(modelNs, "");
+			boolean isRoot = modelNs.equals(rootNs);
 			decValues.put(prefix + binding.variableName(), evaluated[binding.slot()]);
-			decValues.put(binding.variableName(), evaluated[binding.slot()]);
-			decValues.put(binding.elementName(), evaluated[binding.slot()]);
+			if (isRoot) {
+				decValues.put(binding.variableName(), evaluated[binding.slot()]);
+				decValues.put(binding.elementName(), evaluated[binding.slot()]);
+			} else {
+				decValues.putIfAbsent(binding.variableName(), evaluated[binding.slot()]);
+				decValues.putIfAbsent(binding.elementName(), evaluated[binding.slot()]);
+			}
 		}
 		assertExpected(testName, testCase, decValues, "Portable DMNIR generated code");
+	}
+
+	private static TckValue findPortableInputValue(TckTestCase testCase, String rootNs, String modelNs, String prefix,
+			String variableName, String elementName) {
+		for (TckTestCase.NamespacedInput input : testCase.namespacedInputs()) {
+			if (input.namespace().isPresent()) {
+				if (input.namespace().get().equals(modelNs)
+						&& (input.name().equals(variableName) || input.name().equals(elementName))) {
+					return input.value();
+				}
+			} else if (modelNs.equals(rootNs)
+					&& (input.name().equals(variableName) || input.name().equals(elementName))) {
+				return input.value();
+			} else if (!prefix.isEmpty() && input.name().equals(prefix + variableName)) {
+				return input.value();
+			}
+		}
+		return null;
 	}
 
 	private void executeGeneratedSparkSql(List<DmnSource> sources, Preparation preparation, TckTestCase testCase,
@@ -727,21 +756,69 @@ class OfficialTckSuiteTest {
 			invocationPlan = SparkSqlInvocationPlan.create(originalModel, bkmId);
 		} else
 			invocationPlan = null;
-		RuntimeModel model = invocationPlan == null ? originalModel : invocationPlan.model();
-		Map<String, Integer> inputSlots = DmnToolkitTckEngine.getRuntimeInputSlots(compilation);
-		Map<String, Integer> decisionSlots = DmnToolkitTckEngine.getRuntimeDecisionSlots(compilation);
+		RuntimeModel baseModel = invocationPlan == null ? originalModel : invocationPlan.model();
+		DmnToolkitTckEngine.RuntimeNames names = DmnToolkitTckEngine.getRuntimeNames(compilation);
+		Map<String, Integer> decisionSlots = names.decisionSlots();
+		Map<Integer, TckValue> suppliedBySlot = new LinkedHashMap<>();
+		for (TckTestCase.NamespacedInput in : testCase.namespacedInputs()) {
+			Integer slot = names.resolveInputSlot(in.namespace().orElse(null), in.name());
+			if (slot != null) {
+				suppliedBySlot.put(slot, in.value());
+			}
+		}
+		Set<Integer> overriddenDecisionSlots = new LinkedHashSet<>();
+		RuntimeModel model = baseModel;
+		if (invocationPlan == null) {
+			for (RuntimeDecision dec : baseModel.decisions()) {
+				if (suppliedBySlot.containsKey(dec.resultSlot())) {
+					overriddenDecisionSlots.add(dec.resultSlot());
+				}
+			}
+			if (!overriddenDecisionSlots.isEmpty()) {
+				List<RuntimeInput> mergedInputs = new ArrayList<>(baseModel.inputs());
+				List<RuntimeDecision> remainingDecisions = new ArrayList<>();
+				Set<Integer> overriddenIds = new LinkedHashSet<>();
+				for (RuntimeDecision dec : baseModel.decisions()) {
+					if (overriddenDecisionSlots.contains(dec.resultSlot())) {
+						mergedInputs.add(new RuntimeInput(dec.id(), dec.resultSlot(), dec.type()));
+						overriddenIds.add(dec.id());
+					} else {
+						remainingDecisions.add(dec);
+					}
+				}
+				List<Integer> remainingOrder = baseModel.evaluationOrder().stream()
+						.filter(id -> !overriddenIds.contains(id)).toList();
+				model = new RuntimeModel(mergedInputs, remainingDecisions, baseModel.businessKnowledgeModels(),
+						remainingOrder, baseModel.valueSlotCount());
+			}
+		}
 		Map<Integer, String> slotNames = new LinkedHashMap<>();
-		inputSlots.forEach((name, slot) -> slotNames.put(slot, name));
-		decisionSlots.forEach((name, slot) -> slotNames.put(slot, name));
-		DmnToolkitTckEngine.getRuntimeBkmSlots(compilation).forEach((name, slot) -> slotNames.put(slot, name));
+		Set<String> usedNames = new HashSet<>();
+		names.namespacedInputSlots().forEach((nsName, slot) -> {
+			String col = usedNames.add(nsName.name()) ? nsName.name() : nsName.name() + "__slot_" + slot;
+			slotNames.put(slot, col);
+		});
+		names.namespacedDecisionSlots().forEach((nsName, slot) -> {
+			String col = usedNames.add(nsName.name()) ? nsName.name() : nsName.name() + "__slot_" + slot;
+			slotNames.putIfAbsent(slot, col);
+		});
+		names.namespacedBkmSlots().forEach((nsName, slot) -> {
+			String col = usedNames.add(nsName.name()) ? nsName.name() : nsName.name() + "__slot_" + slot;
+			slotNames.putIfAbsent(slot, col);
+		});
 		if (invocationPlan != null)
 			invocationPlan.parameterNames().forEach((slot, name) -> slotNames.put(slot, "__dmn_parameter_" + slot));
 		var effectiveKey = effectivePreparationKey(sources, testCase, modelMode);
 		var sourceKey = new ArrayList<>(effectiveKey.sourceIds());
 		sourceKey.add(testCase.invocableName().orElse(""));
+		if (!overriddenDecisionSlots.isEmpty()) {
+			sourceKey.add("overrides:" + overriddenDecisionSlots);
+		}
 		PreparationKey key = new PreparationKey(sourceKey, effectiveKey.resultNames(), modelMode);
+		RuntimeModel finalModel = model;
 		DmnSparkSqlGeneratorResult generated = sparkSqlPreparationCache.computeIfAbsent(key,
-				ignored -> sparkSqlGenerator.generate(new RuntimeOptimizedModel(model, List.of(), List.of(), List.of()),
+				ignored -> sparkSqlGenerator.generate(
+						new RuntimeOptimizedModel(finalModel, List.of(), List.of(), List.of()),
 						DmnSparkSqlGeneratorOptions.of("input_table", SPARK_HYBRID, slotNames)
 								.withExternalJavaPolicy(OfficialExternalJavaPolicy.POLICY)));
 		SparkSession session = spark.newSession();
@@ -753,11 +830,15 @@ class OfficialTckSuiteTest {
 			Map<Integer, Object> feelInputs = new HashMap<>();
 			for (int i = 0; i < values.length; i++) {
 				RuntimeInput input = model.inputs().get(i);
-				String inputName = invocationPlan == null
-						? slotNames.get(input.valueSlot())
-						: invocationPlan.parameterNames().getOrDefault(input.valueSlot(),
-								slotNames.get(input.valueSlot()));
-				TckValue supplied = testCase.inputs().get(inputName);
+				TckValue supplied;
+				if (invocationPlan != null) {
+					String paramName = invocationPlan.parameterNames().get(input.valueSlot());
+					supplied = paramName != null
+							? testCase.inputs().get(paramName)
+							: suppliedBySlot.get(input.valueSlot());
+				} else {
+					supplied = suppliedBySlot.get(input.valueSlot());
+				}
 				Object value = supplied == null ? null : supplied.runtimeValue();
 				feelInputs.put(input.valueSlot(), value);
 				values[i] = SPARK_HYBRID
@@ -980,8 +1061,8 @@ class OfficialTckSuiteTest {
 					? new io.finmsg.dmn.compiler.InMemoryDmnModelResolver(
 							scopedSources.subList(1, scopedSources.size()))
 					: new io.finmsg.dmn.compiler.InMemoryDmnModelResolver(List.of());
-			DmnCompilationResult compilation = new DmnCompiler().compile(root, resolver,
-					new DmnCompilerOptions(io.finmsg.dmn.compiler.DmnModelLoadOptions.defaults(), modelMode));
+			DmnCompilationResult compilation = new DmnCompiler().compile(root, resolver, new DmnCompilerOptions(
+					io.finmsg.dmn.compiler.DmnModelLoadOptions.defaults().withAllowImportCycles(true), modelMode));
 			if (!compilation.isSuccess()) {
 				String diagnostic = compilation.diagnostics().stream()
 						.map(value -> value.phase() + "/" + value.code() + ": " + value.message())
@@ -1248,7 +1329,8 @@ class OfficialTckSuiteTest {
 					: new io.finmsg.dmn.compiler.InMemoryDmnModelResolver(List.of());
 
 			// 1. DMN -> Java compiler -> portable DMNIR (dmn-ir-protobuf)
-			DmnIrArtifactReader.VerifiedArtifact produced = new DmnIrScalarProducer().produce(root, resolver);
+			DmnIrArtifactReader.VerifiedArtifact produced = new DmnIrScalarProducer().produce(root, resolver,
+					io.finmsg.dmn.compiler.DmnModelLoadOptions.defaults().withAllowImportCycles(true));
 
 			// 2. Serialized Protobuf bytes
 			byte[] protoBytes = produced.artifact().toByteArray();
@@ -1796,19 +1878,14 @@ class OfficialTckSuiteTest {
 	private static Object[] buildInputSlots(DmnCompilationResult compilation, TckTestCase testCase) {
 		int slotCount = compilation.optimizedRuntimeModel().orElseThrow().model().valueSlotCount();
 		Object[] slots = new Object[slotCount];
-		Map<String, Integer> inputSlots = DmnToolkitTckEngine.getRuntimeInputSlots(compilation);
-		Map<String, Integer> decisionSlots = DmnToolkitTckEngine.getRuntimeDecisionSlots(compilation);
+		DmnToolkitTckEngine.RuntimeNames names = DmnToolkitTckEngine.getRuntimeNames(compilation);
 
-		testCase.inputs().forEach((name, val) -> {
-			Integer inputSlot = inputSlots.get(name);
-			if (inputSlot != null && inputSlot < slots.length) {
-				slots[inputSlot] = val.runtimeValue();
+		for (TckTestCase.NamespacedInput input : testCase.namespacedInputs()) {
+			Integer slot = names.resolveInputSlot(input.namespace().orElse(null), input.name());
+			if (slot != null && slot < slots.length) {
+				slots[slot] = input.value().runtimeValue();
 			}
-			Integer decSlot = decisionSlots.get(name);
-			if (decSlot != null && decSlot < slots.length) {
-				slots[decSlot] = val.runtimeValue();
-			}
-		});
+		}
 		return slots;
 	}
 

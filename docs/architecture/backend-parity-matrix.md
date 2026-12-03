@@ -1,6 +1,6 @@
 # Backend Capability and Parity Matrix
 
-Status: implementation-aligned reference. Reviewed: 2026-11-24 (pinned TCK `5cd912f281831bc535e710aba435e16de198028a`, 3,407 cases).
+Status: implementation-aligned reference. Reviewed: 2026-12-03 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
 This page describes representations, verified behavior and capability boundaries;
 it does not turn aggregate TCK results into guarantees for every possible model.
 
@@ -64,16 +64,16 @@ for the applicable tests rather than interpreting this table as a new certificat
 
 ## Conformance evidence
 
-The [public TCK record](../tck-conformance.md) owns current figures and provenance (2026-11-24, pinned TCK revision `5cd912f281831bc535e710aba435e16de198028a`, **3,407 cases**):
+The [public TCK record](../tck-conformance.md) owns current figures and provenance (2026-12-03, pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 cases**):
 
-- **All 7 backends pass 3,407 / 3,407 (100.00%)** (`23,849 / 23,849` total executions, `0` failures, `0` errors):
-  - Standalone Rust (`dmnir -> rust`): **3,407 / 3,407 (100.00%)**
-  - Portable DMNIR Java (`dmnir -> java`): **3,407 / 3,407 (100.00%)** (`75.58 s`)
-  - Java Interpreter (`optimized-interpreter`): **3,407 / 3,407 (100.00%)** (`36.05 s`)
-  - Direct Generated Java (`optimized-generated-java`): **3,407 / 3,407 (100.00%)**
-  - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,407 / 3,407 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `409.2 s`)
-  - Generic gRPC (`optimized-generated-grpc`): **3,407 / 3,407 (100.00%)** (`3,407` RPCs, `84.20 s`)
-  - Typed gRPC (`optimized-generated-typed-grpc`): **3,407 / 3,407 (100.00%)** (`3,510` RPCs, `0` unsupported, `999.2 s`)
+- **All 7 backends pass 3,437 / 3,437 (100.00%)** (`24,059 / 24,059` total executions, `0` failures, `0` errors):
+  - Standalone Rust (`dmnir -> rust`): **3,437 / 3,437 (100.00%)**
+  - Portable DMNIR Java (`dmnir -> java`): **3,437 / 3,437 (100.00%)** (`73.31 s`)
+  - Java Interpreter (`optimized-interpreter`): **3,437 / 3,437 (100.00%)** (`28.57 s`)
+  - Direct Generated Java (`optimized-generated-java`): **3,437 / 3,437 (100.00%)** (`67.25 s`)
+  - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `370.0 s`)
+  - Generic gRPC (`optimized-generated-grpc`): **3,437 / 3,437 (100.00%)** (`3,437` RPCs, `101.2 s`)
+  - Typed gRPC (`optimized-generated-typed-grpc`): **3,437 / 3,437 (100.00%)** (`3,540` RPCs, `0` unsupported, `905.6 s`)
 - [Historical retained Spark ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `20274cd2ba9cad805db6114f331c743f4b2603a1` (3,391 cases), Spark 4.2.0 and JDK 25.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,

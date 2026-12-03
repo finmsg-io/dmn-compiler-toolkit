@@ -29,14 +29,14 @@ This document pins the exact OMG DMN TCK revision used for conformance
 testing and records per-backend, per-compliance-level results for the
 DMN Compiler Toolkit.
 
-Latest full 7-backend assessment (2026-11-24, pinned TCK revision `5cd912f281831bc535e710aba435e16de198028a`, **3,407 CL2/CL3 cases**): **100.00% compliance across all 7 backends (23,849 / 23,849 passing executions, 0 failures, 0 errors, 0 skipped)**:
-- **`dmnir -> java`** (`optimized-generated-portable-java`): **3,407/3,407 passed (100.00%)** in **75.58 s** (`1m 52s` total Maven) via pre-compiled `dmn-tck` `.dmnir` Protobufs (`151` deduplicated `.dmnir` files, `1.36 MB`) + batch `javac`.
-- **`dmnir -> rust`** (`dmn-generator-rust` + `dmn-rust-tck-runner`): **3,407/3,407 passed (100.00%)** across all `151` deduplicated `.dmnir` Protobuf artifacts in `dmn-tck`.
-- **Interpreter (Java)** (`optimized-interpreter`): **3,407/3,407 passed (100.00%)** in **36.05 s** (`1m 08s` Maven).
-- **Direct Generated Java** (`optimized-generated-java`): **3,407/3,407 passed (100.00%)**.
-- **Spark SQL** (`optimized-generated-sparksql-hybrid`): **3,407/3,407 passed (100.00% native, 0 fallback)** in **409.2 s** (`7m 20s` Maven, `NO_CODEGEN`, `120 s` per-case timeout).
-- **Generic gRPC** (`optimized-generated-grpc`): **3,407/3,407 passed (100.00%)** (`3,407` completed HTTP/2 Protobuf RPCs) in **84.20 s** (`1m 37s` Maven).
-- **Typed gRPC** (`optimized-generated-typed-grpc`): **3,407/3,407 passed (100.00%)** (`3,510` completed typed HTTP/2 Protobuf RPCs, `0` unsupported, `0` compilation errors) in **999.2 s** (`17m 10s` Maven).
+Latest full 7-backend assessment (2026-12-03, pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 CL2/CL3 cases**): **100.00% compliance across all 7 backends (24,059 / 24,059 passing executions, 0 failures, 0 errors, 0 skipped)**:
+- **`dmnir -> java`** (`optimized-generated-portable-java`): **3,437/3,437 passed (100.00%)** in **73.31 s** via pre-compiled `dmn-tck` `.dmnir` Protobufs (`172` deduplicated `.dmnir` files, `1.39 MB`) + batch `javac`.
+- **`dmnir -> rust`** (`dmn-generator-rust` + `dmn-rust-tck-runner`): **3,437/3,437 passed (100.00%)** across all `172` deduplicated `.dmnir` Protobuf artifacts in `dmn-tck`.
+- **Interpreter (Java)** (`optimized-interpreter`): **3,437/3,437 passed (100.00%)** in **28.57 s**.
+- **Direct Generated Java** (`optimized-generated-java`): **3,437/3,437 passed (100.00%)** in **67.25 s**.
+- **Spark SQL** (`optimized-generated-sparksql-hybrid`): **3,437/3,437 passed (100.00% native, 0 fallback)** in **370.0 s** (`NO_CODEGEN`, `120 s` per-case timeout).
+- **Generic gRPC** (`optimized-generated-grpc`): **3,437/3,437 passed (100.00%)** (`3,437` completed HTTP/2 Protobuf RPCs) in **101.2 s**.
+- **Typed gRPC** (`optimized-generated-typed-grpc`): **3,437/3,437 passed (100.00%)** (`3,540` completed typed HTTP/2 Protobuf RPCs, `0` unsupported, `0` compilation errors) in **905.6 s**.
 
 Historical 3,391-case checkpoints from 2026-09-04 through 2026-10-29 are retained below for provenance.
 
@@ -46,7 +46,8 @@ Historical 3,391-case checkpoints from 2026-09-04 through 2026-10-29 are retaine
 | Field | Value |
 | --- | --- |
 | **Repository** | [https://github.com/dmn-tck/tck](https://github.com/dmn-tck/tck) |
-| **Current working-tree Rust audit commit** | `5cd912f281831bc535e710aba435e16de198028a` |
+| **Current pinned TCK commit** | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
+| **Previous 1.2.0 TCK commit** | `5cd912f281831bc535e710aba435e16de198028a` |
 | **Historical checkpoint commit SHA** | `20274cd2ba9cad805db6114f331c743f4b2603a1` |
 | **Historical checkpoint commit date** | 2026-08-03 |
 | **Historical checkpoint commit message** | `Add openwerk/dmn 1.0.0 test results (#751)` |
@@ -298,6 +299,21 @@ The separate model-specific typed service generator, deployment security, remote
 network conditions and performance are outside this checkpoint. SQL native and
 fallback counts/rates are not applicable to gRPC execution. The existing CI TCK
 jobs do not yet include this opt-in backend.
+
+### Native Spark SQL checkpoint - 2026-12-03
+
+All **3,437 official CL2/CL3 cases** on pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` executed as native Spark SQL and produced their expected results (**100.00% native, 0.00% fallback**).
+
+| Result | Cases | Rate of all 3,437 cases |
+| --- | ---: | ---: |
+| Native passed | **3,437** | **100.00%** |
+| Fallback passed | **0** | **0.00%** |
+| Failed | 0 | 0.00% |
+| Compilation blocked | 0 | 0.00% |
+| Execution / compilation errors | 0 | 0.00% |
+| Unknown routes | 0 | 0.00% |
+
+Configuration: `optimized-generated-sparksql-hybrid`, Spark 4.2.0 (`NO_CODEGEN`), JDK 25, 120-second per-case timeout, elapsed **370.0 s**, Maven exit 0.
 
 ### Native Spark SQL checkpoint - 2026-11-24
 
