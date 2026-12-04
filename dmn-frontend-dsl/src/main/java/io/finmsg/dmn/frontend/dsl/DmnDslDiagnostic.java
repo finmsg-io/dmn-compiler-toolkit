@@ -6,21 +6,28 @@ import java.util.Objects;
  * Source-positioned diagnostic produced while parsing or lowering a
  * {@code .decision} DSL model.
  */
-public record DmnDslDiagnostic(String code, int line, int column, String message) {
+public record DmnDslDiagnostic(String code, SourceSpan span, String message) {
 
 	public DmnDslDiagnostic {
 		Objects.requireNonNull(code, "code");
+		Objects.requireNonNull(span, "span");
 		Objects.requireNonNull(message, "message");
-		if (line < 1) {
-			throw new IllegalArgumentException("line must be >= 1");
-		}
-		if (column < 1) {
-			throw new IllegalArgumentException("column must be >= 1");
-		}
+	}
+
+	public DmnDslDiagnostic(String code, int line, int column, String message) {
+		this(code, SourceSpan.point(line, column), message);
+	}
+
+	public int line() {
+		return span.startLine();
+	}
+
+	public int column() {
+		return span.startColumn();
 	}
 
 	@Override
 	public String toString() {
-		return "[" + code + "] line " + line + ":" + column + " - " + message;
+		return "[" + code + "] line " + span + " - " + message;
 	}
 }

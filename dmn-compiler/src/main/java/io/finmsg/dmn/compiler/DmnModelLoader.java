@@ -70,8 +70,9 @@ public final class DmnModelLoader {
 			if (models.size() >= options.maxSources()) {
 				throw new DmnModelLoadException("DMN model graph exceeds maxSources=" + options.maxSources());
 			}
-			Definitions definitions = parse(source);
-			models.put(source.id(), new LoadedDmnModel(source, definitions));
+			LoadedDmnModel loadedModel = parse(source);
+			Definitions definitions = loadedModel.model();
+			models.put(source.id(), loadedModel);
 			detectDuplicateModelIdentity(source.id(), definitions, incomingEdge);
 			activePath.add(source.id());
 
@@ -137,8 +138,11 @@ public final class DmnModelLoader {
 					? Optional.empty()
 					: Optional.of(new DmnModelIdentity(importer.model().getNamespace(),
 							importer.model().getNode().getName()));
+			Optional<io.finmsg.dmn.frontend.dsl.SourceSpan> importSpan = importer == null
+					? Optional.empty()
+					: importer.dslSourceMap().flatMap(map -> map.importSpan(importIndex));
 			DmnDiagnosticOrigin origin = new DmnDiagnosticOrigin(request.importer(), modelIdentity,
-					Optional.of(importIndex));
+					Optional.of(importIndex), importSpan);
 			return new DmnCompilerDiagnostic(DmnDiagnosticSeverity.ERROR, DmnCompilerPhase.SOURCE_RESOLUTION, code,
 					message, origin, Optional.of(request), relatedSourceIds, cyclePath);
 		}
@@ -193,10 +197,12 @@ public final class DmnModelLoader {
 			return null;
 		}
 
-		private Definitions parse(DmnSource source) {
+		private LoadedDmnModel parse(DmnSource source) {
 			if (DmnDslReader.isDslSource(source.id().toString(), source.content())) {
 				try {
-					return dslReader.read(source.content(), DmnDslReadOptions.defaults());
+					DmnDslReader.DslReadResult dslResult = dslReader.readWithSourceMap(source.content(),
+							DmnDslReadOptions.defaults());
+					return new LoadedDmnModel(source, dslResult.definitions(), Optional.of(dslResult.sourceMap()));
 				} catch (DmnDslParseException e) {
 					throw new DmnModelLoadException(
 							"Cannot parse DMN DSL source " + source.id() + ": " + e.getMessage(), e);
@@ -205,7 +211,7 @@ public final class DmnModelLoader {
 			DmnReadOptions readOptions = DmnReadOptions.defaults().withSystemId(source.id().toString());
 			DmnReadResult result = xmlReader.readResult(source.content(), readOptions);
 			if (result.model().isPresent() && !result.hasErrors()) {
-				return result.model().orElseThrow();
+				return new LoadedDmnModel(source, result.model().orElseThrow());
 			}
 			String detail = result.diagnostics().isEmpty()
 					? "DMN XML did not produce a model"
