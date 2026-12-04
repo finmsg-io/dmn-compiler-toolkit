@@ -11,7 +11,8 @@ import java.util.Optional;
  */
 public record DslModel(String name, String namespace, Optional<String> id, List<DslImport> imports, List<DslType> types,
 		List<DslInput> inputs, List<DslBkm> bkms, List<DslDecision> decisions, List<DslTest> tests, SourceSpan span,
-		Optional<SourceLineIndex> lineIndex) {
+		Optional<SourceLineIndex> lineIndex, List<DslComment> comments, SourceSpan modelDeclSpan,
+		SourceSpan namespaceDeclSpan, Optional<SourceSpan> idDeclSpan) {
 
 	public DslModel {
 		imports = List.copyOf(imports);
@@ -22,12 +23,30 @@ public record DslModel(String name, String namespace, Optional<String> id, List<
 		tests = List.copyOf(tests);
 		span = Objects.requireNonNull(span, "span");
 		lineIndex = Objects.requireNonNull(lineIndex, "lineIndex");
+		comments = List.copyOf(comments);
+		modelDeclSpan = Objects.requireNonNull(modelDeclSpan, "modelDeclSpan");
+		namespaceDeclSpan = Objects.requireNonNull(namespaceDeclSpan, "namespaceDeclSpan");
+		idDeclSpan = Objects.requireNonNull(idDeclSpan, "idDeclSpan");
+	}
+
+	public DslModel(String name, String namespace, Optional<String> id, List<DslImport> imports, List<DslType> types,
+			List<DslInput> inputs, List<DslBkm> bkms, List<DslDecision> decisions, List<DslTest> tests, SourceSpan span,
+			Optional<SourceLineIndex> lineIndex) {
+		this(name, namespace, id, imports, types, inputs, bkms, decisions, tests, span, lineIndex, List.of(),
+				SourceSpan.point(1, 1), SourceSpan.point(1, 1), Optional.empty());
 	}
 
 	public DslModel(String name, String namespace, Optional<String> id, List<DslImport> imports, List<DslType> types,
 			List<DslInput> inputs, List<DslBkm> bkms, List<DslDecision> decisions, List<DslTest> tests) {
 		this(name, namespace, id, imports, types, inputs, bkms, decisions, tests, SourceSpan.point(1, 1),
-				Optional.empty());
+				Optional.empty(), List.of(), SourceSpan.point(1, 1), SourceSpan.point(1, 1), Optional.empty());
+	}
+
+	public record DslComment(String text, boolean block, SourceSpan span) {
+		public DslComment {
+			Objects.requireNonNull(text, "text");
+			Objects.requireNonNull(span, "span");
+		}
 	}
 
 	public record DslImport(String alias, String locationUri, String namespace, SourceSpan span) {

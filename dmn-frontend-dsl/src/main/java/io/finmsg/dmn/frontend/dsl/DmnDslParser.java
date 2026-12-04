@@ -43,7 +43,17 @@ final class DmnDslParser {
 			throw new DmnDslParseException(diagnostics);
 		}
 
-		AstBuilder builder = new AstBuilder(source, charStream, lineIndex, options, diagnostics);
+		tokens.fill();
+		List<DslComment> comments = new ArrayList<>();
+		for (Token tok : tokens.getTokens()) {
+			int type = tok.getType();
+			if (type == DecisionDslLexer.LINE_COMMENT || type == DecisionDslLexer.BLOCK_COMMENT) {
+				SourceSpan cSpan = lineIndex.spanOfInclusive(tok.getStartIndex(), tok.getStopIndex());
+				comments.add(new DslComment(tok.getText(), type == DecisionDslLexer.BLOCK_COMMENT, cSpan));
+			}
+		}
+
+		AstBuilder builder = new AstBuilder(source, charStream, lineIndex, comments, options, diagnostics);
 		DslModel model = builder.build(tree);
 		if (!diagnostics.isEmpty()) {
 			throw new DmnDslParseException(diagnostics);
@@ -83,12 +93,16 @@ final class DmnDslParser {
 		private final String source;
 		private final CharStream input;
 		private final SourceLineIndex lineIndex;
+		private final List<DslComment> comments;
 		private final DmnDslReadOptions options;
 		private final List<DmnDslDiagnostic> diagnostics;
 
 		private String modelName;
+		private SourceSpan modelDeclSpan = SourceSpan.point(1, 1, 0);
 		private String namespace;
+		private SourceSpan namespaceDeclSpan = SourceSpan.point(1, 1, 0);
 		private Optional<String> modelId = Optional.empty();
+		private Optional<SourceSpan> idDeclSpan = Optional.empty();
 		private final List<DslImport> imports = new ArrayList<>();
 		private final List<DslType> types = new ArrayList<>();
 		private final List<DslInput> inputs = new ArrayList<>();
@@ -97,11 +111,12 @@ final class DmnDslParser {
 		private final List<DslTest> tests = new ArrayList<>();
 		private int declarations = 0;
 
-		private AstBuilder(String source, CharStream input, SourceLineIndex lineIndex, DmnDslReadOptions options,
-				List<DmnDslDiagnostic> diagnostics) {
+		private AstBuilder(String source, CharStream input, SourceLineIndex lineIndex, List<DslComment> comments,
+				DmnDslReadOptions options, List<DmnDslDiagnostic> diagnostics) {
 			this.source = source;
 			this.input = input;
 			this.lineIndex = lineIndex;
+			this.comments = comments;
 			this.options = options;
 			this.diagnostics = diagnostics;
 		}
@@ -122,7 +137,7 @@ final class DmnDslParser {
 			}
 			SourceSpan docSpan = lineIndex.spanOf(0, source.length());
 			return new DslModel(modelName, namespace, modelId, imports, types, inputs, bkms, decisions, tests, docSpan,
-					Optional.of(lineIndex));
+					Optional.of(lineIndex), comments, modelDeclSpan, namespaceDeclSpan, idDeclSpan);
 		}
 
 		@Override
@@ -131,6 +146,7 @@ final class DmnDslParser {
 				error("DSL-DUPLICATE-HEADER", span(ctx), "Duplicate 'model' declaration.");
 			}
 			modelName = unquote(ctx.nameExpr());
+			modelDeclSpan = span(ctx);
 			return null;
 		}
 
@@ -140,6 +156,7 @@ final class DmnDslParser {
 				error("DSL-DUPLICATE-HEADER", span(ctx), "Duplicate 'namespace' declaration.");
 			}
 			namespace = unquoteString(ctx.STRING().getText());
+			namespaceDeclSpan = span(ctx);
 			return null;
 		}
 
@@ -149,6 +166,7 @@ final class DmnDslParser {
 				error("DSL-DUPLICATE-HEADER", span(ctx), "Duplicate 'id' declaration.");
 			}
 			modelId = Optional.of(unquoteString(ctx.STRING().getText()));
+			idDeclSpan = Optional.of(span(ctx));
 			return null;
 		}
 
