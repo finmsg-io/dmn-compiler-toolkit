@@ -22,13 +22,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
 
       - name: Set up Python for repository checks
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -73,7 +73,7 @@ jobs:
 
       - name: Upload JaCoCo coverage reports
         if: always() && steps.impact.outputs.heavy == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-coverage-${{ github.run_number }}
           path: "**/target/site/jacoco/"
@@ -81,7 +81,7 @@ jobs:
 
       - name: Upload optimized TCK accounting
         if: always() && steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: optimized-tck-accounting-${{ github.run_number }}
           path: dmn-tck-runner/target/tck-accounting-optimized*.json

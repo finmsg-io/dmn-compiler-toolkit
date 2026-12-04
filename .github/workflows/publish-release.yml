@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout exact release tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
@@ -53,7 +53,7 @@ jobs:
         run: mvn --version
 
       - name: Set up Python for release validation
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -109,7 +109,7 @@ jobs:
 
     steps:
       - name: Checkout verified release tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
@@ -172,7 +172,7 @@ jobs:
           RELEASE_TOOLING_REVISION: ${{ github.workflow_sha }}
         run: |
           git show "$RELEASE_TOOLING_REVISION:tools/central_status.py" > "$RUNNER_TEMP/central_status.py"
-          for attempt in {1..30}; do
+          for attempt in {1..60}; do
             set +e
             python "$RUNNER_TEMP/central_status.py"
             result=$?

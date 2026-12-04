@@ -33,7 +33,7 @@ jobs:
         working-directory: dmn-generator-rust
     steps:
       - name: Check out the generator and schema
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
