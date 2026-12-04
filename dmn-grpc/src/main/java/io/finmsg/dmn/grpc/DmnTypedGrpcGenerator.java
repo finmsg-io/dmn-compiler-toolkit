@@ -47,6 +47,8 @@ public final class DmnTypedGrpcGenerator {
 						.append(input.valueSlot()).append("\", ")
 						.append(DmnJavaGenerator.emitTypeConstant(input.type())).append(");\n");
 			}
+			source.append(
+					" request.getInputs().getDecisionOverridesMap().forEach((s, v) -> { if (s >= 0 && s < slots.length) slots[s] = io.finmsg.dmn.grpc.DmnGrpcValueConverter.toJavaObject(v); });\n");
 			source.append(" Object[] results = engine.evaluate(slots);\n var response = ").append(message)
 					.append("Response.newBuilder();\n DmnTypedGrpcValueConverter.write(response, \"result\", ")
 					.append(DmnJavaGenerator.emitTypeConstant(decision.type())).append(", results[")

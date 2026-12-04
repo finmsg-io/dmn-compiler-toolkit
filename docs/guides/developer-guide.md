@@ -133,10 +133,47 @@ compilation.getDiagnostics().forEach(diag -> {
 
 ---
 
-## 5. CLI & Build Tools
+## 5. Working with DMNIR `v1.0`, `.decision` DSL, and `dmn-lsp` (Release 1.3.0)
 
-The toolkit provides command-line utilities in `tools/`:
+### Producing & Verifying Portable DMNIR `v1.0` with Canonical SHA-256
 
+```java
+import io.finmsg.dmn.compiler.DmnSource;
+import io.finmsg.dmn.compiler.DmnSourceId;
+import io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
+import io.finmsg.dmn.dmnir.codec.DmnIrCanonicalizer;
+import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+
+DmnSource source = new DmnSource(DmnSourceId.of("memory:/pricing.decision"), dslBytes);
+var produced = new DmnIrScalarProducer().produce(source);
+byte[] canonicalBytes = DmnIrCanonicalizer.canonicalBytes(produced.artifact());
+var verified = new DmnIrArtifactReader().read(canonicalBytes);
+String digest = DmnIrCanonicalizer.sha256(verified.artifact()); // sha256:<64-hex>
+
+// Adapt to executable Runtime IR or export conforming DMN 1.6 XML
+var adapted = new DmnIrRuntimeAdapter().adapt(verified);
+var dmn16Bundle = new DmnIrScalarDmnExporter().export(verified, DmnVersion.DMN_1_6);
+```
+
+### Comment-Preserving `.decision` Formatting & UTF-16 `SourceSpan`
+
+- `DmnDslFormatter.format(new DmnDslReader().parse(text))` preserves `//` and `/* */` comments with strict `format(format(x)) == format(x)` idempotence.
+- `SourceSpan`, `SourceLineIndex`, and `FeelSourceMap` propagate exact start/end positions and 0-based UTF-16 LSP ranges across DSL declarations, embedded FEEL expressions, and multi-file imports.
+- See [LSP & VS Code Extension Guide](lsp-and-vscode-guide.md) for embedding or extending `dmn-lsp`, and [Standalone Rust Generator Guide](rust-generator-guide.md) for zero-JVM Rust execution.
+
+---
+
+## 6. CLI & Verification Tools
+
+The toolkit provides automated verification and release utilities in `tools/`:
+
+- **3,437-Case TCK Regression Ratchet (`P19.1`)**: `python tools/verify_tck_ratchet.py`
+- **External Consumer Smoke (`P17.4`, Maven + CLI + Rust)**: `python tools/verify_external_consumer.py --offline --with-rust`
+- **Java Public API & Protobuf Wire-Compatibility Gate**: `python tools/verify_api_and_wire_compat.py`
+- **End-to-End Data Quality Adoption Parity (Java ↔ Rust)**: `python tools/verify_adoption_example.py --offline`
 - **TCK Conformance Dashboard**: `python tools/generate_tck_dashboard.py` (generates `docs/tck-dashboard.html`)
 - **TCK Regression Diff**: `python tools/diff_tck_accounting.py --baseline <base.json> --current <curr.json>`
 - **Release Preflight Dry-Run**: `python tools/release_dry_run.py`

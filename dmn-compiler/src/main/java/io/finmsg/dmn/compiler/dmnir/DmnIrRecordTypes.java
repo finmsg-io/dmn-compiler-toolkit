@@ -15,7 +15,7 @@ final class DmnIrRecordTypes {
 	private final Map<DmnIrReference, RuntimeType> layouts = new HashMap<>();
 
 	DmnIrRecordTypes(DmnIrArtifact artifact) {
-		this.minor = artifact.getSchemaVersion().getMinor();
+		this.minor = artifact.getSchemaVersion().getMajor() >= 1 ? 11 : artifact.getSchemaVersion().getMinor();
 		Set<DmnIrReference> pendingCollections = new LinkedHashSet<>();
 		for (var model : artifact.getModelsList()) {
 			for (var record : model.getRecordDefinitionsList())

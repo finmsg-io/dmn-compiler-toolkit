@@ -268,6 +268,49 @@ final class TypedGrpcTckExecution implements AutoCloseable {
 		}
 	}
 
+	Map<String, Object> executeBySlot(Map<Integer, Object> inputsBySlot, Map<String, Integer> requested,
+			long timeoutSeconds, Runnable requestSent, Runnable responseReceived) throws Exception {
+		var input = inputMessageBySlot(inputsBySlot);
+		var actual = new LinkedHashMap<String, Object>();
+		for (var output : requested.entrySet()) {
+			int slot = output.getValue();
+			var method = schema.getServices().getFirst().findMethodByName("EvaluateDecision_" + slot);
+			if (method == null)
+				throw new IllegalStateException("Missing typed RPC for decision " + output.getKey());
+			var request = DynamicMessage.newBuilder(method.getInputType());
+			request.setField(method.getInputType().findFieldByName("inputs"), input);
+			var response = call(method, request.build(), timeoutSeconds, requestSent, responseReceived);
+			RuntimeType type = model.decisions().stream().filter(decision -> decision.resultSlot() == slot).findFirst()
+					.orElseThrow().type();
+			actual.put(output.getKey(), DmnTypedGrpcValueConverter.read(response, "result", type));
+		}
+		return actual;
+	}
+
+	private DynamicMessage inputMessageBySlot(Map<Integer, Object> inputsBySlot) {
+		var inputType = schema.findMessageTypeByName("InputData");
+		var input = DynamicMessage.newBuilder(inputType);
+		Map<Integer, RuntimeType> inputTypes = new HashMap<>();
+		for (RuntimeInput ri : model.inputs()) {
+			inputTypes.put(ri.valueSlot(), ri.type());
+		}
+		var overridesField = inputType.findFieldByName("decision_overrides");
+		for (var entry : inputsBySlot.entrySet()) {
+			int slot = entry.getKey();
+			RuntimeType type = inputTypes.get(slot);
+			if (type != null) {
+				DmnTypedGrpcValueConverter.write(input, "input_" + slot, type, entry.getValue());
+			} else if (overridesField != null) {
+				var mapEntry = DynamicMessage.newBuilder(overridesField.getMessageType());
+				mapEntry.setField(overridesField.getMessageType().findFieldByName("key"), slot);
+				mapEntry.setField(overridesField.getMessageType().findFieldByName("value"),
+						DmnGrpcValueConverter.toProtoValue(entry.getValue()));
+				input.addRepeatedField(overridesField, mapEntry.build());
+			}
+		}
+		return input.build();
+	}
+
 	Map<String, Object> execute(Map<String, Object> inputs, Map<String, Integer> requested, long timeoutSeconds,
 			Runnable requestSent, Runnable responseReceived) throws Exception {
 		var input = inputMessage(inputs);

@@ -8,7 +8,7 @@
 
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler-toolkit</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 
     <packaging>pom</packaging>
 
@@ -61,6 +61,7 @@
         <module>dmn-generator-java</module>
         <module>dmn-generator-sparksql</module>
         <module>dmn-grpc</module>
+        <module>dmn-lsp</module>
         <module>dmn-smoke-test</module>
     </modules>
 
@@ -400,6 +401,9 @@
                         <configuration>
                             <doclint>none</doclint>
                             <quiet>true</quiet>
+                            <additionalOptions>
+                                <additionalOption>--no-fonts</additionalOption>
+                            </additionalOptions>
                         </configuration>
                         <executions>
                             <execution>

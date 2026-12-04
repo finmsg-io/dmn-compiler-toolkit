@@ -15,6 +15,7 @@ public final class TypedProtoSchemaGenerator {
 		for (RuntimeInput input : model.inputs())
 			messages.append("  ").append(types.name(input.type())).append(" input_").append(input.valueSlot())
 					.append(" = ").append(tag++).append(";\n");
+		messages.append("  map<int32, io.finmsg.dmn.grpc.Value> decision_overrides = ").append(tag++).append(";\n");
 		messages.append("}\n\n");
 		var methods = new StringBuilder("service " + options.serviceName() + " {\n");
 		for (RuntimeDecision decision : model.decisions()) {

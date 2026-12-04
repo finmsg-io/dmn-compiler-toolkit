@@ -9,6 +9,41 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-04
+
+### Added
+
+- **DMNIR `v1.0` Compatibility Contract & Canonical-Wire SHA-256 Digest ([ADR-0027](docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)):**
+  - Graduated portable DMNIR from experimental `v0` to `v1.0` (`major=1, minor=0`, `semantics_version="finmsg-dmnir/1"`, `required_capabilities=["dmnir.v1"]`) while preserving retained `1.2.0` `v0` (`0.0`–`0.11`) reader compatibility and deterministic fail-closed rejection on unknown capabilities or unsupported major versions.
+  - Implemented deterministic canonical-wire-bytes SHA-256 digesting in Java (`DmnIrCanonicalizer`) and zero-dependency Rust (`canonical.rs`, `wire::canonicalize_wire`, `dmn-generator-rust --sha256`), verified bit-for-bit identical across golden vectors `GV-01`..`GV-06` and 4 retained `1.2.0` `v0` fixtures.
+  - Added versioned standalone Rust distribution packaging (`tools/package_rust_generator.py --verify --offline`) verified from clean directories outside the monorepo.
+- **Official OMG DMN TCK Expanded to 3,437 Cases — 100.00% Compliance Across All 7 Backends + DMN XML Round-Trip:**
+  - Updated pinned `tck-official` submodule to `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` (**3,437 cases**, **172** deduplicated `.dmnir` `v1.0` artifacts).
+  - Verified **3,437 / 3,437 (100.00%)** across all 7 execution backends (`optimized-interpreter`, `optimized-generated-java`, `optimized-generated-portable-java`, `dmnir -> rust`, `optimized-generated-sparksql-hybrid` with **0 fallback**, `optimized-generated-grpc`, and `optimized-generated-typed-grpc` = **24,059 / 24,059** backend outcomes) plus **10,311 / 10,311** DMNIR → DMN 1.3 / 1.5 / 1.6 XML round-trip executions.
+- **DSL Authoring Foundations (`dmn-frontend-dsl` & `DmnDslCli`):**
+  - Immutable `SourceSpan`, `SourceLineIndex` (with ANTLR4 code-point ↔ UTF-16 offset conversion and 0-based LSP 3.17 UTF-16 ranges for multiline and non-BMP Unicode), and `FeelSourceMap` propagated across declarations, embedded FEEL, and multi-file imports.
+  - Comment-preserving canonical formatter (`DmnDslFormatter`) capturing hidden-channel `//` and `/* */` comments with zero comment loss and strict `format(format(x)) == format(x)` idempotence.
+  - Machine-readable CLI output (`DmnDslCli --format text|json`), canonical `sha256` reporting, and documented exit codes (`0`/`1`/`2`).
+- **Pure-Java LSP 3.17 Server (`dmn-lsp`) & Bounded VS Code Extension (`editors/vscode`):**
+  - Added `dmn-lsp` (shaded `dmn-lsp-1.3.0-server.jar`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, and `DmnDslTestRunner` (no duplicate TypeScript FEEL parser), supporting unsaved cross-file overlays (`OverlayDmnModelResolver`), versioned stale-result discard, `$/cancelRequest`, live diagnostics, comment-safe formatting, bounded completions, and `dmn.runTests`.
+  - Added `editors/vscode` with TextMate syntax highlighting, thin stdio LSP client, and VS Code Test Explorer (`vscode.TestController`) integration.
+- **Release, Compatibility & Regression Verification Gates (`R13-06`):**
+  - `P19.1` 3,437-case TCK regression ratchet (`tools/verify_tck_ratchet.py`, `docs/assets/tck-ratchet-baseline-3437.json`).
+  - `P17.4` clean external consumer smoke verifier (`tools/verify_external_consumer.py`) covering external Maven + CLI + Rust tarball consumption.
+  - Automated Java public API & Protobuf wire-compatibility gate (`tools/verify_api_and_wire_compat.py`, `docs/assets/api-baseline-1.3.json`).
+  - Reproducible internal JMH 1.37 benchmark baseline (`docs/assets/jmh-baseline-1.3.json`).
+- **End-to-End Data Quality Adoption Example (`examples/data-quality-adoption/`):**
+  - Reusable BKM library (`dq-library.decision`) + multi-file payment quality model (`payment-quality-check.decision`) verified end-to-end across comment-safe formatting, inline tests, DMNIR `v1.0` + SHA-256, DMN 1.6 XML round-trip, and zero-JVM Rust execution parity (`DataQualityAdoptionExampleTest`, `tools/verify_adoption_example.py`).
+- **Documentation & Manuals:**
+  - Added unified [User Manual](docs/guides/user-manual.md), [LSP & VS Code Extension Guide](docs/guides/lsp-and-vscode-guide.md), [Standalone Rust Generator Guide](docs/guides/rust-generator-guide.md), updated [Java Developer Guide](docs/guides/developer-guide.md), and module `README.md` / TODO documentation for all 16 reactor modules and standalone crates.
+
+### Changed
+
+- Slimmed Maven Central release bundle by >80% (from ~77 MB in `1.2.0` to ~14 MB projected in `1.3.0`) by passing `--no-fonts` to JDK 25 `maven-javadoc-plugin` and keeping fat CLI/LSP uber-JARs unattached to Maven Central (built in `target/` for local use and GitHub Releases).
+- Release reactor, `dmn-generator-rust`, and `editors/vscode` version: `1.3.0`.
+
+---
+
 ## [1.2.0] — 2026-11-26
 
 ### Added

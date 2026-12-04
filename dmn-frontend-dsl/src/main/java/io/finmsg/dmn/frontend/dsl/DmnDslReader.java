@@ -6,10 +6,17 @@ import java.util.Objects;
 
 /**
  * Public entry point for reading, parsing, formatting, and lowering
- * {@code .decision} DSL models into canonical DMN {@link Definitions}
- * protobufs.
+ * {@code .decision} DSL models into canonical DMN {@link Definitions} protobufs
+ * with full {@link SourceSpan} and {@link FeelSourceMap} provenance.
  */
 public final class DmnDslReader {
+
+	/**
+	 * Result of parsing and lowering a {@code .decision} document alongside its
+	 * source map for embedded FEEL and import diagnostic attribution.
+	 */
+	public record DslReadResult(Definitions definitions, DslModel ast, FeelSourceMap.DocumentMap sourceMap) {
+	}
 
 	public DslModel parse(String source) {
 		return parse(source, DmnDslReadOptions.defaults());
@@ -28,13 +35,27 @@ public final class DmnDslReader {
 	}
 
 	public Definitions read(byte[] utf8Bytes, DmnDslReadOptions options) {
+		return readWithSourceMap(utf8Bytes, options).definitions();
+	}
+
+	public DslReadResult readWithSourceMap(String source) {
+		return readWithSourceMap(source, DmnDslReadOptions.defaults());
+	}
+
+	public DslReadResult readWithSourceMap(String source, DmnDslReadOptions options) {
+		DslModel ast = parse(source, options);
+		DmnDslLowerer.LoweredDsl lowered = DmnDslLowerer.lowerWithSourceMap(ast);
+		return new DslReadResult(lowered.definitions(), ast, lowered.sourceMap());
+	}
+
+	public DslReadResult readWithSourceMap(byte[] utf8Bytes, DmnDslReadOptions options) {
 		Objects.requireNonNull(utf8Bytes, "utf8Bytes");
 		Objects.requireNonNull(options, "options");
 		if (utf8Bytes.length > options.maxBytes()) {
-			throw new DmnDslParseException(new DmnDslDiagnostic("DSL-LIMIT-BYTES", 1, 1,
+			throw new DmnDslParseException(new DmnDslDiagnostic("DSL-LIMIT-BYTES", SourceSpan.point(1, 1, 0),
 					"DSL source exceeds maxBytes=" + options.maxBytes() + " (actual=" + utf8Bytes.length + ")"));
 		}
-		return read(new String(utf8Bytes, StandardCharsets.UTF_8), options);
+		return readWithSourceMap(new String(utf8Bytes, StandardCharsets.UTF_8), options);
 	}
 
 	public String format(String source) {

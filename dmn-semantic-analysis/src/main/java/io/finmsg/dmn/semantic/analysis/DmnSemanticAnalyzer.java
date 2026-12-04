@@ -1030,6 +1030,13 @@ public final class DmnSemanticAnalyzer implements DmnSemanticPass<DmnSemanticAna
 			List<Symbol> resolved = scope.resolve(name);
 			if (resolved != null) {
 				if (resolved.size() > 1) {
+					List<Symbol> localMatches = resolved.stream().filter(s -> model.getNamespace().equals(s.namespace))
+							.toList();
+					if (localMatches.size() == 1) {
+						Symbol symbol = localMatches.getFirst();
+						bind(path, symbol);
+						return symbol.type;
+					}
 					error("AMBIGUOUS_NAME", path, "Name '" + name + "' is ambiguous.", location);
 					return TypeReference.getDefaultInstance();
 				}

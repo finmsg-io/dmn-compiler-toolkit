@@ -41,8 +41,11 @@ nav:
   - Home: index.md
   - Getting Started: getting-started.md
   - Guides:
+      - User Manual: guides/user-manual.md
       - Authoring DSL (.decision): dsl.md
-      - Experimental Portable DMNIR: dmnir.md
+      - Portable DMNIR (v1.0): dmnir.md
+      - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
+      - Standalone Rust Generator: guides/rust-generator-guide.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
       - DMN Modeler & Analyst Guide: guides/modeler-guide.md
@@ -78,6 +81,8 @@ nav:
           - ADR-0018 Protobuf Evolution: architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md
           - ADR-0019 Generic gRPC Schema: architecture/adr/adr-0019-generic-grpc-dynamic-value-schema.md
           - ADR-0025 Runtime IR Persistence: architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md
+          - ADR-0026 Structured Portable DMNIR: architecture/adr/adr-0026-structured-portable-dmnir.md
+          - ADR-0027 DMNIR v1 & Canonical Digest: architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md
 
       - Chapters:
           - Vision: "architecture/chapters/01-Vision.md"
@@ -124,7 +129,10 @@ nav:
       - Module TODOs:
           - Overview: todos/index.md
           - Protobuf: todos/dmn-protobuf.md
+          - Portable DMNIR Protobuf: todos/dmn-ir-protobuf.md
+          - Portable DMNIR Codec: todos/dmn-ir-codec.md
           - XML Frontend: todos/dmn-frontend-xml.md
+          - DSL Frontend: todos/dmn-frontend-dsl.md
           - FEEL Parser: todos/dmn-feel-parser.md
           - Semantic Analysis: todos/dmn-semantic-analysis.md
           - Runtime IR: todos/dmn-runtime-ir.md
@@ -132,12 +140,14 @@ nav:
           - Optimizer: todos/dmn-optimizer.md
           - Compiler: todos/dmn-compiler.md
           - Java Generator: todos/dmn-generator-java.md
+          - Spark SQL Generator: todos/dmn-generator-sparksql.md
+          - gRPC Adapter: todos/dmn-grpc.md
+          - Language Server (LSP): todos/dmn-lsp.md
+          - Standalone Rust Generator: todos/dmn-generator-rust.md
           - Consumer Smoke Test: todos/dmn-smoke-test.md
           - TCK Runner: todos/dmn-tck-runner.md
           - Benchmarks: todos/dmn-benchmarks.md
           - Models: todos/dmn-models.md
-          - gRPC Adapter: todos/dmn-grpc.md
-          - Spark SQL Generator: todos/dmn-generator-sparksql.md
       - Style Guide: dev/style.md
       - Evidence-Backed Spec-Driven Development: dev/evidence-backed-spec-driven-development.md
       - Development Slices:

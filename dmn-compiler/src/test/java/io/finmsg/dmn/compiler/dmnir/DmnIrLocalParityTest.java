@@ -19,7 +19,8 @@ class DmnIrLocalParityTest {
 		for (boolean nested : List.of(false, true)) {
 			var source = source(nested);
 			var verified = new DmnIrScalarProducer().produce(source);
-			assertEquals(3, verified.artifact().getSchemaVersion().getMinor());
+			assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+			assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 			assertArrayEquals(verified.artifact().toByteArray(),
 					new DmnIrScalarProducer().produce(source).artifact().toByteArray());
 			var adapted = new DmnIrRuntimeAdapter().adapt(verified);

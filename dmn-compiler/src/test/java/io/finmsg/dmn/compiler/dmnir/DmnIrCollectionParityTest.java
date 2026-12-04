@@ -64,7 +64,8 @@ class DmnIrCollectionParityTest {
 		var producer = new DmnIrScalarProducer();
 		var verified = producer.produce(source, resolver);
 		byte[] bytes = verified.artifact().toByteArray();
-		assertEquals(7, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertArrayEquals(bytes, producer.produce(source, resolver).artifact().toByteArray());
 		var imported = verified.artifact().getModelsList().stream()
 				.filter(model -> model.getNamespace().equals("urn:collections:catalog")).findFirst().orElseThrow();
@@ -121,7 +122,8 @@ class DmnIrCollectionParityTest {
 		var artifact = producer.produce(source, resolver);
 		assertArrayEquals(artifact.artifact().toByteArray(),
 				producer.produce(source, resolver).artifact().toByteArray());
-		assertEquals(8, artifact.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, artifact.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, artifact.artifact().getSchemaVersion().getMinor());
 		var adapted = new DmnIrRuntimeAdapter().adapt(artifact);
 		var expected = Arrays.asList(new BigDecimal("30.125"), new BigDecimal("30.125"), null);
 		assertEquals(expected, adapted.evaluate(inputs(true)).get(key("history")));
@@ -227,7 +229,8 @@ class DmnIrCollectionParityTest {
 		var external = source("policy.dmn", policy.replace("kind=\"FEEL\"", "kind=\"PMML\""));
 		assertEquals(DmnIrProductionException.Category.UNSUPPORTED_PROFILE,
 				assertThrows(DmnIrProductionException.class, () -> producer.produce(external, resolver)).category());
-		assertEquals(11, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertArrayEquals(verified.artifact().toByteArray(),
 				producer.produce(source, resolver).artifact().toByteArray());
 		var output = new DmnIrRuntimeAdapter().adapt(verified).evaluate(inputs(true));
@@ -308,7 +311,8 @@ class DmnIrCollectionParityTest {
 		var producer = new DmnIrScalarProducer();
 		var verified = producer.produce(source, resolver);
 		var artifact = verified.artifact();
-		assertEquals(10, artifact.getSchemaVersion().getMinor());
+		assertEquals(1, artifact.getSchemaVersion().getMajor());
+		assertEquals(0, artifact.getSchemaVersion().getMinor());
 		assertArrayEquals(artifact.toByteArray(), producer.produce(source, resolver).artifact().toByteArray());
 		var root = artifact.getModelsList().stream().filter(model -> model.getNamespace().equals(NS)).findFirst()
 				.orElseThrow();
@@ -355,7 +359,8 @@ class DmnIrCollectionParityTest {
 		var producer = new DmnIrScalarProducer();
 		var verified = producer.produce(source, resolver);
 		var bytes = verified.artifact().toByteArray();
-		assertEquals(9, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertArrayEquals(bytes, producer.produce(source, resolver).artifact().toByteArray());
 		var expected = Arrays.asList(new BigDecimal("30.125"), new BigDecimal("30.125"), null);
 		assertEquals(expected, new DmnIrRuntimeAdapter().adapt(verified).evaluate(inputs(true)).get(key("history")));

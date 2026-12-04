@@ -22,7 +22,8 @@ class DmnIrRecordParityTest {
 	void producesAndExecutesRecordFieldsAndExportsNamedDefinitions() throws Exception {
 		var source = source(false);
 		var verified = new DmnIrScalarProducer().produce(source);
-		assertEquals(2, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		var adapted = new DmnIrRuntimeAdapter()
 				.adapt(new DmnIrArtifactReader().read(verified.artifact().toByteArray()));
 		assertEquals(2, verified.artifact().getModels(0).getRecordDefinitionsCount());

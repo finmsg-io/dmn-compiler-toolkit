@@ -1,6 +1,6 @@
 # Module TODOs and active backlog
 
-Last reviewed: 2026-10-29
+Last reviewed: 2026-12-04
 
 Module delivery status records the implemented foundation, not completion of all
 security, correctness, operational or documentation work. Spark SQL and gRPC are
@@ -13,11 +13,11 @@ Historical checkpoints remain dated evidence and do not override the current bac
 | --- | --- | --- | --- | --- |
 | HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | legacy timeout validation deferred | [Hardening task, section 2](../dev/slices/security-correctness-hardening-task-2026-10-24.md); encoder and both generator regressions passed; default full TCK passed; legacy full TCK has two timeouts, deferred by user; validation remains open |
 | COVERAGE | P2 | Measured coverage baselines and enforcement | baseline recorded; enforcement deferred by user | [Hardening task, section 4](../dev/slices/security-correctness-hardening-task-2026-10-24.md); measured thresholds and missing error-path tests |
-| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | planned | [Runner task](dmn-tck-runner.md); case-key/backend baseline and failure checks, beyond forbidding filters |
+| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,437 cases across all 7 backends |
 | TCK-COLD | P2 | Diagnose prior first-use timeout; evaluate warmup from measurements | planned | [Runner P19.2](dmn-tck-runner.md); later passing runs do not prove the cause or a fix |
-| BENCH-003 | P2 | Continuous benchmark regression monitoring | planned; CI acceptance unverified | [Benchmarks](dmn-benchmarks.md) |
+| BENCH-003 | P2 | Continuous benchmark regression monitoring | baseline recorded (`R13-06`); scheduled CI unverified | [Benchmarks](dmn-benchmarks.md); reproducible baseline in `docs/assets/jmh-baseline-1.3.json` |
 | FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | planned; CI acceptance unverified | [Parser](dmn-feel-parser.md); distinct from existing bounded fuzz tests |
-| P17.4 | P2 | Smoke verification of published release packages | planned; CI acceptance unverified | [Consumer smoke tests](dmn-smoke-test.md); distinct from local consumer tests |
+| P17.4 | P2 | Smoke verification of published release packages | harness delivered (`R13-06`) | [Consumer smoke tests](dmn-smoke-test.md); `tools/verify_external_consumer.py` verified clean external Maven + CLI + Rust consumption |
 | FOLLOW-UP | P2 | Concurrency guarantees, deployment boundaries and gradual refactoring | investigation | [Hardening task, section 6](../dev/slices/security-correctness-hardening-task-2026-10-24.md); do not treat unverified observations as defects |
 
 The two cross-module task documents own implementation acceptance criteria; module
@@ -26,6 +26,15 @@ initiative has not been accepted for implementation. `done` applies only to the
 named deliverable with evidence. The former `ready` label is not proof of delivery.
 
 ## Completed milestones and continuing boundaries
+
+- Release `1.2.0` delivered (2026-11-26): **3,407/3,407 (100.00%)** pinned official TCK parity
+  (revision `5cd912f281831bc535e710aba435e16de198028a`) across all 7 execution backends
+  (Portable DMNIR Java, Standalone Rust, Java Interpreter, Direct Generated Java, Native Spark SQL
+  with 0 fallback, Generic gRPC, and Typed gRPC), portable structured DMNIR (`dmn-ir-protobuf`,
+  `dmn-ir-codec`, schemas `0.0`–`0.11`), artifact-only DMN 1.3/1.5/1.6 XML regeneration
+  (10,221/10,221 round-trip executions), and the `.decision` DSL + CLI (`dmn-frontend-dsl`,
+  `dmn-compiler-1.2.0-cli.jar`). Stable DMNIR `v1` wire compatibility, canonical-wire hashing,
+  DSL source spans/comment-preserving formatting, and VS Code/LSP support remain open for `1.3.0`.
 
 Surefire shutdown cleanup is complete: full interpreter, Spark and typed gRPC TCK
 runs each passed all 3,391 cases and exited cleanly under the final reporting
@@ -87,32 +96,45 @@ records the cause, retained diagnostics and final typed rerun.
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
 | `dmn-protobuf` | Semantic model and bindings | [Module scope](dmn-protobuf.md) |
+| `dmn-ir-protobuf` | Portable structured DMNIR schema (`v1.0` + legacy `v0` `0.0`–`0.11`) | [Module scope](dmn-ir-protobuf.md); `R13-02` & `R13-06` delivered |
+| `dmn-ir-codec` | Bounded wire decoding, canonical-wire SHA-256, and semantic verification | [Module scope](dmn-ir-codec.md); `R13-02` golden vectors `GV-01`..`GV-06` |
 | `dmn-frontend-xml` | Supported-subset reader/writer | [Deferred model scope](dmn-frontend-xml.md) |
+| `dmn-frontend-dsl` | ANTLR4 `.decision` DSL parser, UTF-16 `SourceSpan` / `FeelSourceMap`, comment-preserving formatter, and lowerer | [Module scope](dmn-frontend-dsl.md); `R13-03`, `R13-04`, `R13-07` delivered |
 | `dmn-feel-parser` | FEEL parsing and bounded hostile-input tests | [Continuous fuzzing](dmn-feel-parser.md) |
 | `dmn-semantic-analysis` | Semantic validation | [Module scope](dmn-semantic-analysis.md); rejection audit above |
 | `dmn-runtime-ir` | Runtime IR contracts and lowering | [Future P20 dependency](dmn-runtime-ir.md) |
 | `dmn-runtime` | Process-local interpreter | [Module scope](dmn-runtime.md); HARD-01 and concurrency follow-up above |
 | `dmn-optimizer` | Optimization passes | [Module scope](dmn-optimizer.md); external-call policy must cover folding |
-| `dmn-compiler` | Compilation facade and linking | [P20 proposal owner](dmn-compiler.md); cross-module hardening above |
-| `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 remains open |
+| `dmn-compiler` | Compilation facade, DMNIR producer/exporter, and CLI (`--format text\|json`, `sha256`) | [P20 proposal owner](dmn-compiler.md); `R13-03` CLI diagnostics delivered |
+| `dmn-lsp` | Pure-Java LSP 3.17 server (`dmn-lsp-*-server.jar`) + bounded VS Code extension (`editors/vscode`) | [Module scope](dmn-lsp.md); `R13-05` & `R13-07` delivered |
+| `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 verified |
 | `dmn-generator-sparksql` | Generator, hybrid bridge and native executable-TCK milestone | [Current scope and extensions](dmn-generator-sparksql.md) |
 | `dmn-grpc` | Contract, adapter generation and integration tests | [Module scope](dmn-grpc.md); deployment responsibility investigation above |
-| `dmn-smoke-test` | Local external-consumer verification | [Published-package verification](dmn-smoke-test.md) |
+| `dmn-smoke-test` | Local external-consumer verification | [Published-package verification](dmn-smoke-test.md) (`R13-06` / `P17.4`) |
 
-## Opt-in verification, benchmark and sample modules
+## Opt-in verification, benchmark, sample, and standalone modules
 
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
-| `dmn-tck-runner` | Official runner and accounting | [Ratchet, timeout and rejection work](dmn-tck-runner.md) |
+| `dmn-tck` | Pre-compiled `v1.0` `.dmnir` TCK archive (172 artifacts, 3,437 cases) | `R13-06a` & `R13-02` delivered (retained `1.2.0` `v0` fixtures under `dmn-ir-codec`) |
+| `dmn-tck-runner` | Official runner and accounting (3,437/3,437 across all 7 backends) | [Ratchet, timeout and rejection work](dmn-tck-runner.md) (`R13-06` / `P19.1`) |
+| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,437/3,437 TCK), `v1` SHA-256 parity, and offline tarball packager | [Module scope](dmn-generator-rust.md); `R13-02`, `R13-06`, `R13-07` delivered |
 | `dmn-benchmarks` | Benchmark suite and summarization | [CI monitoring](dmn-benchmarks.md) |
 | `dmn-models` | Sample models and streaming ingestion helpers | [Module scope](dmn-models.md) |
 
 ## Proposed future initiatives
 
-- **P20: cross-language code generation** (Rust/Go/C++): one proposal owned by
-  [the compiler backlog](dmn-compiler.md), with Java-generator and Runtime-IR
-  dependencies linked there. Do not count the three module entries as three
-  separate approved deliveries or promise zero-GC behavior without evidence.
-- Authoring DSL/LSP/CLI, optimized-IR XML synthesis, Spark streaming integration
-  and comparative Spark benchmarks remain [roadmap](../roadmap.md) work. Revalidate
-  their scope and evidence before assigning implementation priority.
+- **P20: additional cross-language code generation** (Go/C++/Wasm): Rust is delivered in `1.2.0` (`dmn-generator-rust`); Go, C++, and Wasm remain deferred proposals owned by [the compiler backlog](dmn-compiler.md). Do not promise zero-GC or latency targets without reproducible evidence.
+- **LSP/VS Code extension, DMNIR `v1` stabilization, and external-consumer gates**: scoped in `prompts/details/release-1.3-work-package.md` and [roadmap](../roadmap.md).
+- **Spark streaming integration and comparative benchmarks**: remain [roadmap](../roadmap.md) work (targeted for `1.4.0`). Revalidate scope and evidence before assigning implementation priority.
+
+## TCK & build-time performance optimization opportunities
+
+Observed bottlenecks during full 3,437-case TCK runs (harness/compilation overhead rather than runtime evaluation latency; unimplemented candidate optimizations):
+
+| Backend / area | Observed bottleneck | Candidate optimization |
+| --- | --- | --- |
+| Standalone Rust (`dmn-generator-rust`) | Each of the 172 generated crates inlines its own full copy of the Rust FEEL runtime (`decimal.rs`, `date.rs`, `generated_*.rs.txt`), causing `rustc`/LLVM to compile the same runtime 172 times (~2.2 min warm). | Extract the shared FEEL runtime into a single pre-compiled `dmn-rust-runtime` library crate (zero JVM dependency) so `rustc` compiles it once instead of 172 times. |
+| Typed gRPC (`dmn-grpc` / `TypedGrpcTckExecution`) | Generates 172 separate `.proto` files and `javac`-compiles 12 batches of thousands of Protobuf message/stub classes (e.g., `0100-arithmetic` generates 1,087 request/response pairs), taking ~10–15 min before RPC execution (~seconds). | Cache compiled `protoc` + `javac` outputs keyed by model/schema hash and share common `TypedValue_*` wrapper messages across generated schemas. |
+| Spark SQL (`OfficialTckSuiteTest`) | Executes 3,437 separate 1-row Spark queries (`newSession()` + 1-row `DataFrame` + temp view + full Catalyst planning ≈ ~100 ms/case, ~6 min total) with `NO_CODEGEN`. | Batch test cases sharing the same model into a single multi-row `DataFrame` (keyed by `case_id`) so Catalyst plans each model's CTE once per model instead of once per test case. |
+| Portable DMNIR Java & Maven runs | `OfficialTckSuiteTest` batch-compiles all 172 generated Java engines upfront (~50 s) on every run; `-pl dmn-tck-runner -am` walks all 17 modules (~15–20 s). | Cache pre-compiled `.class` outputs keyed by `dmn-tck` `.dmnir` manifest hash; install reactor once (`mvn -o install -DskipTests`) for fast single-module `-pl dmn-tck-runner` runs. |

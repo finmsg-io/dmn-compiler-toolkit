@@ -1,5 +1,5 @@
-#tckRevision=5cd912f281831bc535e710aba435e16de198028a
-#dmnirSchemaVersion=0.11
+#tckRevision=ce9dbb4fd378cd5e07f38282dd32ad253b22d940
+#dmnirSchemaVersion=1.0
 caseKey	artifactPath	exportDiagnostic
 compliance-level-2/0001-input-data-string/0001-input-data-string-test-01.xml#001	compliance-level-2/0001-input-data-string/0001-input-data-string.dmnir	
 compliance-level-2/0002-input-data-number/0002-input-data-number-test-01.xml#001	compliance-level-2/0002-input-data-number/0002-input-data-number.dmnir	
@@ -3402,9 +3402,39 @@ compliance-level-3/1157-implicit-conversions/1157-implicit-conversions-test-01.x
 compliance-level-3/1157-implicit-conversions/1157-implicit-conversions-test-01.xml#009	compliance-level-3/1157-implicit-conversions/1157-implicit-conversions.dmnir	
 compliance-level-3/1157-implicit-conversions/1157-implicit-conversions-test-01.xml#010	compliance-level-3/1157-implicit-conversions/1157-implicit-conversions.dmnir	
 compliance-level-3/1157-implicit-conversions/1157-implicit-conversions-test-01.xml#011	compliance-level-3/1157-implicit-conversions/1157-implicit-conversions.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-01.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-01-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-01.xml#002	compliance-level-3/1159-prefix-imports/1159-prefix-imports-01-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-01.xml#003	compliance-level-3/1159-prefix-imports/1159-prefix-imports-01-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-01.xml#004	compliance-level-3/1159-prefix-imports/1159-prefix-imports-01-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-02.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-02-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-02.xml#002	compliance-level-3/1159-prefix-imports/1159-prefix-imports-02-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-02.xml#003	compliance-level-3/1159-prefix-imports/1159-prefix-imports-02-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-02.xml#004	compliance-level-3/1159-prefix-imports/1159-prefix-imports-02-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-03.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-03-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-03.xml#002	compliance-level-3/1159-prefix-imports/1159-prefix-imports-03-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-03.xml#003	compliance-level-3/1159-prefix-imports/1159-prefix-imports-03-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-03.xml#004	compliance-level-3/1159-prefix-imports/1159-prefix-imports-03-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-04.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-04-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-05.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-05-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-06.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-06-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-07.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-07-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-08.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-08-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-09.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-09-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-10.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-10-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-11.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-11-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-12.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-12-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-13.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-13-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-14.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-14-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-15.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-15-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-16.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-16-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-17.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-17-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-18.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-18-A.dmnir	
+compliance-level-3/1159-prefix-imports/1159-prefix-imports-test-19.xml#001	compliance-level-3/1159-prefix-imports/1159-prefix-imports-19-A.dmnir	
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-01.xml#001	compliance-level-3/1160-multiple-imports/1160-multiple-imports-01-B.dmnir	
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-02.xml#001	compliance-level-3/1160-multiple-imports/1160-multiple-imports-01-C.dmnir	
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-03.xml#001	compliance-level-3/1160-multiple-imports/1160-multiple-imports-02-B.dmnir	
 compliance-level-3/1160-multiple-imports/1160-multiple-imports-test-04.xml#001	compliance-level-3/1160-multiple-imports/1160-multiple-imports-02-C.dmnir	
 compliance-level-3/1161-boxed-list-expression/1161-boxed-list-expression-test-01.xml#001	compliance-level-3/1161-boxed-list-expression/1161-boxed-list-expression.dmnir	
 compliance-level-3/1161-boxed-list-expression/1161-boxed-list-expression-test-01.xml#002	compliance-level-3/1161-boxed-list-expression/1161-boxed-list-expression.dmnir	
+compliance-level-3/1162-import-same-name/1162-import-same-name-test-01.xml#001	compliance-level-3/1162-import-same-name/1162-import-same-name-01-A.dmnir	
+compliance-level-3/1162-import-same-name/1162-import-same-name-test-02.xml#001	compliance-level-3/1162-import-same-name/1162-import-same-name-02-A.dmnir	

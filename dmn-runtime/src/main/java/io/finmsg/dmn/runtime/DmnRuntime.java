@@ -64,6 +64,10 @@ public final class DmnRuntime {
 			RuntimeDecision decision = decisions.get(id);
 			if (decision == null)
 				throw new DmnEvaluationException("Unknown aggregate ID " + id);
+			if (inputs.containsKey(decision.resultSlot())) {
+				slots[decision.resultSlot()] = bind(inputs.get(decision.resultSlot()), decision.type());
+				continue;
+			}
 			Frame frame = new Frame(Frame.EMPTY, decision.localSlotCount());
 			Object value = decision.expression().map(it -> state.expression(it, frame)).orElseGet(() -> decision
 					.decisionTable().map(it -> state.table(it, frame)).orElse(slots[decision.resultSlot()]));

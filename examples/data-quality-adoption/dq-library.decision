@@ -1,0 +1,19 @@
+// Reusable Data Quality BKM Library (IDEA-009 minimal 1.3.0 slice)
+model DataQualityLibrary
+namespace "urn:finmsg:examples:dq-library"
+
+// Checks that a string field is non-null and contains at least one character.
+bkm IsNonEmpty(val: string): boolean
+  = val != null and string length(val) > 0
+
+// Checks membership in the core ISO 4217 settlement currency set.
+bkm IsValidIsoCurrency(code: string): boolean
+  = code = "EUR" or code = "USD" or code = "GBP" or code = "CHF" or code = "JPY"
+
+// Checks that a monetary amount is strictly positive.
+bkm IsPositiveAmount(amount: number): boolean
+  = amount != null and amount > 0
+
+// Checks basic IBAN character length bounds (15..34 characters).
+bkm IsValidIbanLength(iban: string): boolean
+  = iban != null and string length(iban) >= 15 and string length(iban) <= 34

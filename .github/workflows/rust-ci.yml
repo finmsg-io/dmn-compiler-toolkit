@@ -6,6 +6,7 @@ on:
       - ".github/workflows/rust-ci.yml"
       - "dmn-generator-rust/**"
       - "dmn-ir-protobuf/src/main/proto/**"
+      - "dmn-ir-codec/src/test/resources/golden-vectors/**"
   pull_request:
     branches:
       - main
@@ -13,6 +14,7 @@ on:
       - ".github/workflows/rust-ci.yml"
       - "dmn-generator-rust/**"
       - "dmn-ir-protobuf/src/main/proto/**"
+      - "dmn-ir-codec/src/test/resources/golden-vectors/**"
 
 permissions:
   contents: read
@@ -37,6 +39,7 @@ jobs:
           sparse-checkout: |
             dmn-generator-rust
             dmn-ir-protobuf/src/main/proto
+            dmn-ir-codec/src/test/resources/golden-vectors
 
       - name: Fetch locked generator dependencies
         run: cargo fetch --locked

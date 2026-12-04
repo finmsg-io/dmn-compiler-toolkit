@@ -1,14 +1,15 @@
 # Actual task: full official-TCK compliance through Protobuf DMNIR and generated Java/Rust
 
-Updated: 2026-11-25. Status: **COMPLETE (100.00% across ALL 7 backends + DMNIR -> DMN 1.3/1.5/1.6 XML round-trip — 34,070 / 34,070 TCK executions on pinned TCK revision `5cd912f281831bc535e710aba435e16de198028a`)**.
-- **`dmnir -> java`** (`optimized-generated-portable-java`): **3,407 / 3,407 passed (100.00%)** in **75.58 s** (`1m 52s` total Maven) via the pre-compiled `dmn-tck` `.dmnir` archive (**3,407 / 3,407 exported = 100.00%**, `151` `.dmnir` files, `1.36 MB`) + batch `javac`.
-- **`dmnir -> rust`** (`dmn-generator-rust` + `dmn-rust-tck-runner`): **3,407 / 3,407 passed (100.00%)** (`0` export rejections, `0` Rust rejections, `0` build errors, `0` execution errors, `0` failures) across all `151` deduplicated `.dmnir` files from `dmn-tck` (`target/rust-tck-3407/rust-tck-accounting.tsv`).
-- **`dmnir -> dmn xml` (`DmnIrScalarDmnExporter`, DMN 1.3 / 1.5 / 1.6)**: **3,407 / 3,407 passed (100.00%)** on each of **DMN 1.3, DMN 1.5, and DMN 1.6** (**151 / 151** `.dmnir` exported, **151 / 151** recompiled with zero access to original XML, **10,221 / 10,221** round-trip TCK executions in **29.67 s** via `-Ptck -Ptck-dmn-roundtrip -Dtest=TckDmnIrDmnXmlRoundTripTest`), plus deterministic multi-file round-trip parity across **DMN 1.3 / 1.5 / 1.6** for `dmn-models` (`discount-calculation`, `loan-approval`, `order-fulfillment`).
-- **Interpreter (Java)** (`optimized-interpreter`): **3,407 / 3,407 passed (100.00%)** in **36.05 s** (`1m 08s` Maven), `0` failures, `0` errors.
-- **Direct Generated Java** (`optimized-generated-java`): **3,407 / 3,407 passed (100.00%)**, `0` failures, `0` errors.
-- **Spark SQL** (`optimized-generated-sparksql-hybrid`): **3,407 / 3,407 passed (100.00% native, 0 fallback)** (`0` failures, `0` errors, `0` compilation blocks, `0` unknown routes) in **409.2 s** (`7m 20s` Maven, `NO_CODEGEN`, `120 s` per-case timeout).
-- **Generic gRPC** (`optimized-generated-grpc`): **3,407 / 3,407 passed (100.00%)** (`3,407` HTTP/2 Protobuf RPCs completed, `0` failures, `0` errors) in **84.20 s** (`1m 37s` Maven).
-- **Typed gRPC** (`optimized-generated-typed-grpc`): **3,407 / 3,407 passed (100.00%)** (`3,510` typed HTTP/2 Protobuf RPCs completed, `0` unsupported, `0` compilation errors, `0` failures, `0` errors) in **999.2 s** (`17m 10s` Maven).
+Updated: 2026-12-04. Status: **COMPLETE (100.00% across ALL 7 backends + DMNIR -> DMN 1.3/1.5/1.6 XML round-trip — 34,370 / 34,370 TCK executions on pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`; `3,437` cases, `172` `.dmnir` `v1.0` artifacts)**.
+- **`dmnir -> java`** (`optimized-generated-portable-java`): **3,437 / 3,437 passed (100.00%)** via the pre-compiled `dmn-tck` `.dmnir` `v1.0` archive (**3,437 / 3,437 exported = 100.00%**, `172` `.dmnir` files) + batch `javac`.
+- **`dmnir -> rust`** (`dmn-generator-rust` + `dmn-rust-tck-runner`): **3,437 / 3,437 passed (100.00%)** (`0` export rejections, `0` Rust rejections, `0` build errors, `0` execution errors, `0` failures) across all `172` deduplicated `.dmnir` files from `dmn-tck`, with bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity (`GV-01`..`GV-06`, retained `1.2.0` `v0` fixtures).
+- **`dmnir -> dmn xml` (`DmnIrScalarDmnExporter`, DMN 1.3 / 1.5 / 1.6)**: **3,437 / 3,437 passed (100.00%)** on each of **DMN 1.3, DMN 1.5, and DMN 1.6** (**172 / 172** `.dmnir` `v1.0` exported, **172 / 172** recompiled with zero access to original XML, **10,311 / 10,311** round-trip TCK executions via `-Ptck -Ptck-dmn-roundtrip -Dtest=TckDmnIrDmnXmlRoundTripTest`).
+- **Interpreter (Java)** (`optimized-interpreter`): **3,437 / 3,437 passed (100.00%)**, `0` failures, `0` errors.
+- **Direct Generated Java** (`optimized-generated-java`): **3,437 / 3,437 passed (100.00%)**, `0` failures, `0` errors.
+- **Spark SQL** (`optimized-generated-sparksql-hybrid`): **3,437 / 3,437 passed (100.00% native, 0 fallback)** (`0` failures, `0` errors, `0` compilation blocks, `0` unknown routes, `NO_CODEGEN`).
+- **Generic gRPC** (`optimized-generated-grpc`): **3,437 / 3,437 passed (100.00%)**, `0` failures, `0` errors.
+- **Typed gRPC** (`optimized-generated-typed-grpc`): **3,437 / 3,437 passed (100.00%)**, `0` unsupported, `0` compilation errors, `0` failures, `0` errors.
+- **Release 1.3.0 work package (`feature/release-1.3`)**: `R13-00`, `R13-01` (`ADR-0027`), `R13-06a` (3,437 TCK), `R13-02` (DMNIR `v1.0` + canonical SHA-256 + Rust packaging), `R13-03` (`SourceSpan`/`FeelSourceMap` + CLI `--format json`), `R13-04` (comment-preserving formatter), and `R13-05` (`dmn-lsp` + `editors/vscode`) implemented; see [release-1.3-work-package.md](details/release-1.3-work-package.md).
 
 ## Goal and acceptance
 

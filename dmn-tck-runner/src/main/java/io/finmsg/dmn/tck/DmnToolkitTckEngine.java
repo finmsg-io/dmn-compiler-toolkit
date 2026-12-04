@@ -138,48 +138,66 @@ public final class DmnToolkitTckEngine {
 		Map<Integer, Object> inputs = new LinkedHashMap<>();
 		compilation.optimizedRuntimeModel().orElseThrow().model().inputs()
 				.forEach(input -> inputs.put(input.valueSlot(), null));
-		testCase.inputs().forEach((name, value) -> {
-			Integer slot = names.inputSlots().get(name);
+		for (TckTestCase.NamespacedInput input : testCase.namespacedInputs()) {
+			Integer slot = names.resolveInputSlot(input.namespace().orElse(null), input.name());
 			if (slot != null) {
-				inputs.put(slot, value.runtimeValue());
+				inputs.put(slot, input.value().runtimeValue());
 			}
-		});
+		}
 		DmnEvaluationResult evaluation = new DmnRuntime(policy)
 				.evaluate(compilation.optimizedRuntimeModel().orElseThrow().model(), inputs);
 
 		Map<String, Object> actual = new LinkedHashMap<>();
 		testCase.expectedResults().keySet().forEach(name -> {
-			int slot = required(names.decisionSlots(), name, "decision", testCase.id());
+			int slot = names.requireDecisionSlot(null, name, testCase.id());
 			actual.put(name, evaluation.value(slot));
 		});
 		return new TckExecutionResult(testCase.id(), actual);
 	}
 
 	private static RuntimeNames runtimeNames(DmnCompilationResult compilation) {
+		String rootNamespace = compilation.semanticResult().model(compilation.rootId())
+				.map(model -> model.identity().namespace()).orElse("");
 		Map<String, Integer> inputs = new LinkedHashMap<>();
 		Map<String, Integer> decisions = new LinkedHashMap<>();
 		Map<String, Integer> bkms = new LinkedHashMap<>();
+		Map<NamespacedName, Integer> nsInputs = new LinkedHashMap<>();
+		Map<NamespacedName, Integer> nsDecisions = new LinkedHashMap<>();
+		Map<NamespacedName, Integer> nsBkms = new LinkedHashMap<>();
 		int slot = 0;
 		for (DmnSemanticModel model : compilation.semanticResult().models()) {
+			String ns = model.identity().namespace();
+			boolean isRoot = ns.equals(rootNamespace);
 			for (DrgElement element : model.model().getDrgElementsList()) {
 				if (element.hasInputData()) {
-					putUnique(inputs, element.getInputData().getNode().getName(), slot++);
+					String name = element.getInputData().getNode().getName();
+					nsInputs.put(new NamespacedName(ns, name), slot);
+					putPreferringRoot(inputs, name, slot++, isRoot);
 				} else if (element.hasDecision()) {
-					putUnique(decisions, element.getDecision().getNode().getName(), slot++);
+					String name = element.getDecision().getNode().getName();
+					nsDecisions.put(new NamespacedName(ns, name), slot);
+					putPreferringRoot(decisions, name, slot++, isRoot);
 				} else if (element.hasBusinessKnowledgeModel()) {
-					putUnique(bkms, element.getBusinessKnowledgeModel().getNode().getName(), slot++);
+					String name = element.getBusinessKnowledgeModel().getNode().getName();
+					nsBkms.put(new NamespacedName(ns, name), slot);
+					putPreferringRoot(bkms, name, slot++, isRoot);
 				} else if (element.hasDecisionService()) {
-					putUnique(bkms, element.getDecisionService().getNode().getName(), slot);
-					putUnique(decisions, element.getDecisionService().getNode().getName(), slot++);
+					String name = element.getDecisionService().getNode().getName();
+					nsBkms.put(new NamespacedName(ns, name), slot);
+					nsDecisions.put(new NamespacedName(ns, name), slot);
+					putPreferringRoot(bkms, name, slot, isRoot);
+					putPreferringRoot(decisions, name, slot++, isRoot);
 				}
 			}
 		}
-		return new RuntimeNames(inputs, decisions, bkms);
+		return new RuntimeNames(rootNamespace, inputs, decisions, bkms, nsInputs, nsDecisions, nsBkms);
 	}
 
-	private static void putUnique(Map<String, Integer> values, String name, int slot) {
-		if (values.putIfAbsent(name, slot) != null) {
-			throw new TckExecutionException("Ambiguous DMN name '" + name + "' in compiled model set");
+	private static void putPreferringRoot(Map<String, Integer> values, String name, int slot, boolean isRoot) {
+		if (isRoot) {
+			values.put(name, slot);
+		} else {
+			values.putIfAbsent(name, slot);
 		}
 	}
 
@@ -202,7 +220,49 @@ public final class DmnToolkitTckEngine {
 		return runtimeNames(compilation).bkmSlots();
 	}
 
-	public record RuntimeNames(Map<String, Integer> inputSlots, Map<String, Integer> decisionSlots,
-			Map<String, Integer> bkmSlots) {
+	public static RuntimeNames getRuntimeNames(DmnCompilationResult compilation) {
+		return runtimeNames(compilation);
+	}
+
+	public record NamespacedName(String namespace, String name) {
+	}
+
+	public record RuntimeNames(String rootNamespace, Map<String, Integer> inputSlots,
+			Map<String, Integer> decisionSlots, Map<String, Integer> bkmSlots,
+			Map<NamespacedName, Integer> namespacedInputSlots, Map<NamespacedName, Integer> namespacedDecisionSlots,
+			Map<NamespacedName, Integer> namespacedBkmSlots) {
+
+		public Integer resolveInputSlot(String namespace, String name) {
+			if (namespace != null && !namespace.isBlank()) {
+				Integer slot = namespacedInputSlots.get(new NamespacedName(namespace, name));
+				return slot != null ? slot : namespacedDecisionSlots.get(new NamespacedName(namespace, name));
+			}
+			Integer rootSlot = namespacedInputSlots.get(new NamespacedName(rootNamespace, name));
+			if (rootSlot != null) {
+				return rootSlot;
+			}
+			Integer inputSlot = inputSlots.get(name);
+			if (inputSlot != null) {
+				return inputSlot;
+			}
+			Integer rootDecisionSlot = namespacedDecisionSlots.get(new NamespacedName(rootNamespace, name));
+			return rootDecisionSlot != null ? rootDecisionSlot : decisionSlots.get(name);
+		}
+
+		public int requireDecisionSlot(String namespace, String name, String caseId) {
+			Integer slot = null;
+			if (namespace != null && !namespace.isBlank()) {
+				slot = namespacedDecisionSlots.get(new NamespacedName(namespace, name));
+			} else {
+				slot = namespacedDecisionSlots.get(new NamespacedName(rootNamespace, name));
+				if (slot == null) {
+					slot = decisionSlots.get(name);
+				}
+			}
+			if (slot == null) {
+				throw new TckExecutionException("TCK case " + caseId + " references unknown decision '" + name + "'");
+			}
+			return slot;
+		}
 	}
 }

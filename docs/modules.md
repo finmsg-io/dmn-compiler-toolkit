@@ -17,6 +17,7 @@
 - [dmn-generator-java](#contents-section-9)
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-grpc](#contents-section-11)
+- [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
 - [Opt-in: dmn-tck-runner](#contents-section-13)
 - [Opt-in: dmn-benchmarks](#contents-section-14)
@@ -239,6 +240,12 @@ Provides pure native Spark / Databricks SQL query generation directly from Runti
 Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), and bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead.
 
 
+<a id="dmn-lsp"></a>
+## `dmn-lsp`
+
+Provides a pure-Java Language Server Protocol (LSP 3.17) server over stdio JSON-RPC 2.0 (`DmnLspServerMain`, packaged as `dmn-lsp-*-server.jar`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, and `DmnDslTestRunner`. Supports unsaved in-memory document overlays, versioned stale-result cancellation/discard, live compiler and DSL diagnostics with UTF-16 `SourceSpan` ranges, comment-preserving canonical formatting, bounded deterministic symbol/field/built-in completions, and inline `test` execution (`dmn.runTests`) powering the bounded VS Code extension in `editors/vscode`.
+
+
 <a id="contents-section-12"></a>
 ## `dmn-smoke-test`
 
@@ -252,7 +259,7 @@ Provides a conformance runner for OMG DMN Technology Compatibility Kit (TCK) tes
 `DmnToolkitTckEngine` decodes TCK test case definitions (`TckTestCaseReader`), feeds input values into `DmnCompiler` and `DmnRuntime` / `DmnJavaGenerator`, and asserts spec conformance across decision tables, expressions, and model relationships.
 
 Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) (`https://github.com/dmn-tck/tck.git`) as a submodule:
-- **Current executed set**: 3,407 cases across 151 deduplicated `.dmnir` / XML test models, evaluated across all 7 backends (23,849 passing backend outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (10,221 additional passing executions).
+- **Current executed set**: 3,437 cases across 172 deduplicated `.dmnir` `v1.0` / XML test models (revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), evaluated across all 7 backends (24,059 passing backend outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (10,311 additional passing executions).
 - **Accounting**: every terminal outcome is retained in the machine-readable report; only
   `PASSED` counts toward conformance. The authoritative revision and detailed evidence are
   maintained in the [TCK conformance record](tck-conformance.md).
@@ -263,15 +270,21 @@ Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.gith
 
 Provides JMH microbenchmarks and reference model workloads comparing `DmnRuntime` vs `dmn-generator-java`. Uses DataFaker (`net.datafaker:datafaker`) to generate realistic input payloads and includes `ReferenceModelRegistry` for pluggable DMN model discovery (`credit-approval.dmn`, `traffic-violation.dmn`, `dq-field-validation.dmn`, `dq-cross-field-consistency.dmn`, `dq-scoring.dmn`).
 
-### Historical benchmark snapshot (JDK 25)
+### Reproducible internal benchmark baseline (2026-12-04, JDK 25.0.2+10-LTS, JMH 1.37)
 
-The figures below are retained as a development snapshot, not as release-grade scalability or
-comparative-performance evidence. The current harness limitations and corrective work are recorded
-in the [benchmark evidence plan](improvements/benchmark-evidence-and-scalability.md).
+Recorded on `feature/release-1.3` (`9850a94`, Windows x86_64, OpenJDK 25.0.2+10-LTS, single-threaded, `-bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s`, machine-readable output in `docs/assets/jmh-baseline-1.3.json`). These figures are a bounded internal regression baseline, not a cross-vendor claim.
 
-- **Traffic Violation Decision Table**: `dmn-generator-java` achieves **6.16M ops/sec** (173 ns/op) vs `DmnRuntime` interpreter **736k ops/sec** (1.25 µs/op) — **~7.2x speedup**.
-- **Credit Approval DRG Graph**: `dmn-generator-java` achieves **1.14M ops/sec** (471 ns/op) vs `DmnRuntime` interpreter **199k ops/sec** (2.12 µs/op) — **~4.5x speedup**.
-- **Scalar Arithmetic**: `dmn-generator-java` achieves **12.0M ops/sec** (124.5 ns/op) vs `DmnRuntime` interpreter **3.88M ops/sec** (258 ns/op) — **~2.1x speedup**.
+```bash
+java -jar dmn-benchmarks/target/benchmarks.jar "(ScalarArithmeticBenchmark|TrafficViolationBenchmark|CreditApprovalBenchmark)" -bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s -rf json -rff docs/assets/jmh-baseline-1.3.json
+```
+
+| Workload | `generatedDirect` (ops/s) | `generatedEndToEnd` (ops/s) | `interpreterCore` (ops/s) | Direct vs Interpreter |
+| --- | ---: | ---: | ---: | ---: |
+| **Traffic Violation** (decision table) | 3,436,967 | 2,914,120 | 572,490 | **6.0x** |
+| **Credit Approval** (multi-decision DRG) | 1,770,670 | 1,416,573 | 326,013 | **5.4x** |
+| **Scalar Arithmetic** (`age + 1`) | 7,992,201 | — | 3,690,361 | **2.2x** |
+
+See [benchmark evidence plan](improvements/benchmark-evidence-and-scalability.md) for multi-threaded scalability methodology and limitations.
 
 
 <a id="contents-section-15"></a>
@@ -283,11 +296,10 @@ Provides structured multi-file DMN model directory suites (`loan-approval`, `ord
 <a id="contents-section-16"></a>
 ## Standalone & Planned modules
 
-- **Implemented standalone crate (`dmn-generator-rust`)**: Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts without any JVM runtime dependency; verified at **3,407 / 3,407 (100.00%)** pinned official TCK cases and 63/63 unit/parity tests (`cargo test --locked --offline`).
+- **Implemented standalone crate (`dmn-generator-rust`)**: Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts (`v1.0` + legacy `v0`) without any JVM runtime dependency; verified at **3,437 / 3,437 (100.00%)** pinned official TCK cases, cross-language canonical-wire SHA-256 parity, and standalone offline tarball packaging (`tools/package_rust_generator.py`).
 - **Planned modules**:
 
 ```text
 dmn-generator-go
 dmn-generator-cpp
-dmn-lsp
 ```

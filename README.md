@@ -34,14 +34,14 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 7 execution backends** (**3,407 / 3,407** pinned official OMG DMN TCK cases each on revision `5cd912f281831bc535e710aba435e16de198028a`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
-  - **Portable DMNIR Java (`dmnir -> java`)**: **3,407 / 3,407 (100.00%)** via 151 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
-  - **Standalone Rust (`dmnir -> rust`)**: **3,407 / 3,407 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
-  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,407 / 3,407 (100.00%)** each
-  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,407 / 3,407 native (100.00%, 0 fallback)**
-  - **Generic gRPC (`optimized-generated-grpc`)**: **3,407 / 3,407 (100.00%)** over real HTTP/2 and binary Protobuf
-  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,407 / 3,407 (100.00%)** across 3,510 completed typed RPCs
-- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,407 / 3,407 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (151 / 151 artifacts) plus multi-file `dmn-models` suites
+- **100.00% self-verified conformance across all 7 execution backends** (**3,437 / 3,437** pinned official OMG DMN TCK cases each on revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+  - **Portable DMNIR Java (`dmnir -> java`)**: **3,437 / 3,437 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
+  - **Standalone Rust (`dmnir -> rust`)**: **3,437 / 3,437 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
+  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,437 / 3,437 (100.00%)** each
+  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
+  - **Generic gRPC (`optimized-generated-grpc`)**: **3,437 / 3,437 (100.00%)** over real HTTP/2 and binary Protobuf
+  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,437 / 3,437 (100.00%)** across 3,540 completed typed RPCs
+- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,437 / 3,437 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (172 / 172 artifacts) plus multi-file `dmn-models` suites
 - **`.decision` Authoring DSL & CLI (`dmn-frontend-dsl`, `dmn-compiler-1.2.0-cli.jar`)**: ANTLR4 grammar (`DecisionDsl.g4`), canonical formatter, inline `test` blocks, and `check` / `format` / `test` / `compile` / `export` CLI; see the [Authoring DSL guide](docs/dsl.md)
 - Static optimization passes (`dmn-optimizer`) enabled by default through `DmnCompiler`
 - TCK and benchmarks isolated behind opt-in verification profiles to preserve fast builds
@@ -69,26 +69,27 @@ The architecture separates parsing, semantic analysis, optimization, and runtime
 | Module | Description |
 |---|---|
 | `dmn-protobuf` | Protobuf definitions and generated Java classes for the semantic model |
-| `dmn-ir-protobuf` | Portable structured DMNIR Protobuf schema (`0.0`–`0.11`) and generated Java bindings |
-| `dmn-ir-codec` | Bounded wire decoding and semantic graph verification for portable DMNIR artifacts |
+| `dmn-ir-protobuf` | Portable structured DMNIR Protobuf schema (`v1.0` + legacy `v0` `0.0`–`0.11`) and generated Java bindings |
+| `dmn-ir-codec` | Bounded wire decoding, canonical-wire SHA-256 digesting, and semantic graph verification for portable DMNIR artifacts |
 | `dmn-frontend-xml` | Namespace-aware DMN 1.3/1.5/1.6 XML reader and semantic round-trip writer based on VTD-XML |
-| `dmn-frontend-dsl` | ANTLR4-backed `.decision` authoring DSL parser (`DecisionDsl.g4`), canonical formatter, and DMN 1.6 protobuf lowerer |
+| `dmn-frontend-dsl` | ANTLR4-backed `.decision` authoring DSL parser (`DecisionDsl.g4`), UTF-16 `SourceSpan` / `FeelSourceMap`, comment-preserving canonical formatter, and DMN 1.6 protobuf lowerer |
 | `dmn-feel-parser` | ANTLR4 parser for DMN FEEL expressions |
 | `dmn-semantic-analysis` | Reference resolution, type analysis, DMN validation, and dependency ordering |
 | `dmn-runtime-ir` | Immutable Runtime IR with structural, constant, and value-reference lowering |
 | `dmn-runtime` | Deterministic interpreter for executable Runtime IR |
 | `dmn-optimizer` | Constant folding, algebraic simplification, and rule pruning passes |
 | `dmn-compiler` | Compiler orchestration, DMNIR producer/adapter/XML exporter, inline test runner, and standalone CLI (`dmn-compiler-*-cli.jar`) |
+| `dmn-lsp` | Pure-Java LSP 3.17 language server (`dmn-lsp-*-server.jar`) powering the bounded VS Code extension (`editors/vscode`) |
 | `dmn-generator-java` | High-performance Java source code generator directly from Runtime IR |
-| `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,407 pinned official TCK cases |
+| `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,437 pinned official TCK cases |
 | `dmn-grpc` | Generic and strongly-typed Protobuf schema & gRPC service adapter generator |
 | `dmn-smoke-test` | Downstream consumer integration smoke tests |
-| `dmn-generator-rust` | Standalone Rust crate generating zero-JVM Rust code directly from `.dmnir` (3,407/3,407 TCK cases) |
-| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `.dmnir` archive (151 artifacts) and OMG DMN TCK runner across all 7 backends |
+| `dmn-generator-rust` | Standalone Rust crate generating zero-JVM Rust code directly from `.dmnir` (3,437/3,437 TCK cases) with canonical SHA-256 parity |
+| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 7 backends (3,437 cases) |
 | `dmn-benchmarks` | Opt-in JMH microbenchmarks & DataFaker reference model workloads |
 | `dmn-models` | Opt-in benchmark models and streaming ingestion fixtures |
 
-Planned modules include Go/C++ code generators and IDE/LSP tooling.
+Planned modules include Go and C++ code generators.
 
 <a id="contents-section-4"></a>
 ## Requirements

@@ -94,14 +94,18 @@ public final class DmnIrScalarDmnExporter {
 						.equals(List.of("dmnir.scalar", "dmnir.scalar-expressions", "dmnir.records",
 								"dmnir.local-bindings", "dmnir.date", "dmnir.tables", "dmnir.field-constraints",
 								"dmnir.scalar-collections", "dmnir.scalar-filters"));
-		boolean builtinProfile = artifact.getSchemaVersion().getMinor() == 9
+		boolean v1Profile = artifact.getSchemaVersion().getMajor() == 1 && artifact.getSchemaVersion().getMinor() == 0
+				&& artifact.getSemanticsVersion().equals("finmsg-dmnir/1")
+				&& artifact.getRequiredCapabilitiesList().equals(List.of("dmnir.v1"));
+		boolean builtinProfile = v1Profile || artifact.getSchemaVersion().getMinor() == 9
 				|| artifact.getSchemaVersion().getMinor() == 10 || artifact.getSchemaVersion().getMinor() == 11;
-		boolean fullProfile = artifact.getSchemaVersion().getMinor() >= 7;
-		boolean relaxNullTypeRef = artifact.getSchemaVersion().getMinor() >= 2;
-		boolean relaxFieldAndOutputNames = artifact.getSchemaVersion().getMinor() >= 5;
-		if (artifact.getSchemaVersion().getMajor() != 0
+		int effectiveMinor = v1Profile ? 11 : artifact.getSchemaVersion().getMinor();
+		boolean fullProfile = effectiveMinor >= 7;
+		boolean relaxNullTypeRef = effectiveMinor >= 2;
+		boolean relaxFieldAndOutputNames = effectiveMinor >= 5;
+		if (!v1Profile && (artifact.getSchemaVersion().getMajor() != 0
 				|| !(scalarProfile || expressionProfile || recordProfile || localProfile || dateProfile || tableProfile
-						|| constraintProfile || collectionProfile || filterProfile || builtinProfile))
+						|| constraintProfile || collectionProfile || filterProfile || builtinProfile)))
 			throw invalid(null);
 		var types = new DmnIrRecordTypes(artifact);
 		var models = artifact.getModelsList().stream().sorted(Comparator.comparing(DmnIrModel::getNamespace)).toList();
@@ -249,8 +253,8 @@ public final class DmnIrScalarDmnExporter {
 				var address = ref(model.getNamespace(), decision.getIdentity().getId());
 				var output = Decision.newBuilder().setNode(node(decision.getIdentity()))
 						.setVariable(variable(decision.getVariable(), types, fullProfile, relaxNullTypeRef));
-				// The source analyzer also exposes imported names unqualified: reject
-				// collisions among required names in strict profiles.
+				// Reject collisions among effective FEEL reference names (local name or
+				// alias.name) in strict profiles.
 				Set<String> requiredNames = new HashSet<>();
 				for (var dependency : decision.getDependenciesList().stream().sorted(Comparator
 						.comparing(DmnIrReference::getModelNamespace).thenComparing(DmnIrReference::getElementId))
@@ -258,7 +262,8 @@ public final class DmnIrScalarDmnExporter {
 					var declaration = declarations.get(dependency);
 					if (declaration == null)
 						throw invalid(address);
-					if (!fullProfile && !requiredNames.add(declaration.name()))
+					if (!fullProfile && !requiredNames
+							.add(referenceName(dependency, declaration.name(), model, address, Map.of(), false)))
 						throw invalid(address);
 					var reference = elementRef(dependency, model);
 					var requirement = InformationRequirement.newBuilder();
@@ -385,7 +390,8 @@ public final class DmnIrScalarDmnExporter {
 					var decl = declarations.get(dependency);
 					if (decl == null)
 						throw invalid(address);
-					if (!fullProfile && !requiredNames.add(decl.name()))
+					if (!fullProfile && !requiredNames
+							.add(referenceName(dependency, decl.name(), model, address, Map.of(), false)))
 						throw invalid(address);
 					return KnowledgeRequirement.newBuilder().setRequiredKnowledge(elementRef(dependency, model))
 							.build();

@@ -38,18 +38,37 @@ public final class TckTestCaseReader {
 				for (Element resultNode : children(testCase, "resultNode"))
 					if ("true".equals(resultNode.getAttribute("errorResult")))
 						expectedErrors.add(requiredAttribute(resultNode, "name"));
+				Map<String, TckValue> inputValues = new LinkedHashMap<>();
 				Map<String, String> inputNamespaces = new LinkedHashMap<>();
+				List<TckTestCase.NamespacedInput> namespacedInputs = new ArrayList<>();
+				java.util.Set<String> seenInputKeys = new java.util.HashSet<>();
 				for (Element inputNode : children(testCase, "inputNode")) {
+					String name = requiredAttribute(inputNode, "name");
 					String namespace = inputNode.getAttribute("namespace");
-					if (!namespace.isBlank())
-						inputNamespaces.put(requiredAttribute(inputNode, "name"), namespace);
+					java.util.Optional<String> optNs = namespace.isBlank()
+							? java.util.Optional.empty()
+							: java.util.Optional.of(namespace);
+					String uniqueKey = optNs.orElse("") + "\0" + name;
+					if (!seenInputKeys.add(uniqueKey)) {
+						throw new IOException("Duplicate inputNode name '" + name + "'"
+								+ (optNs.isPresent() ? " in namespace '" + optNs.get() + "'" : ""));
+					}
+					TckValue val = decodeNode(inputNode);
+					namespacedInputs.add(new TckTestCase.NamespacedInput(name, optNs, val));
+					if (optNs.isEmpty()) {
+						inputValues.put(name, val);
+					} else {
+						inputValues.putIfAbsent(name, val);
+						inputNamespaces.putIfAbsent(name, optNs.get());
+					}
 				}
 				String invocableName = testCase.getAttribute("invocableName");
 				String type = testCase.getAttribute("type");
 				result.add(new TckTestCase(requiredAttribute(testCase, "id"), testCase.getAttribute("name"),
-						namedValues(testCase, "inputNode"), namedValues(testCase, "resultNode"), expectedErrors,
+						inputValues, namedValues(testCase, "resultNode"), expectedErrors,
 						invocableName.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(invocableName),
-						type.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(type), inputNamespaces));
+						type.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(type), inputNamespaces,
+						namespacedInputs));
 			}
 			return List.copyOf(result);
 		} catch (ParserConfigurationException | SAXException exception) {

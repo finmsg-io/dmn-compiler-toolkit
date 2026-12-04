@@ -285,7 +285,8 @@ class DmnJavaGeneratorTest {
 		var source = new DmnSource(DmnSourceId.of("memory:/builtins.dmn"),
 				xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		var artifact = new io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer().produce(source);
-		assertThat(artifact.artifact().getSchemaVersion().getMinor()).isEqualTo(9);
+		assertThat(artifact.artifact().getSchemaVersion().getMajor()).isEqualTo(1);
+		assertThat(artifact.artifact().getSchemaVersion().getMinor()).isEqualTo(0);
 		var model = new DmnIrRuntimeAdapter().adapt(new DmnIrArtifactReader().read(artifact.artifact().toByteArray()));
 		var generated = generator.generate(new RuntimeIrOptimizer().optimize(model.runtimeModel()));
 		var engine = (GeneratedDecisionEngine) compileJavaSource(tempDir, generated.mainClassName(),
@@ -522,7 +523,8 @@ class DmnJavaGeneratorTest {
 		var verified = new io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer().produce(new DmnSource(
 				DmnSourceId.of("memory:/records.dmn"), xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		var adapted = new DmnIrRuntimeAdapter().adapt(verified);
-		assertThat(verified.artifact().getSchemaVersion().getMinor()).isEqualTo(2);
+		assertThat(verified.artifact().getSchemaVersion().getMajor()).isEqualTo(1);
+		assertThat(verified.artifact().getSchemaVersion().getMinor()).isEqualTo(0);
 		var generated = generator.generate(new RuntimeIrOptimizer().optimize(adapted.runtimeModel()));
 		var engine = (GeneratedDecisionEngine) compileJavaSource(tempDir.resolve("artifact"), generated.mainClassName(),
 				generated.mainSource()).getDeclaredConstructor().newInstance();
@@ -591,7 +593,8 @@ class DmnJavaGeneratorTest {
 			var source = new DmnSource(DmnSourceId.of("memory:/expressions.dmn"),
 					xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 			var verified = new io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer().produce(source);
-			assertThat(verified.artifact().getSchemaVersion().getMinor()).isEqualTo(1);
+			assertThat(verified.artifact().getSchemaVersion().getMajor()).isEqualTo(1);
+			assertThat(verified.artifact().getSchemaVersion().getMinor()).isEqualTo(0);
 			if (i == 0) {
 				var artifact = verified.artifact().toBuilder();
 				var decision = artifact.getModelsBuilder(0).getDecisionsBuilder(0);

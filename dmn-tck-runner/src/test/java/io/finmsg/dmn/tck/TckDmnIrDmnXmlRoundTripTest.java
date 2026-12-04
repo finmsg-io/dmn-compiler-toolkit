@@ -232,7 +232,7 @@ class TckDmnIrDmnXmlRoundTripTest {
 		}
 		Path testCasesDir = Path.of(officialResource.toURI());
 		TckCatalogueInventory inventory = new TckCatalogueDiscovery().discover(testCasesDir, CATALOGUE_ROOTS);
-		assertEquals(3407, inventory.decodedCaseCount(), "Pinned TCK denominator must be 3,407");
+		assertEquals(3437, inventory.decodedCaseCount(), "Pinned TCK denominator must be 3,437");
 
 		// 1. Collect unique .dmnir artifact paths
 		Set<String> uniqueArtifacts = new TreeSet<>();
@@ -276,7 +276,10 @@ class TckDmnIrDmnXmlRoundTripTest {
 					}
 				}
 				DmnModelResolver resolver = new InMemoryDmnModelResolver(sources);
-				DmnCompilationResult result = compiler.compile(root, resolver, DmnCompilerOptions.optimized());
+				DmnCompilationResult result = compiler.compile(root, resolver,
+						new DmnCompilerOptions(
+								io.finmsg.dmn.compiler.DmnModelLoadOptions.defaults().withAllowImportCycles(true),
+								io.finmsg.dmn.compiler.RuntimeModelMode.OPTIMIZED));
 				if (result.isSuccess()) {
 					compiledOk.incrementAndGet();
 					compiledByArtifact.put(artifactPath, new CompiledArtifact(result, null, null));
@@ -304,7 +307,7 @@ class TckDmnIrDmnXmlRoundTripTest {
 
 		record CaseWork(String caseKey, TckTestCase testCase, String artifactPath) {
 		}
-		List<CaseWork> workItems = new ArrayList<>(3407);
+		List<CaseWork> workItems = new ArrayList<>(3437);
 		for (TckCatalogueEntry entry : inventory.entries()) {
 			if (!entry.executable()) {
 				continue;
@@ -365,6 +368,6 @@ class TckDmnIrDmnXmlRoundTripTest {
 		assertEquals(uniqueArtifacts.size(), compiledOk.get(),
 				"All regenerated " + version + " DMN XML bundles must recompile");
 		assertEquals(workItems.size(), passedCases.get(),
-				"All 3,407 TCK cases must pass on regenerated " + version + " DMN XML");
+				"All 3,437 TCK cases must pass on regenerated " + version + " DMN XML");
 	}
 }

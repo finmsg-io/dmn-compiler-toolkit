@@ -195,6 +195,12 @@ public final class DmnJavaGenerator {
 	private static void generateDecisionMethod(StringBuilder sb, RuntimeDecision decision,
 			Map<Integer, RuntimeBkm> bkmBySlot) {
 		sb.append("  private Object evaluate_").append(decision.resultSlot()).append("(Object[] slots) {\n");
+		if (decision.decisionTable().isPresent() || decision.expression().isPresent()) {
+			sb.append("    if (slots[").append(decision.resultSlot())
+					.append("] != null) return io.finmsg.dmn.runtime.DmnRuntime.bind(slots[")
+					.append(decision.resultSlot()).append("], ").append(emitTypeConstant(decision.type()))
+					.append(");\n");
+		}
 
 		if (decision.decisionTable().isPresent()) {
 			RuntimeDecisionTable table = decision.decisionTable().get();
