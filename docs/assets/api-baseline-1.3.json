@@ -1,0 +1,4129 @@
+{
+  "schemaVersion": 1,
+  "protoSchemas": {
+    "dmn-ir-protobuf/src/main/proto/dmnir/v0/dmnir.proto": {
+      "messages": {
+        "DmnIrArtifact": {
+          "1": [
+            "DmnIrSchemaVersion",
+            "schema_version"
+          ],
+          "2": [
+            "string",
+            "semantics_version"
+          ],
+          "3": [
+            "repeated string",
+            "required_capabilities"
+          ],
+          "4": [
+            "string",
+            "root_model_namespace"
+          ],
+          "5": [
+            "repeated DmnIrModel",
+            "models"
+          ],
+          "6": [
+            "repeated DmnIrReference",
+            "evaluation_order"
+          ]
+        },
+        "DmnIrBinaryExpression": {
+          "1": [
+            "DmnIrBinaryOperator",
+            "operator"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "left"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "right"
+          ]
+        },
+        "DmnIrBkm": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "repeated DmnIrBkmParameter",
+            "parameters"
+          ],
+          "3": [
+            "DmnIrVariable",
+            "variable"
+          ],
+          "4": [
+            "DmnIrExpression",
+            "body"
+          ],
+          "5": [
+            "repeated DmnIrReference",
+            "knowledge_dependencies"
+          ]
+        },
+        "DmnIrBkmArgument": {
+          "1": [
+            "uint32",
+            "parameter_position"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "expression"
+          ]
+        },
+        "DmnIrBkmCall": {
+          "1": [
+            "DmnIrReference",
+            "target"
+          ],
+          "2": [
+            "repeated DmnIrBkmArgument",
+            "arguments"
+          ]
+        },
+        "DmnIrBkmParameter": {
+          "1": [
+            "string",
+            "binding_id"
+          ],
+          "2": [
+            "DmnIrVariable",
+            "variable"
+          ]
+        },
+        "DmnIrBuiltinCall": {
+          "1": [
+            "DmnIrBuiltinOperation",
+            "operation"
+          ],
+          "2": [
+            "repeated DmnIrExpression",
+            "arguments"
+          ]
+        },
+        "DmnIrClosure": {
+          "1": [
+            "repeated DmnIrBkmParameter",
+            "parameters"
+          ],
+          "2": [
+            "DmnIrTypeReference",
+            "result_type"
+          ],
+          "3": [
+            "repeated string",
+            "captured_binding_ids"
+          ],
+          "4": [
+            "DmnIrExpression",
+            "body"
+          ],
+          "5": [
+            "bool",
+            "external"
+          ]
+        },
+        "DmnIrClosureBinding": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "optional string",
+            "id"
+          ],
+          "3": [
+            "DmnIrClosure",
+            "definition"
+          ]
+        },
+        "DmnIrClosureInvocation": {
+          "1": [
+            "string",
+            "local_binding_id"
+          ],
+          "2": [
+            "DmnIrClosure",
+            "inline"
+          ],
+          "3": [
+            "repeated DmnIrExpression",
+            "arguments"
+          ]
+        },
+        "DmnIrCollectionDefinition": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "DmnIrScalarType",
+            "element_type"
+          ],
+          "3": [
+            "DmnIrReference",
+            "record_type"
+          ],
+          "4": [
+            "DmnIrReference",
+            "collection_type"
+          ]
+        },
+        "DmnIrConditionalExpression": {
+          "1": [
+            "DmnIrExpression",
+            "condition"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "then_expression"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "else_expression"
+          ]
+        },
+        "DmnIrContextExpression": {
+          "1": [
+            "repeated DmnIrLocalBinding",
+            "bindings"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "result"
+          ]
+        },
+        "DmnIrContextLiteral": {
+          "1": [
+            "repeated DmnIrLocalBinding",
+            "entries"
+          ]
+        },
+        "DmnIrDate": {
+          "1": [
+            "optional sint32",
+            "year"
+          ],
+          "2": [
+            "optional uint32",
+            "month"
+          ],
+          "3": [
+            "optional uint32",
+            "day"
+          ]
+        },
+        "DmnIrDecimal": {
+          "1": [
+            "string",
+            "unscaled_value"
+          ],
+          "2": [
+            "optional sint32",
+            "scale"
+          ]
+        },
+        "DmnIrDecision": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "DmnIrVariable",
+            "variable"
+          ],
+          "3": [
+            "repeated DmnIrReference",
+            "dependencies"
+          ],
+          "4": [
+            "DmnIrExpression",
+            "expression"
+          ],
+          "5": [
+            "DmnIrDecisionTable",
+            "decision_table"
+          ],
+          "6": [
+            "repeated DmnIrReference",
+            "knowledge_dependencies"
+          ]
+        },
+        "DmnIrDecisionService": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "DmnIrVariable",
+            "variable"
+          ],
+          "3": [
+            "repeated DmnIrReference",
+            "output_decisions"
+          ],
+          "4": [
+            "repeated DmnIrReference",
+            "encapsulated_decisions"
+          ],
+          "5": [
+            "repeated DmnIrReference",
+            "input_decisions"
+          ],
+          "6": [
+            "repeated DmnIrReference",
+            "input_data"
+          ]
+        },
+        "DmnIrDecisionTable": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "DmnIrTableHitPolicy",
+            "hit_policy"
+          ],
+          "3": [
+            "repeated DmnIrTableInput",
+            "inputs"
+          ],
+          "4": [
+            "repeated DmnIrTableOutput",
+            "outputs"
+          ],
+          "5": [
+            "repeated DmnIrTableRule",
+            "rules"
+          ]
+        },
+        "DmnIrDynamicInvocation": {
+          "1": [
+            "DmnIrExpression",
+            "target"
+          ],
+          "2": [
+            "repeated DmnIrExpression",
+            "positional_arguments"
+          ],
+          "3": [
+            "repeated DmnIrNamedArgument",
+            "named_arguments"
+          ]
+        },
+        "DmnIrElementIdentity": {
+          "1": [
+            "string",
+            "id"
+          ],
+          "2": [
+            "string",
+            "name"
+          ]
+        },
+        "DmnIrExpression": {
+          "1": [
+            "DmnIrScalarType",
+            "type"
+          ],
+          "2": [
+            "DmnIrLiteral",
+            "literal"
+          ],
+          "3": [
+            "DmnIrReference",
+            "global_reference"
+          ],
+          "4": [
+            "DmnIrUnaryExpression",
+            "unary"
+          ],
+          "5": [
+            "DmnIrBinaryExpression",
+            "binary"
+          ],
+          "6": [
+            "DmnIrConditionalExpression",
+            "conditional"
+          ],
+          "7": [
+            "DmnIrReference",
+            "record_type"
+          ],
+          "8": [
+            "DmnIrFieldAccess",
+            "field_access"
+          ],
+          "9": [
+            "DmnIrLocalReference",
+            "local_reference"
+          ],
+          "10": [
+            "DmnIrContextExpression",
+            "context"
+          ],
+          "11": [
+            "DmnIrReference",
+            "collection_type"
+          ],
+          "12": [
+            "DmnIrListExpression",
+            "list"
+          ],
+          "13": [
+            "DmnIrFilterExpression",
+            "filter"
+          ],
+          "14": [
+            "DmnIrBuiltinCall",
+            "builtin_call"
+          ],
+          "15": [
+            "DmnIrBkmCall",
+            "bkm_call"
+          ],
+          "16": [
+            "DmnIrClosureInvocation",
+            "closure_invocation"
+          ],
+          "17": [
+            "DmnIrClosure",
+            "closure"
+          ],
+          "18": [
+            "DmnIrContextLiteral",
+            "context_literal"
+          ],
+          "19": [
+            "DmnIrRangeExpression",
+            "range"
+          ],
+          "20": [
+            "DmnIrInstanceOfExpression",
+            "instance_of"
+          ],
+          "21": [
+            "DmnIrForExpression",
+            "for_expression"
+          ],
+          "22": [
+            "DmnIrQuantifiedExpression",
+            "quantified"
+          ],
+          "23": [
+            "DmnIrDynamicInvocation",
+            "dynamic_invocation"
+          ]
+        },
+        "DmnIrFieldAccess": {
+          "1": [
+            "DmnIrExpression",
+            "source"
+          ],
+          "2": [
+            "string",
+            "field_name"
+          ]
+        },
+        "DmnIrFilterExpression": {
+          "1": [
+            "DmnIrExpression",
+            "source"
+          ],
+          "2": [
+            "string",
+            "item_binding_id"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "predicate"
+          ]
+        },
+        "DmnIrForExpression": {
+          "1": [
+            "repeated DmnIrForIteration",
+            "iterations"
+          ],
+          "2": [
+            "string",
+            "partial_binding_id"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "body"
+          ]
+        },
+        "DmnIrForIteration": {
+          "1": [
+            "string",
+            "binding_id"
+          ],
+          "2": [
+            "string",
+            "variable_name"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "source"
+          ],
+          "4": [
+            "DmnIrExpression",
+            "range_end"
+          ]
+        },
+        "DmnIrImport": {
+          "1": [
+            "string",
+            "model_namespace"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "optional string",
+            "location_uri"
+          ]
+        },
+        "DmnIrInput": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "DmnIrVariable",
+            "variable"
+          ]
+        },
+        "DmnIrInstanceOfExpression": {
+          "1": [
+            "DmnIrExpression",
+            "expression"
+          ],
+          "2": [
+            "DmnIrTypeDescriptor",
+            "tested_type"
+          ]
+        },
+        "DmnIrListExpression": {
+          "1": [
+            "repeated DmnIrExpression",
+            "elements"
+          ]
+        },
+        "DmnIrLiteral": {
+          "1": [
+            "DmnIrNull",
+            "null_value"
+          ],
+          "2": [
+            "bool",
+            "boolean_value"
+          ],
+          "3": [
+            "string",
+            "string_value"
+          ],
+          "4": [
+            "DmnIrDecimal",
+            "number_value"
+          ],
+          "5": [
+            "DmnIrDate",
+            "date_value"
+          ],
+          "6": [
+            "string",
+            "time_value"
+          ],
+          "7": [
+            "string",
+            "date_time_value"
+          ],
+          "8": [
+            "string",
+            "duration_value"
+          ]
+        },
+        "DmnIrLocalBinding": {
+          "1": [
+            "string",
+            "binding_id"
+          ],
+          "2": [
+            "DmnIrVariable",
+            "variable"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "value"
+          ],
+          "4": [
+            "DmnIrClosureBinding",
+            "closure"
+          ]
+        },
+        "DmnIrLocalReference": {
+          "1": [
+            "string",
+            "binding_id"
+          ]
+        },
+        "DmnIrModel": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "string",
+            "namespace"
+          ],
+          "3": [
+            "repeated DmnIrImport",
+            "imports"
+          ],
+          "4": [
+            "repeated DmnIrInput",
+            "inputs"
+          ],
+          "5": [
+            "repeated DmnIrDecision",
+            "decisions"
+          ],
+          "6": [
+            "repeated DmnIrRecordDefinition",
+            "record_definitions"
+          ],
+          "7": [
+            "repeated DmnIrCollectionDefinition",
+            "collection_definitions"
+          ],
+          "8": [
+            "repeated DmnIrBkm",
+            "bkms"
+          ],
+          "9": [
+            "repeated DmnIrDecisionService",
+            "decision_services"
+          ]
+        },
+        "DmnIrNamedArgument": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "value"
+          ]
+        },
+        "DmnIrQuantifiedExpression": {
+          "1": [
+            "bool",
+            "every"
+          ],
+          "2": [
+            "repeated DmnIrForIteration",
+            "bindings"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "satisfies"
+          ]
+        },
+        "DmnIrRangeExpression": {
+          "1": [
+            "DmnIrExpression",
+            "lower"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "upper"
+          ],
+          "3": [
+            "bool",
+            "lower_inclusive"
+          ],
+          "4": [
+            "bool",
+            "upper_inclusive"
+          ]
+        },
+        "DmnIrRecordDefinition": {
+          "1": [
+            "DmnIrElementIdentity",
+            "identity"
+          ],
+          "2": [
+            "repeated DmnIrRecordField",
+            "fields"
+          ]
+        },
+        "DmnIrRecordField": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "DmnIrTypeReference",
+            "type"
+          ],
+          "4": [
+            "DmnIrUnaryTests",
+            "constraint"
+          ]
+        },
+        "DmnIrReference": {
+          "1": [
+            "string",
+            "model_namespace"
+          ],
+          "2": [
+            "string",
+            "element_id"
+          ]
+        },
+        "DmnIrSchemaVersion": {
+          "1": [
+            "optional uint32",
+            "major"
+          ],
+          "2": [
+            "optional uint32",
+            "minor"
+          ]
+        },
+        "DmnIrTableInput": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "optional string",
+            "label"
+          ],
+          "3": [
+            "DmnIrExpression",
+            "expression"
+          ],
+          "4": [
+            "DmnIrScalarType",
+            "type"
+          ]
+        },
+        "DmnIrTableOutput": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "optional string",
+            "name"
+          ],
+          "3": [
+            "DmnIrScalarType",
+            "type"
+          ],
+          "4": [
+            "DmnIrExpression",
+            "default_expression"
+          ]
+        },
+        "DmnIrTableRule": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "repeated DmnIrUnaryTests",
+            "input_entries"
+          ],
+          "3": [
+            "repeated DmnIrExpression",
+            "output_entries"
+          ]
+        },
+        "DmnIrTestComparison": {
+          "1": [
+            "DmnIrBinaryOperator",
+            "operator"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "endpoint"
+          ]
+        },
+        "DmnIrTestRange": {
+          "1": [
+            "DmnIrExpression",
+            "lower"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "upper"
+          ],
+          "3": [
+            "bool",
+            "lower_inclusive"
+          ],
+          "4": [
+            "bool",
+            "upper_inclusive"
+          ]
+        },
+        "DmnIrTypeDescriptor": {
+          "1": [
+            "string",
+            "kind"
+          ],
+          "2": [
+            "DmnIrTypeDescriptor",
+            "element_type"
+          ],
+          "3": [
+            "repeated DmnIrTypeField",
+            "fields"
+          ],
+          "4": [
+            "repeated DmnIrTypeDescriptor",
+            "parameter_types"
+          ],
+          "5": [
+            "DmnIrTypeDescriptor",
+            "return_type"
+          ]
+        },
+        "DmnIrTypeField": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "DmnIrTypeDescriptor",
+            "type"
+          ]
+        },
+        "DmnIrTypeReference": {
+          "1": [
+            "DmnIrScalarType",
+            "scalar_type"
+          ],
+          "2": [
+            "DmnIrReference",
+            "record_type"
+          ],
+          "3": [
+            "DmnIrReference",
+            "collection_type"
+          ]
+        },
+        "DmnIrUnaryExpression": {
+          "1": [
+            "DmnIrUnaryOperator",
+            "operator"
+          ],
+          "2": [
+            "DmnIrExpression",
+            "operand"
+          ]
+        },
+        "DmnIrUnaryTest": {
+          "1": [
+            "DmnIrTestComparison",
+            "comparison"
+          ],
+          "2": [
+            "DmnIrTestRange",
+            "range"
+          ]
+        },
+        "DmnIrUnaryTests": {
+          "1": [
+            "bool",
+            "wildcard"
+          ],
+          "2": [
+            "bool",
+            "negated"
+          ],
+          "3": [
+            "repeated DmnIrUnaryTest",
+            "tests"
+          ]
+        },
+        "DmnIrVariable": {
+          "1": [
+            "optional string",
+            "id"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "DmnIrScalarType",
+            "type"
+          ],
+          "4": [
+            "DmnIrReference",
+            "record_type"
+          ],
+          "5": [
+            "DmnIrReference",
+            "collection_type"
+          ]
+        }
+      },
+      "enums": {
+        "DmnIrBinaryOperator": {
+          "0": [
+            "enum",
+            "BINARY_OPERATOR_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "BINARY_OPERATOR_ADD"
+          ],
+          "2": [
+            "enum",
+            "BINARY_OPERATOR_SUBTRACT"
+          ],
+          "3": [
+            "enum",
+            "BINARY_OPERATOR_MULTIPLY"
+          ],
+          "4": [
+            "enum",
+            "BINARY_OPERATOR_DIVIDE"
+          ],
+          "5": [
+            "enum",
+            "BINARY_OPERATOR_POWER"
+          ],
+          "6": [
+            "enum",
+            "BINARY_OPERATOR_EQUAL"
+          ],
+          "7": [
+            "enum",
+            "BINARY_OPERATOR_NOT_EQUAL"
+          ],
+          "8": [
+            "enum",
+            "BINARY_OPERATOR_LESS"
+          ],
+          "9": [
+            "enum",
+            "BINARY_OPERATOR_LESS_EQUAL"
+          ],
+          "10": [
+            "enum",
+            "BINARY_OPERATOR_GREATER"
+          ],
+          "11": [
+            "enum",
+            "BINARY_OPERATOR_GREATER_EQUAL"
+          ],
+          "12": [
+            "enum",
+            "BINARY_OPERATOR_AND"
+          ],
+          "13": [
+            "enum",
+            "BINARY_OPERATOR_OR"
+          ]
+        },
+        "DmnIrBuiltinOperation": {
+          "0": [
+            "enum",
+            "BUILTIN_OPERATION_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "BUILTIN_OPERATION_ABS_NUMBER"
+          ],
+          "2": [
+            "enum",
+            "BUILTIN_OPERATION_STRING_LENGTH"
+          ],
+          "3": [
+            "enum",
+            "BUILTIN_OPERATION_CONTAINS_STRING"
+          ],
+          "4": [
+            "enum",
+            "BUILTIN_OPERATION_MODULO"
+          ],
+          "5": [
+            "enum",
+            "BUILTIN_OPERATION_FLOOR"
+          ],
+          "6": [
+            "enum",
+            "BUILTIN_OPERATION_CEILING"
+          ],
+          "7": [
+            "enum",
+            "BUILTIN_OPERATION_EVEN"
+          ],
+          "8": [
+            "enum",
+            "BUILTIN_OPERATION_ODD"
+          ],
+          "9": [
+            "enum",
+            "BUILTIN_OPERATION_DECIMAL"
+          ],
+          "10": [
+            "enum",
+            "BUILTIN_OPERATION_ROUND_UP"
+          ],
+          "11": [
+            "enum",
+            "BUILTIN_OPERATION_ROUND_DOWN"
+          ],
+          "12": [
+            "enum",
+            "BUILTIN_OPERATION_ROUND_HALF_UP"
+          ],
+          "13": [
+            "enum",
+            "BUILTIN_OPERATION_ROUND_HALF_DOWN"
+          ],
+          "14": [
+            "enum",
+            "BUILTIN_OPERATION_UPPER_CASE"
+          ],
+          "15": [
+            "enum",
+            "BUILTIN_OPERATION_LOWER_CASE"
+          ],
+          "16": [
+            "enum",
+            "BUILTIN_OPERATION_SUBSTRING"
+          ],
+          "17": [
+            "enum",
+            "BUILTIN_OPERATION_SUBSTRING_BEFORE"
+          ],
+          "18": [
+            "enum",
+            "BUILTIN_OPERATION_SUBSTRING_AFTER"
+          ],
+          "19": [
+            "enum",
+            "BUILTIN_OPERATION_STARTS_WITH"
+          ],
+          "20": [
+            "enum",
+            "BUILTIN_OPERATION_ENDS_WITH"
+          ],
+          "21": [
+            "enum",
+            "BUILTIN_OPERATION_MATCHES"
+          ],
+          "22": [
+            "enum",
+            "BUILTIN_OPERATION_REPLACE"
+          ],
+          "23": [
+            "enum",
+            "BUILTIN_OPERATION_SPLIT"
+          ],
+          "24": [
+            "enum",
+            "BUILTIN_OPERATION_STRING_JOIN"
+          ],
+          "25": [
+            "enum",
+            "BUILTIN_OPERATION_NUMBER_FROM_STRING"
+          ],
+          "26": [
+            "enum",
+            "BUILTIN_OPERATION_SUM_NUMBER_LIST"
+          ],
+          "27": [
+            "enum",
+            "BUILTIN_OPERATION_MIN_NUMBER_LIST"
+          ],
+          "28": [
+            "enum",
+            "BUILTIN_OPERATION_MAX_NUMBER_LIST"
+          ],
+          "29": [
+            "enum",
+            "BUILTIN_OPERATION_MEAN_NUMBER_LIST"
+          ],
+          "30": [
+            "enum",
+            "BUILTIN_OPERATION_MEDIAN_NUMBER_LIST"
+          ],
+          "31": [
+            "enum",
+            "BUILTIN_OPERATION_ALL_BOOLEAN_LIST"
+          ],
+          "32": [
+            "enum",
+            "BUILTIN_OPERATION_ANY_BOOLEAN_LIST"
+          ],
+          "33": [
+            "enum",
+            "BUILTIN_OPERATION_SQRT"
+          ],
+          "34": [
+            "enum",
+            "BUILTIN_OPERATION_PRODUCT_NUMBER_LIST"
+          ],
+          "35": [
+            "enum",
+            "BUILTIN_OPERATION_EXP"
+          ],
+          "36": [
+            "enum",
+            "BUILTIN_OPERATION_LOG"
+          ],
+          "37": [
+            "enum",
+            "BUILTIN_OPERATION_STRING_FROM"
+          ],
+          "38": [
+            "enum",
+            "BUILTIN_OPERATION_SUBLIST"
+          ],
+          "39": [
+            "enum",
+            "BUILTIN_OPERATION_APPEND"
+          ],
+          "40": [
+            "enum",
+            "BUILTIN_OPERATION_CONCATENATE"
+          ],
+          "41": [
+            "enum",
+            "BUILTIN_OPERATION_INSERT_BEFORE"
+          ],
+          "42": [
+            "enum",
+            "BUILTIN_OPERATION_REMOVE"
+          ],
+          "43": [
+            "enum",
+            "BUILTIN_OPERATION_REVERSE"
+          ],
+          "44": [
+            "enum",
+            "BUILTIN_OPERATION_INDEX_OF"
+          ],
+          "45": [
+            "enum",
+            "BUILTIN_OPERATION_DISTINCT_VALUES"
+          ],
+          "46": [
+            "enum",
+            "BUILTIN_OPERATION_FLATTEN"
+          ],
+          "47": [
+            "enum",
+            "BUILTIN_OPERATION_UNION"
+          ],
+          "48": [
+            "enum",
+            "BUILTIN_OPERATION_LIST_CONTAINS"
+          ],
+          "49": [
+            "enum",
+            "BUILTIN_OPERATION_COUNT"
+          ],
+          "50": [
+            "enum",
+            "BUILTIN_OPERATION_MODE"
+          ],
+          "51": [
+            "enum",
+            "BUILTIN_OPERATION_GET_VALUE"
+          ],
+          "52": [
+            "enum",
+            "BUILTIN_OPERATION_CONTEXT_PUT"
+          ],
+          "53": [
+            "enum",
+            "BUILTIN_OPERATION_CONTEXT_MERGE"
+          ],
+          "54": [
+            "enum",
+            "BUILTIN_OPERATION_LIST_REPLACE"
+          ],
+          "55": [
+            "enum",
+            "BUILTIN_OPERATION_RANGE"
+          ],
+          "56": [
+            "enum",
+            "BUILTIN_OPERATION_SORT"
+          ],
+          "57": [
+            "enum",
+            "BUILTIN_OPERATION_DATE"
+          ],
+          "58": [
+            "enum",
+            "BUILTIN_OPERATION_TIME"
+          ],
+          "59": [
+            "enum",
+            "BUILTIN_OPERATION_DATE_AND_TIME"
+          ],
+          "60": [
+            "enum",
+            "BUILTIN_OPERATION_DURATION"
+          ],
+          "61": [
+            "enum",
+            "BUILTIN_OPERATION_YEARS_AND_MONTHS_DURATION"
+          ],
+          "62": [
+            "enum",
+            "BUILTIN_OPERATION_DAY_OF_YEAR"
+          ],
+          "63": [
+            "enum",
+            "BUILTIN_OPERATION_DAY_OF_WEEK"
+          ],
+          "64": [
+            "enum",
+            "BUILTIN_OPERATION_MONTH_OF_YEAR"
+          ],
+          "65": [
+            "enum",
+            "BUILTIN_OPERATION_WEEK_OF_YEAR"
+          ],
+          "66": [
+            "enum",
+            "BUILTIN_OPERATION_STDDEV"
+          ],
+          "67": [
+            "enum",
+            "BUILTIN_OPERATION_NOW"
+          ],
+          "68": [
+            "enum",
+            "BUILTIN_OPERATION_TODAY"
+          ],
+          "69": [
+            "enum",
+            "BUILTIN_OPERATION_GET_ENTRIES"
+          ],
+          "70": [
+            "enum",
+            "BUILTIN_OPERATION_CONTEXT"
+          ],
+          "71": [
+            "enum",
+            "BUILTIN_OPERATION_IS"
+          ],
+          "72": [
+            "enum",
+            "BUILTIN_OPERATION_BEFORE"
+          ],
+          "73": [
+            "enum",
+            "BUILTIN_OPERATION_AFTER"
+          ],
+          "74": [
+            "enum",
+            "BUILTIN_OPERATION_MEETS"
+          ],
+          "75": [
+            "enum",
+            "BUILTIN_OPERATION_MET_BY"
+          ],
+          "76": [
+            "enum",
+            "BUILTIN_OPERATION_OVERLAPS"
+          ],
+          "77": [
+            "enum",
+            "BUILTIN_OPERATION_OVERLAPS_BEFORE"
+          ],
+          "78": [
+            "enum",
+            "BUILTIN_OPERATION_OVERLAPS_AFTER"
+          ],
+          "79": [
+            "enum",
+            "BUILTIN_OPERATION_FINISHES"
+          ],
+          "80": [
+            "enum",
+            "BUILTIN_OPERATION_FINISHED_BY"
+          ],
+          "81": [
+            "enum",
+            "BUILTIN_OPERATION_INCLUDES"
+          ],
+          "82": [
+            "enum",
+            "BUILTIN_OPERATION_DURING"
+          ],
+          "83": [
+            "enum",
+            "BUILTIN_OPERATION_STARTS"
+          ],
+          "84": [
+            "enum",
+            "BUILTIN_OPERATION_STARTED_BY"
+          ],
+          "85": [
+            "enum",
+            "BUILTIN_OPERATION_COINCIDES"
+          ]
+        },
+        "DmnIrNull": {
+          "0": [
+            "enum",
+            "NULL_VALUE"
+          ]
+        },
+        "DmnIrScalarType": {
+          "0": [
+            "enum",
+            "SCALAR_TYPE_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "SCALAR_TYPE_NULL"
+          ],
+          "2": [
+            "enum",
+            "SCALAR_TYPE_BOOLEAN"
+          ],
+          "3": [
+            "enum",
+            "SCALAR_TYPE_NUMBER"
+          ],
+          "4": [
+            "enum",
+            "SCALAR_TYPE_STRING"
+          ],
+          "5": [
+            "enum",
+            "SCALAR_TYPE_DATE"
+          ],
+          "6": [
+            "enum",
+            "SCALAR_TYPE_TIME"
+          ],
+          "7": [
+            "enum",
+            "SCALAR_TYPE_DATE_TIME"
+          ],
+          "8": [
+            "enum",
+            "SCALAR_TYPE_DURATION"
+          ]
+        },
+        "DmnIrTableHitPolicy": {
+          "0": [
+            "enum",
+            "TABLE_HIT_POLICY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "TABLE_HIT_POLICY_UNIQUE"
+          ],
+          "2": [
+            "enum",
+            "TABLE_HIT_POLICY_FIRST"
+          ],
+          "3": [
+            "enum",
+            "TABLE_HIT_POLICY_ANY"
+          ],
+          "4": [
+            "enum",
+            "TABLE_HIT_POLICY_RULE_ORDER"
+          ],
+          "5": [
+            "enum",
+            "TABLE_HIT_POLICY_OUTPUT_ORDER"
+          ],
+          "6": [
+            "enum",
+            "TABLE_HIT_POLICY_COLLECT"
+          ],
+          "7": [
+            "enum",
+            "TABLE_HIT_POLICY_COLLECT_SUM"
+          ],
+          "8": [
+            "enum",
+            "TABLE_HIT_POLICY_COLLECT_MIN"
+          ],
+          "9": [
+            "enum",
+            "TABLE_HIT_POLICY_COLLECT_MAX"
+          ],
+          "10": [
+            "enum",
+            "TABLE_HIT_POLICY_COLLECT_COUNT"
+          ]
+        },
+        "DmnIrUnaryOperator": {
+          "0": [
+            "enum",
+            "UNARY_OPERATOR_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "UNARY_OPERATOR_POSITIVE"
+          ],
+          "2": [
+            "enum",
+            "UNARY_OPERATOR_NEGATE"
+          ],
+          "3": [
+            "enum",
+            "UNARY_OPERATOR_NOT"
+          ]
+        }
+      }
+    },
+    "dmn-protobuf/src/main/proto/common.proto": {
+      "messages": {
+        "Diagnostic": {
+          "1": [
+            "DiagnosticSeverity",
+            "severity"
+          ],
+          "2": [
+            "string",
+            "code"
+          ],
+          "3": [
+            "string",
+            "message"
+          ],
+          "4": [
+            "SourceLocation",
+            "location"
+          ]
+        },
+        "Documentation": {
+          "1": [
+            "string",
+            "text"
+          ]
+        },
+        "ElementReference": {
+          "1": [
+            "string",
+            "href"
+          ]
+        },
+        "ExtensionAttribute": {
+          "1": [
+            "string",
+            "namespace"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "string",
+            "value"
+          ]
+        },
+        "ExtensionElement": {
+          "1": [
+            "string",
+            "namespace"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "string",
+            "value"
+          ],
+          "4": [
+            "repeated ExtensionAttribute",
+            "attribute"
+          ]
+        },
+        "ExtensionElements": {
+          "1": [
+            "repeated ExtensionElement",
+            "element"
+          ]
+        },
+        "Namespace": {
+          "1": [
+            "string",
+            "prefix"
+          ],
+          "2": [
+            "string",
+            "uri"
+          ]
+        },
+        "QualifiedName": {
+          "1": [
+            "string",
+            "namespace"
+          ],
+          "2": [
+            "string",
+            "local_name"
+          ]
+        },
+        "SourceLocation": {
+          "1": [
+            "string",
+            "system_id"
+          ],
+          "2": [
+            "uint32",
+            "line"
+          ],
+          "3": [
+            "uint32",
+            "column"
+          ],
+          "4": [
+            "uint32",
+            "offset"
+          ],
+          "5": [
+            "uint32",
+            "length"
+          ]
+        },
+        "Version": {
+          "1": [
+            "uint32",
+            "major"
+          ],
+          "2": [
+            "uint32",
+            "minor"
+          ],
+          "3": [
+            "uint32",
+            "patch"
+          ],
+          "4": [
+            "string",
+            "qualifier"
+          ]
+        }
+      },
+      "enums": {
+        "DiagnosticSeverity": {
+          "0": [
+            "enum",
+            "DIAGNOSTIC_SEVERITY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "DIAGNOSTIC_SEVERITY_INFO"
+          ],
+          "2": [
+            "enum",
+            "DIAGNOSTIC_SEVERITY_WARNING"
+          ],
+          "3": [
+            "enum",
+            "DIAGNOSTIC_SEVERITY_ERROR"
+          ],
+          "4": [
+            "enum",
+            "DIAGNOSTIC_SEVERITY_FATAL"
+          ]
+        }
+      }
+    },
+    "dmn-protobuf/src/main/proto/core.proto": {
+      "messages": {
+        "Node": {
+          "1": [
+            "string",
+            "id"
+          ],
+          "2": [
+            "string",
+            "name"
+          ],
+          "3": [
+            "string",
+            "label"
+          ],
+          "10": [
+            "Documentation",
+            "documentation"
+          ],
+          "11": [
+            "ExtensionElements",
+            "extension_elements"
+          ],
+          "20": [
+            "SourceLocation",
+            "source_location"
+          ]
+        },
+        "Reference": {
+          "1": [
+            "string",
+            "id"
+          ]
+        }
+      },
+      "enums": {}
+    },
+    "dmn-protobuf/src/main/proto/decision_table.proto": {
+      "messages": {
+        "AnnotationClause": {
+          "1": [
+            "Node",
+            "node"
+          ]
+        },
+        "DecisionRule": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "int32",
+            "rule_index"
+          ],
+          "3": [
+            "repeated UnaryTest",
+            "input_entries"
+          ],
+          "4": [
+            "repeated Feel",
+            "output_entries"
+          ],
+          "5": [
+            "repeated RuleAnnotation",
+            "annotation_entries"
+          ]
+        },
+        "DecisionTable": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "HitPolicySpec",
+            "hit_policy"
+          ],
+          "3": [
+            "Orientation",
+            "preferred_orientation"
+          ],
+          "10": [
+            "repeated InputClause",
+            "inputs"
+          ],
+          "11": [
+            "repeated OutputClause",
+            "outputs"
+          ],
+          "12": [
+            "repeated DecisionRule",
+            "rules"
+          ],
+          "13": [
+            "repeated AnnotationClause",
+            "annotations"
+          ]
+        },
+        "HitPolicySpec": {
+          "1": [
+            "HitPolicy",
+            "policy"
+          ],
+          "2": [
+            "Aggregation",
+            "aggregation"
+          ]
+        },
+        "InputClause": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "Feel",
+            "input_expression"
+          ],
+          "3": [
+            "Feel",
+            "input_values"
+          ],
+          "4": [
+            "TypeReference",
+            "type"
+          ]
+        },
+        "OutputClause": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "TypeReference",
+            "type"
+          ],
+          "3": [
+            "Feel",
+            "output_values"
+          ],
+          "4": [
+            "ExpressionNode",
+            "default_output_entry"
+          ]
+        },
+        "RuleAnnotation": {
+          "1": [
+            "string",
+            "text"
+          ]
+        },
+        "UnaryTest": {
+          "1": [
+            "FeelText",
+            "text"
+          ],
+          "2": [
+            "UnaryTestParsed",
+            "parsed"
+          ]
+        }
+      },
+      "enums": {
+        "Aggregation": {
+          "0": [
+            "enum",
+            "AGGREGATION_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "AGGREGATION_SUM"
+          ],
+          "2": [
+            "enum",
+            "AGGREGATION_MIN"
+          ],
+          "3": [
+            "enum",
+            "AGGREGATION_MAX"
+          ],
+          "4": [
+            "enum",
+            "AGGREGATION_COUNT"
+          ]
+        },
+        "HitPolicy": {
+          "0": [
+            "enum",
+            "HIT_POLICY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "HIT_POLICY_UNIQUE"
+          ],
+          "2": [
+            "enum",
+            "HIT_POLICY_FIRST"
+          ],
+          "3": [
+            "enum",
+            "HIT_POLICY_PRIORITY"
+          ],
+          "4": [
+            "enum",
+            "HIT_POLICY_ANY"
+          ],
+          "5": [
+            "enum",
+            "HIT_POLICY_COLLECT"
+          ],
+          "6": [
+            "enum",
+            "HIT_POLICY_RULE_ORDER"
+          ],
+          "7": [
+            "enum",
+            "HIT_POLICY_OUTPUT_ORDER"
+          ]
+        },
+        "Orientation": {
+          "0": [
+            "enum",
+            "ORIENTATION_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "ORIENTATION_RULE_AS_ROW"
+          ],
+          "2": [
+            "enum",
+            "ORIENTATION_RULE_AS_COLUMN"
+          ],
+          "3": [
+            "enum",
+            "ORIENTATION_CROSS_TABLE"
+          ]
+        }
+      }
+    },
+    "dmn-protobuf/src/main/proto/drg.proto": {
+      "messages": {
+        "AuthorityRequirement": {
+          "1": [
+            "ElementReference",
+            "required_authority"
+          ],
+          "2": [
+            "ElementReference",
+            "decision"
+          ],
+          "3": [
+            "ElementReference",
+            "input"
+          ]
+        },
+        "Binding": {
+          "1": [
+            "string",
+            "parameter"
+          ],
+          "2": [
+            "Feel",
+            "expression"
+          ]
+        },
+        "BusinessKnowledgeModel": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "InformationItem",
+            "variable"
+          ],
+          "3": [
+            "FunctionDefinition",
+            "function"
+          ],
+          "10": [
+            "repeated KnowledgeRequirement",
+            "knowledge_requirements"
+          ],
+          "11": [
+            "repeated AuthorityRequirement",
+            "authority_requirements"
+          ]
+        },
+        "Decision": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "InformationItem",
+            "variable"
+          ],
+          "3": [
+            "DecisionLogic",
+            "logic"
+          ],
+          "10": [
+            "repeated InformationRequirement",
+            "information_requirements"
+          ],
+          "11": [
+            "repeated KnowledgeRequirement",
+            "knowledge_requirements"
+          ],
+          "12": [
+            "repeated AuthorityRequirement",
+            "authority_requirements"
+          ]
+        },
+        "DecisionLogic": {
+          "1": [
+            "Feel",
+            "literal_expression"
+          ],
+          "2": [
+            "DecisionTable",
+            "decision_table"
+          ],
+          "3": [
+            "BoxedExpression",
+            "boxed_expression"
+          ],
+          "4": [
+            "Invocation",
+            "invocation"
+          ]
+        },
+        "DecisionService": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "InformationItem",
+            "variable"
+          ],
+          "10": [
+            "repeated ElementReference",
+            "output_decisions"
+          ],
+          "11": [
+            "repeated ElementReference",
+            "encapsulated_decisions"
+          ],
+          "12": [
+            "repeated ElementReference",
+            "input_decisions"
+          ],
+          "13": [
+            "repeated ElementReference",
+            "input_data"
+          ]
+        },
+        "DrgElement": {
+          "1": [
+            "InputData",
+            "input_data"
+          ],
+          "2": [
+            "Decision",
+            "decision"
+          ],
+          "3": [
+            "BusinessKnowledgeModel",
+            "business_knowledge_model"
+          ],
+          "4": [
+            "KnowledgeSource",
+            "knowledge_source"
+          ],
+          "5": [
+            "DecisionService",
+            "decision_service"
+          ]
+        },
+        "FunctionDefinition": {
+          "1": [
+            "repeated InformationItem",
+            "formal_parameters"
+          ],
+          "2": [
+            "Feel",
+            "logic"
+          ],
+          "3": [
+            "FunctionKind",
+            "kind"
+          ]
+        },
+        "InformationRequirement": {
+          "1": [
+            "ElementReference",
+            "input"
+          ],
+          "2": [
+            "ElementReference",
+            "decision"
+          ]
+        },
+        "InputData": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "InformationItem",
+            "variable"
+          ]
+        },
+        "Invocation": {
+          "1": [
+            "Feel",
+            "expression"
+          ],
+          "10": [
+            "repeated Binding",
+            "bindings"
+          ]
+        },
+        "KnowledgeRequirement": {
+          "1": [
+            "ElementReference",
+            "required_knowledge"
+          ]
+        },
+        "KnowledgeSource": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "string",
+            "authority"
+          ],
+          "3": [
+            "string",
+            "location_uri"
+          ]
+        }
+      },
+      "enums": {}
+    },
+    "dmn-protobuf/src/main/proto/evaluation.proto": {
+      "messages": {
+        "CompiledModelMetadata": {
+          "1": [
+            "string",
+            "namespace"
+          ],
+          "2": [
+            "string",
+            "model_name"
+          ],
+          "3": [
+            "map<string, string>",
+            "input_types"
+          ],
+          "4": [
+            "map<string, string>",
+            "decision_types"
+          ]
+        },
+        "ContextValue": {
+          "1": [
+            "map<string, Value>",
+            "entries"
+          ]
+        },
+        "EvaluationDiagnostic": {
+          "1": [
+            "Severity",
+            "severity"
+          ],
+          "2": [
+            "string",
+            "code"
+          ],
+          "3": [
+            "string",
+            "message"
+          ],
+          "4": [
+            "string",
+            "decision_name"
+          ]
+        },
+        "EvaluationRequest": {
+          "1": [
+            "string",
+            "namespace"
+          ],
+          "2": [
+            "string",
+            "model_name"
+          ],
+          "3": [
+            "map<string, Value>",
+            "inputs"
+          ],
+          "4": [
+            "repeated string",
+            "requested_decisions"
+          ]
+        },
+        "EvaluationResponse": {
+          "1": [
+            "map<string, Value>",
+            "decision_results"
+          ],
+          "2": [
+            "repeated EvaluationDiagnostic",
+            "diagnostics"
+          ],
+          "3": [
+            "int64",
+            "execution_time_nanos"
+          ]
+        },
+        "ListValue": {
+          "1": [
+            "repeated Value",
+            "elements"
+          ]
+        },
+        "RangeValue": {
+          "1": [
+            "Value",
+            "lower"
+          ],
+          "2": [
+            "Value",
+            "upper"
+          ],
+          "3": [
+            "bool",
+            "lower_closed"
+          ],
+          "4": [
+            "bool",
+            "upper_closed"
+          ]
+        },
+        "Value": {
+          "1": [
+            "NullValue",
+            "null_value"
+          ],
+          "2": [
+            "bool",
+            "boolean_value"
+          ],
+          "3": [
+            "string",
+            "string_value"
+          ],
+          "4": [
+            "string",
+            "number_value"
+          ],
+          "5": [
+            "string",
+            "date_value"
+          ],
+          "6": [
+            "string",
+            "time_value"
+          ],
+          "7": [
+            "string",
+            "date_time_value"
+          ],
+          "8": [
+            "string",
+            "duration_value"
+          ],
+          "9": [
+            "ListValue",
+            "list_value"
+          ],
+          "10": [
+            "ContextValue",
+            "context_value"
+          ],
+          "11": [
+            "RangeValue",
+            "range_value"
+          ]
+        }
+      },
+      "enums": {
+        "EvaluationDiagnostic.Severity": {
+          "0": [
+            "enum",
+            "SEVERITY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "SEVERITY_INFO"
+          ],
+          "2": [
+            "enum",
+            "SEVERITY_WARNING"
+          ],
+          "3": [
+            "enum",
+            "SEVERITY_ERROR"
+          ]
+        },
+        "NullValue": {
+          "0": [
+            "enum",
+            "NULL_VALUE"
+          ]
+        }
+      }
+    },
+    "dmn-protobuf/src/main/proto/feel.proto": {
+      "messages": {
+        "BoxedExpression": {
+          "1": [
+            "BoxedExpressionText",
+            "text"
+          ],
+          "2": [
+            "BoxedExpressionParsed",
+            "parsed"
+          ]
+        },
+        "ExpressionNode": {
+          "1": [
+            "ExpressionText",
+            "text"
+          ],
+          "2": [
+            "ExpressionParsed",
+            "parsed"
+          ]
+        },
+        "Feel": {
+          "1": [
+            "FeelText",
+            "text"
+          ],
+          "2": [
+            "FeelParsed",
+            "parsed"
+          ]
+        }
+      },
+      "enums": {}
+    },
+    "dmn-protobuf/src/main/proto/feel_parsed.proto": {
+      "messages": {
+        "BetweenExpression": {
+          "1": [
+            "Expression",
+            "value"
+          ],
+          "2": [
+            "Expression",
+            "lower"
+          ],
+          "3": [
+            "Expression",
+            "upper"
+          ]
+        },
+        "BinaryExpression": {
+          "1": [
+            "BinaryOperator",
+            "operator"
+          ],
+          "2": [
+            "Expression",
+            "left"
+          ],
+          "3": [
+            "Expression",
+            "right"
+          ]
+        },
+        "BoxedExpressionParsed": {
+          "1": [
+            "ContextParsed",
+            "context"
+          ],
+          "2": [
+            "RelationParsed",
+            "relation"
+          ],
+          "3": [
+            "ListExpressionParsed",
+            "list"
+          ],
+          "4": [
+            "FunctionDefinitionParsed",
+            "function_definition"
+          ]
+        },
+        "ComparisonUnaryTest": {
+          "1": [
+            "UnaryTestOperator",
+            "operator"
+          ],
+          "2": [
+            "Expression",
+            "endpoint"
+          ]
+        },
+        "ContextEntry": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "Expression",
+            "expression"
+          ]
+        },
+        "ContextEntryParsed": {
+          "1": [
+            "InformationItem",
+            "variable"
+          ],
+          "2": [
+            "ExpressionParsed",
+            "expression"
+          ]
+        },
+        "ContextExpression": {
+          "1": [
+            "repeated ContextEntry",
+            "entries"
+          ]
+        },
+        "ContextParsed": {
+          "1": [
+            "repeated ContextEntryParsed",
+            "entries"
+          ]
+        },
+        "ContextType": {
+          "1": [
+            "repeated ContextTypeEntry",
+            "entries"
+          ]
+        },
+        "ContextTypeEntry": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "FeelType",
+            "type"
+          ]
+        },
+        "DecisionTableExpression": {
+          "1": [
+            "string",
+            "decision_table_id"
+          ]
+        },
+        "DescendantExpression": {
+          "1": [
+            "Expression",
+            "source"
+          ],
+          "2": [
+            "string",
+            "member"
+          ]
+        },
+        "Expression": {
+          "1": [
+            "LiteralExpression",
+            "literal"
+          ],
+          "2": [
+            "NameExpression",
+            "name"
+          ],
+          "3": [
+            "UnaryExpression",
+            "unary"
+          ],
+          "4": [
+            "BinaryExpression",
+            "binary"
+          ],
+          "5": [
+            "FunctionCall",
+            "function_call"
+          ],
+          "6": [
+            "IfExpression",
+            "if_expression"
+          ],
+          "7": [
+            "ContextExpression",
+            "context"
+          ],
+          "8": [
+            "ListExpression",
+            "list"
+          ],
+          "9": [
+            "ForExpression",
+            "for_expression"
+          ],
+          "10": [
+            "QuantifiedExpression",
+            "quantified"
+          ],
+          "11": [
+            "FilterExpression",
+            "filter"
+          ],
+          "12": [
+            "PathExpression",
+            "path"
+          ],
+          "13": [
+            "InvocationExpression",
+            "invocation"
+          ],
+          "14": [
+            "DecisionTableExpression",
+            "decision_table"
+          ],
+          "15": [
+            "RangeExpression",
+            "range"
+          ],
+          "16": [
+            "BetweenExpression",
+            "between"
+          ],
+          "17": [
+            "InExpression",
+            "in"
+          ],
+          "18": [
+            "InstanceOfExpression",
+            "instance_of"
+          ],
+          "19": [
+            "DescendantExpression",
+            "descendant"
+          ],
+          "20": [
+            "FunctionDefinitionExpression",
+            "function_definition"
+          ],
+          "21": [
+            "UnaryTestsExpression",
+            "unary_tests"
+          ],
+          "100": [
+            "TypeReference",
+            "inferred_type"
+          ]
+        },
+        "ExpressionParsed": {
+          "1": [
+            "FeelParsed",
+            "feel"
+          ],
+          "2": [
+            "BoxedExpressionParsed",
+            "boxed"
+          ]
+        },
+        "FeelParsed": {
+          "1": [
+            "Expression",
+            "ast"
+          ]
+        },
+        "FeelType": {
+          "1": [
+            "string",
+            "qualified_name"
+          ],
+          "2": [
+            "RangeType",
+            "range"
+          ],
+          "3": [
+            "ListType",
+            "list"
+          ],
+          "4": [
+            "ContextType",
+            "context"
+          ],
+          "5": [
+            "FunctionType",
+            "function"
+          ]
+        },
+        "FilterExpression": {
+          "1": [
+            "Expression",
+            "source"
+          ],
+          "2": [
+            "Expression",
+            "filter"
+          ]
+        },
+        "ForExpression": {
+          "1": [
+            "string",
+            "variable"
+          ],
+          "2": [
+            "Expression",
+            "in"
+          ],
+          "3": [
+            "Expression",
+            "return_expression"
+          ],
+          "4": [
+            "repeated IterationContext",
+            "iterations"
+          ]
+        },
+        "FormalParameter": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "FeelType",
+            "type"
+          ]
+        },
+        "FunctionCall": {
+          "1": [
+            "string",
+            "function"
+          ],
+          "2": [
+            "repeated Expression",
+            "arguments"
+          ]
+        },
+        "FunctionDefinitionExpression": {
+          "1": [
+            "repeated FormalParameter",
+            "parameters"
+          ],
+          "2": [
+            "Expression",
+            "body"
+          ],
+          "3": [
+            "bool",
+            "external"
+          ]
+        },
+        "FunctionDefinitionParsed": {
+          "1": [
+            "repeated InformationItem",
+            "parameters"
+          ],
+          "2": [
+            "ExpressionParsed",
+            "body"
+          ],
+          "3": [
+            "string",
+            "source_kind"
+          ]
+        },
+        "FunctionType": {
+          "1": [
+            "repeated FeelType",
+            "parameter_types"
+          ],
+          "2": [
+            "FeelType",
+            "return_type"
+          ]
+        },
+        "IfExpression": {
+          "1": [
+            "Expression",
+            "condition"
+          ],
+          "2": [
+            "Expression",
+            "then_expression"
+          ],
+          "3": [
+            "Expression",
+            "else_expression"
+          ]
+        },
+        "InExpression": {
+          "1": [
+            "Expression",
+            "value"
+          ],
+          "2": [
+            "UnaryTestsExpression",
+            "tests"
+          ]
+        },
+        "InstanceOfExpression": {
+          "1": [
+            "Expression",
+            "expression"
+          ],
+          "2": [
+            "FeelType",
+            "type"
+          ]
+        },
+        "InvocationExpression": {
+          "1": [
+            "Expression",
+            "target"
+          ],
+          "2": [
+            "repeated NamedArgument",
+            "arguments"
+          ],
+          "3": [
+            "repeated Expression",
+            "positional_arguments"
+          ]
+        },
+        "IterationBinding": {
+          "1": [
+            "string",
+            "variable"
+          ],
+          "2": [
+            "Expression",
+            "in"
+          ]
+        },
+        "IterationContext": {
+          "1": [
+            "string",
+            "variable"
+          ],
+          "2": [
+            "Expression",
+            "start"
+          ],
+          "3": [
+            "Expression",
+            "end"
+          ]
+        },
+        "ListExpression": {
+          "1": [
+            "repeated Expression",
+            "elements"
+          ]
+        },
+        "ListExpressionParsed": {
+          "1": [
+            "repeated ExpressionParsed",
+            "elements"
+          ]
+        },
+        "ListType": {
+          "1": [
+            "FeelType",
+            "element_type"
+          ]
+        },
+        "LiteralExpression": {
+          "1": [
+            "LiteralKind",
+            "kind"
+          ],
+          "2": [
+            "string",
+            "value"
+          ]
+        },
+        "NameExpression": {
+          "1": [
+            "string",
+            "name"
+          ]
+        },
+        "NamedArgument": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "Expression",
+            "expression"
+          ]
+        },
+        "PathExpression": {
+          "1": [
+            "Expression",
+            "source"
+          ],
+          "2": [
+            "string",
+            "member"
+          ]
+        },
+        "PositiveUnaryTest": {
+          "1": [
+            "ComparisonUnaryTest",
+            "comparison"
+          ],
+          "2": [
+            "RangeExpression",
+            "range"
+          ],
+          "3": [
+            "Expression",
+            "expression"
+          ]
+        },
+        "QuantifiedExpression": {
+          "1": [
+            "Quantifier",
+            "quantifier"
+          ],
+          "2": [
+            "string",
+            "variable"
+          ],
+          "3": [
+            "Expression",
+            "in"
+          ],
+          "4": [
+            "Expression",
+            "satisfies"
+          ],
+          "5": [
+            "repeated IterationBinding",
+            "bindings"
+          ]
+        },
+        "RangeExpression": {
+          "1": [
+            "Expression",
+            "lower"
+          ],
+          "2": [
+            "Expression",
+            "upper"
+          ],
+          "3": [
+            "RangeBoundary",
+            "lower_boundary"
+          ],
+          "4": [
+            "RangeBoundary",
+            "upper_boundary"
+          ]
+        },
+        "RangeType": {
+          "1": [
+            "FeelType",
+            "element_type"
+          ]
+        },
+        "RelationColumnParsed": {
+          "1": [
+            "InformationItem",
+            "variable"
+          ]
+        },
+        "RelationParsed": {
+          "1": [
+            "repeated RelationColumnParsed",
+            "columns"
+          ],
+          "2": [
+            "repeated RelationRowParsed",
+            "rows"
+          ]
+        },
+        "RelationRowParsed": {
+          "1": [
+            "repeated ExpressionParsed",
+            "expressions"
+          ]
+        },
+        "UnaryExpression": {
+          "1": [
+            "UnaryOperator",
+            "operator"
+          ],
+          "2": [
+            "Expression",
+            "expression"
+          ]
+        },
+        "UnaryTestParsed": {
+          "1": [
+            "UnaryTestsExpression",
+            "tests"
+          ]
+        },
+        "UnaryTestsExpression": {
+          "1": [
+            "bool",
+            "negated"
+          ],
+          "2": [
+            "bool",
+            "wildcard"
+          ],
+          "3": [
+            "repeated PositiveUnaryTest",
+            "tests"
+          ]
+        }
+      },
+      "enums": {
+        "BinaryOperator": {
+          "0": [
+            "enum",
+            "BINARY_OPERATOR_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "BINARY_OPERATOR_ADD"
+          ],
+          "2": [
+            "enum",
+            "BINARY_OPERATOR_SUBTRACT"
+          ],
+          "3": [
+            "enum",
+            "BINARY_OPERATOR_MULTIPLY"
+          ],
+          "4": [
+            "enum",
+            "BINARY_OPERATOR_DIVIDE"
+          ],
+          "5": [
+            "enum",
+            "BINARY_OPERATOR_POWER"
+          ],
+          "6": [
+            "enum",
+            "BINARY_OPERATOR_EQUAL"
+          ],
+          "7": [
+            "enum",
+            "BINARY_OPERATOR_NOT_EQUAL"
+          ],
+          "8": [
+            "enum",
+            "BINARY_OPERATOR_LESS"
+          ],
+          "9": [
+            "enum",
+            "BINARY_OPERATOR_LESS_EQUAL"
+          ],
+          "10": [
+            "enum",
+            "BINARY_OPERATOR_GREATER"
+          ],
+          "11": [
+            "enum",
+            "BINARY_OPERATOR_GREATER_EQUAL"
+          ],
+          "12": [
+            "enum",
+            "BINARY_OPERATOR_AND"
+          ],
+          "13": [
+            "enum",
+            "BINARY_OPERATOR_OR"
+          ]
+        },
+        "LiteralKind": {
+          "0": [
+            "enum",
+            "LITERAL_KIND_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "LITERAL_KIND_NULL"
+          ],
+          "2": [
+            "enum",
+            "LITERAL_KIND_BOOLEAN"
+          ],
+          "3": [
+            "enum",
+            "LITERAL_KIND_NUMBER"
+          ],
+          "4": [
+            "enum",
+            "LITERAL_KIND_STRING"
+          ],
+          "5": [
+            "enum",
+            "LITERAL_KIND_DATE"
+          ],
+          "6": [
+            "enum",
+            "LITERAL_KIND_TIME"
+          ],
+          "7": [
+            "enum",
+            "LITERAL_KIND_DATE_TIME"
+          ],
+          "8": [
+            "enum",
+            "LITERAL_KIND_DURATION"
+          ]
+        },
+        "Quantifier": {
+          "0": [
+            "enum",
+            "QUANTIFIER_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "QUANTIFIER_SOME"
+          ],
+          "2": [
+            "enum",
+            "QUANTIFIER_EVERY"
+          ]
+        },
+        "RangeBoundary": {
+          "0": [
+            "enum",
+            "RANGE_BOUNDARY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "RANGE_BOUNDARY_OPEN"
+          ],
+          "2": [
+            "enum",
+            "RANGE_BOUNDARY_CLOSED"
+          ]
+        },
+        "UnaryOperator": {
+          "0": [
+            "enum",
+            "UNARY_OPERATOR_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "UNARY_OPERATOR_PLUS"
+          ],
+          "2": [
+            "enum",
+            "UNARY_OPERATOR_MINUS"
+          ],
+          "3": [
+            "enum",
+            "UNARY_OPERATOR_NOT"
+          ]
+        },
+        "UnaryTestOperator": {
+          "0": [
+            "enum",
+            "UNARY_TEST_OPERATOR_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "UNARY_TEST_OPERATOR_EQUAL"
+          ],
+          "2": [
+            "enum",
+            "UNARY_TEST_OPERATOR_NOT_EQUAL"
+          ],
+          "3": [
+            "enum",
+            "UNARY_TEST_OPERATOR_LESS"
+          ],
+          "4": [
+            "enum",
+            "UNARY_TEST_OPERATOR_LESS_EQUAL"
+          ],
+          "5": [
+            "enum",
+            "UNARY_TEST_OPERATOR_GREATER"
+          ],
+          "6": [
+            "enum",
+            "UNARY_TEST_OPERATOR_GREATER_EQUAL"
+          ]
+        }
+      }
+    },
+    "dmn-protobuf/src/main/proto/feel_text.proto": {
+      "messages": {
+        "BoxedExpressionText": {
+          "1": [
+            "ContextText",
+            "context"
+          ],
+          "2": [
+            "RelationText",
+            "relation"
+          ],
+          "3": [
+            "ListExpressionText",
+            "list"
+          ],
+          "4": [
+            "FunctionDefinitionText",
+            "function_definition"
+          ]
+        },
+        "ContextEntryText": {
+          "1": [
+            "InformationItem",
+            "variable"
+          ],
+          "2": [
+            "ExpressionText",
+            "expression"
+          ]
+        },
+        "ContextText": {
+          "1": [
+            "repeated ContextEntryText",
+            "entries"
+          ]
+        },
+        "ExpressionText": {
+          "1": [
+            "FeelText",
+            "feel"
+          ],
+          "2": [
+            "BoxedExpressionText",
+            "boxed"
+          ]
+        },
+        "FeelText": {
+          "1": [
+            "string",
+            "text"
+          ]
+        },
+        "FunctionDefinitionText": {
+          "1": [
+            "repeated InformationItem",
+            "parameters"
+          ],
+          "2": [
+            "ExpressionText",
+            "body"
+          ],
+          "3": [
+            "string",
+            "source_kind"
+          ]
+        },
+        "ListExpressionText": {
+          "1": [
+            "repeated ExpressionText",
+            "elements"
+          ]
+        },
+        "RelationColumnText": {
+          "1": [
+            "InformationItem",
+            "variable"
+          ]
+        },
+        "RelationRowText": {
+          "1": [
+            "repeated ExpressionText",
+            "expressions"
+          ]
+        },
+        "RelationText": {
+          "1": [
+            "repeated RelationColumnText",
+            "columns"
+          ],
+          "2": [
+            "repeated RelationRowText",
+            "rows"
+          ]
+        }
+      },
+      "enums": {}
+    },
+    "dmn-protobuf/src/main/proto/model.proto": {
+      "messages": {
+        "Definitions": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "string",
+            "namespace"
+          ],
+          "3": [
+            "string",
+            "expression_language"
+          ],
+          "4": [
+            "string",
+            "type_language"
+          ],
+          "5": [
+            "string",
+            "exporter"
+          ],
+          "6": [
+            "string",
+            "exporter_version"
+          ],
+          "7": [
+            "string",
+            "model_namespace_uri"
+          ],
+          "20": [
+            "repeated Namespace",
+            "namespaces"
+          ],
+          "21": [
+            "repeated Import",
+            "imports"
+          ],
+          "22": [
+            "repeated ItemDefinition",
+            "item_definitions"
+          ],
+          "23": [
+            "repeated DrgElement",
+            "drg_elements"
+          ]
+        },
+        "Import": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "string",
+            "namespace"
+          ],
+          "3": [
+            "string",
+            "name"
+          ],
+          "4": [
+            "string",
+            "location_uri"
+          ],
+          "5": [
+            "string",
+            "import_type"
+          ]
+        },
+        "ItemComponent": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "TypeReference",
+            "type"
+          ],
+          "3": [
+            "bool",
+            "is_collection"
+          ],
+          "4": [
+            "TypeConstraint",
+            "constraint"
+          ],
+          "5": [
+            "repeated ItemComponent",
+            "components"
+          ]
+        },
+        "ItemDefinition": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "TypeReference",
+            "type"
+          ],
+          "3": [
+            "bool",
+            "is_collection"
+          ],
+          "4": [
+            "repeated ItemComponent",
+            "components"
+          ],
+          "5": [
+            "TypeConstraint",
+            "constraint"
+          ]
+        },
+        "TypeConstraint": {
+          "1": [
+            "FeelText",
+            "text"
+          ],
+          "2": [
+            "UnaryTestParsed",
+            "parsed"
+          ]
+        }
+      },
+      "enums": {}
+    },
+    "dmn-protobuf/src/main/proto/types.proto": {
+      "messages": {
+        "ContextEntryTypeReference": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "TypeReference",
+            "type"
+          ]
+        },
+        "ContextTypeReference": {
+          "1": [
+            "repeated ContextEntryTypeReference",
+            "entries"
+          ]
+        },
+        "FunctionTypeReference": {
+          "1": [
+            "repeated TypeReference",
+            "parameter_type"
+          ],
+          "2": [
+            "TypeReference",
+            "return_type"
+          ]
+        },
+        "InferredType": {
+          "1": [
+            "TypeReference",
+            "type"
+          ],
+          "2": [
+            "bool",
+            "nullable"
+          ],
+          "3": [
+            "bool",
+            "collection"
+          ]
+        },
+        "InformationItem": {
+          "1": [
+            "Node",
+            "node"
+          ],
+          "2": [
+            "TypeReference",
+            "type"
+          ]
+        },
+        "ListTypeReference": {
+          "1": [
+            "TypeReference",
+            "element_type"
+          ]
+        },
+        "NamedTypeReference": {
+          "1": [
+            "string",
+            "name"
+          ],
+          "2": [
+            "string",
+            "namespace"
+          ]
+        },
+        "RangeTypeReference": {
+          "1": [
+            "TypeReference",
+            "element_type"
+          ]
+        },
+        "TypeReference": {
+          "1": [
+            "BuiltinType",
+            "builtin"
+          ],
+          "2": [
+            "NamedTypeReference",
+            "named"
+          ],
+          "3": [
+            "ListTypeReference",
+            "list"
+          ],
+          "4": [
+            "FunctionTypeReference",
+            "function"
+          ],
+          "5": [
+            "RangeTypeReference",
+            "range"
+          ],
+          "6": [
+            "ContextTypeReference",
+            "context"
+          ]
+        }
+      },
+      "enums": {
+        "BuiltinType": {
+          "0": [
+            "enum",
+            "BUILTIN_TYPE_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "BUILTIN_TYPE_ANY"
+          ],
+          "2": [
+            "enum",
+            "BUILTIN_TYPE_NUMBER"
+          ],
+          "3": [
+            "enum",
+            "BUILTIN_TYPE_STRING"
+          ],
+          "4": [
+            "enum",
+            "BUILTIN_TYPE_BOOLEAN"
+          ],
+          "5": [
+            "enum",
+            "BUILTIN_TYPE_DATE"
+          ],
+          "6": [
+            "enum",
+            "BUILTIN_TYPE_TIME"
+          ],
+          "7": [
+            "enum",
+            "BUILTIN_TYPE_DATE_AND_TIME"
+          ],
+          "8": [
+            "enum",
+            "BUILTIN_TYPE_DURATION"
+          ],
+          "9": [
+            "enum",
+            "BUILTIN_TYPE_YEARS_AND_MONTHS_DURATION"
+          ],
+          "10": [
+            "enum",
+            "BUILTIN_TYPE_DAYS_AND_TIME_DURATION"
+          ],
+          "11": [
+            "enum",
+            "BUILTIN_TYPE_RANGE"
+          ],
+          "12": [
+            "enum",
+            "BUILTIN_TYPE_NULL"
+          ]
+        },
+        "FunctionKind": {
+          "0": [
+            "enum",
+            "FUNCTION_KIND_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "FUNCTION_KIND_FEEL"
+          ],
+          "2": [
+            "enum",
+            "FUNCTION_KIND_JAVA"
+          ],
+          "3": [
+            "enum",
+            "FUNCTION_KIND_PMML"
+          ]
+        },
+        "TypeCompatibility": {
+          "0": [
+            "enum",
+            "TYPE_COMPATIBILITY_UNSPECIFIED"
+          ],
+          "1": [
+            "enum",
+            "TYPE_COMPATIBILITY_EQUAL"
+          ],
+          "2": [
+            "enum",
+            "TYPE_COMPATIBILITY_ASSIGNABLE"
+          ],
+          "3": [
+            "enum",
+            "TYPE_COMPATIBILITY_CONVERTIBLE"
+          ],
+          "4": [
+            "enum",
+            "TYPE_COMPATIBILITY_INCOMPATIBLE"
+          ]
+        }
+      }
+    }
+  },
+  "modules": {
+    "dmn-ir-codec": {
+      "public final class io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader": [
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact read(byte[]);",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader();",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader(io.finmsg.dmn.dmnir.codec.DmnIrLimits);",
+        "public static final int V1_MAJOR;",
+        "public static final int V1_MINOR;",
+        "public static final java.lang.String BKM_CAPABILITY;",
+        "public static final java.lang.String BKM_SEMANTICS_VERSION;",
+        "public static final java.lang.String BUILTIN_CAPABILITY;",
+        "public static final java.lang.String BUILTIN_SEMANTICS_VERSION;",
+        "public static final java.lang.String CLOSURE_CAPABILITY;",
+        "public static final java.lang.String CLOSURE_SEMANTICS_VERSION;",
+        "public static final java.lang.String COLLECTION_CAPABILITY;",
+        "public static final java.lang.String COLLECTION_SEMANTICS_VERSION;",
+        "public static final java.lang.String DATE_CAPABILITY;",
+        "public static final java.lang.String DATE_SEMANTICS_VERSION;",
+        "public static final java.lang.String EXPRESSION_CAPABILITY;",
+        "public static final java.lang.String EXPRESSION_SEMANTICS_VERSION;",
+        "public static final java.lang.String FIELD_CONSTRAINT_CAPABILITY;",
+        "public static final java.lang.String FIELD_CONSTRAINT_SEMANTICS_VERSION;",
+        "public static final java.lang.String FILTER_CAPABILITY;",
+        "public static final java.lang.String FILTER_SEMANTICS_VERSION;",
+        "public static final java.lang.String LOCAL_CAPABILITY;",
+        "public static final java.lang.String LOCAL_SEMANTICS_VERSION;",
+        "public static final java.lang.String RECORD_CAPABILITY;",
+        "public static final java.lang.String RECORD_SEMANTICS_VERSION;",
+        "public static final java.lang.String SCALAR_CAPABILITY;",
+        "public static final java.lang.String SEMANTICS_VERSION;",
+        "public static final java.lang.String TABLE_CAPABILITY;",
+        "public static final java.lang.String TABLE_SEMANTICS_VERSION;",
+        "public static final java.lang.String V1_CAPABILITY;",
+        "public static final java.lang.String V1_SEMANTICS_VERSION;"
+      ],
+      "public final class io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature extends java.lang.Enum<io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature>": [
+        "public boolean collectionParameter();",
+        "public boolean collectionParameter(int);",
+        "public boolean collectionResult();",
+        "public int maxArity();",
+        "public int minArity();",
+        "public io.finmsg.dmn.dmnir.proto.v0.DmnIrBuiltinOperation operation();",
+        "public io.finmsg.dmn.dmnir.proto.v0.DmnIrScalarType result();",
+        "public java.lang.Integer parameterIndex(java.lang.String);",
+        "public java.lang.String feelName();",
+        "public java.util.List<io.finmsg.dmn.dmnir.proto.v0.DmnIrScalarType> parameters();",
+        "public java.util.List<java.lang.String> parameterNames();",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ABS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature AFTER;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ALL;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ANY;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature APPEND;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature BEFORE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CEILING;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature COINCIDES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CONCATENATE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CONTAINS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CONTEXT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CONTEXT_MERGE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature CONTEXT_PUT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature COUNT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DATE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DATE_AND_TIME;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DAY_OF_WEEK;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DAY_OF_YEAR;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DECIMAL;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DISTINCT_VALUES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DURATION;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature DURING;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ENDS_WITH;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature EVEN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature EXP;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature FINISHED_BY;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature FINISHES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature FLATTEN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature FLOOR;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature GET_ENTRIES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature GET_VALUE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature INCLUDES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature INDEX_OF;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature INSERT_BEFORE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature IS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature LIST_CONTAINS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature LIST_REPLACE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature LOG;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature LOWER_CASE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MATCHES;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MAX;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MEAN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MEDIAN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MEETS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MET_BY;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MIN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MODE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MODULO;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature MONTH_OF_YEAR;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature NOW;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature NUMBER_FROM_STRING;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ODD;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature OVERLAPS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature OVERLAPS_AFTER;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature OVERLAPS_BEFORE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature PRODUCT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature RANGE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature REMOVE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature REPLACE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature REVERSE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ROUND_DOWN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ROUND_HALF_DOWN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ROUND_HALF_UP;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature ROUND_UP;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SORT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SPLIT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SQRT;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STARTED_BY;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STARTS;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STARTS_WITH;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STDDEV;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STRING_FROM;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STRING_JOIN;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature STRING_LENGTH;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SUBLIST;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SUBSTRING;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SUBSTRING_AFTER;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SUBSTRING_BEFORE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature SUM;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature TIME;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature TODAY;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature UNION;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature UPPER_CASE;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature WEEK_OF_YEAR;",
+        "public static final io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature YEARS_AND_MONTHS_DURATION;",
+        "public static io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature valueOf(java.lang.String);",
+        "public static io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature[] values();",
+        "public static java.util.Optional<io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature> forFeelName(java.lang.String);",
+        "public static java.util.Optional<io.finmsg.dmn.dmnir.codec.DmnIrBuiltinSignature> forOperation(io.finmsg.dmn.dmnir.proto.v0.DmnIrBuiltinOperation);"
+      ],
+      "public final class io.finmsg.dmn.dmnir.codec.DmnIrCanonicalizer": [
+        "public static byte[] canonicalBytes(io.finmsg.dmn.dmnir.proto.v0.DmnIrArtifact);",
+        "public static io.finmsg.dmn.dmnir.proto.v0.DmnIrArtifact canonicalize(io.finmsg.dmn.dmnir.proto.v0.DmnIrArtifact);",
+        "public static java.lang.String sha256(byte[]);",
+        "public static java.lang.String sha256(io.finmsg.dmn.dmnir.proto.v0.DmnIrArtifact);"
+      ],
+      "public final class io.finmsg.dmn.dmnir.codec.DmnIrLimits extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public int maxAbsScale();",
+        "public int maxBytes();",
+        "public int maxDecimalDigits();",
+        "public int maxDepth();",
+        "public int maxElements();",
+        "public int maxFields();",
+        "public int maxMessages();",
+        "public int maxModels();",
+        "public int maxReferences();",
+        "public int maxStringBytes();",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrLimits(int, int, int, int, int, int, int, int, int, int);",
+        "public static io.finmsg.dmn.dmnir.codec.DmnIrLimits defaults();"
+      ],
+      "public final class io.finmsg.dmn.dmnir.codec.DmnIrValidationException extends java.lang.IllegalArgumentException": [
+        "public io.finmsg.dmn.dmnir.codec.DmnIrValidationException$Code code();",
+        "public java.lang.String path();"
+      ]
+    },
+    "dmn-frontend-dsl": {
+      "public final class io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public int column();",
+        "public int line();",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic(java.lang.String, int, int, java.lang.String);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic(java.lang.String, io.finmsg.dmn.frontend.dsl.SourceSpan, java.lang.String);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan span();",
+        "public java.lang.String code();",
+        "public java.lang.String message();",
+        "public java.lang.String toString();"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.DmnDslFormatter": [
+        "public static java.lang.String format(io.finmsg.dmn.frontend.dsl.DslModel);"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.DmnDslParseException extends java.lang.RuntimeException": [
+        "public io.finmsg.dmn.frontend.dsl.DmnDslParseException(io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslParseException(java.util.List<io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic>);",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic> diagnostics();"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.DmnDslReadOptions": [
+        "public int maxBytes();",
+        "public int maxDeclarations();",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReadOptions withMaxBytes(int);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReadOptions withMaxDeclarations(int);",
+        "public static final int DEFAULT_MAX_BYTES;",
+        "public static final int DEFAULT_MAX_DECLARATIONS;",
+        "public static io.finmsg.dmn.frontend.dsl.DmnDslReadOptions defaults();"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.DmnDslReader": [
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReader$DslReadResult readWithSourceMap(byte[], io.finmsg.dmn.frontend.dsl.DmnDslReadOptions);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReader$DslReadResult readWithSourceMap(java.lang.String);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReader$DslReadResult readWithSourceMap(java.lang.String, io.finmsg.dmn.frontend.dsl.DmnDslReadOptions);",
+        "public io.finmsg.dmn.frontend.dsl.DmnDslReader();",
+        "public io.finmsg.dmn.frontend.dsl.DslModel parse(java.lang.String);",
+        "public io.finmsg.dmn.frontend.dsl.DslModel parse(java.lang.String, io.finmsg.dmn.frontend.dsl.DmnDslReadOptions);",
+        "public io.finmsg.dmn.model.Definitions read(byte[], io.finmsg.dmn.frontend.dsl.DmnDslReadOptions);",
+        "public io.finmsg.dmn.model.Definitions read(java.lang.String);",
+        "public io.finmsg.dmn.model.Definitions read(java.lang.String, io.finmsg.dmn.frontend.dsl.DmnDslReadOptions);",
+        "public java.lang.String format(java.lang.String);",
+        "public static boolean isDslSource(java.lang.String, byte[]);"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.DslModel extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.frontend.dsl.DslModel(java.lang.String, java.lang.String, java.util.Optional<java.lang.String>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslImport>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslType>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslInput>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslBkm>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslDecision>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslTest>);",
+        "public io.finmsg.dmn.frontend.dsl.DslModel(java.lang.String, java.lang.String, java.util.Optional<java.lang.String>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslImport>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslType>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslInput>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslBkm>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslDecision>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslTest>, io.finmsg.dmn.frontend.dsl.SourceSpan, java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceLineIndex>);",
+        "public io.finmsg.dmn.frontend.dsl.DslModel(java.lang.String, java.lang.String, java.util.Optional<java.lang.String>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslImport>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslType>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslInput>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslBkm>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslDecision>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslTest>, io.finmsg.dmn.frontend.dsl.SourceSpan, java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceLineIndex>, java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslComment>, io.finmsg.dmn.frontend.dsl.SourceSpan, io.finmsg.dmn.frontend.dsl.SourceSpan, java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceSpan>);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan modelDeclSpan();",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan namespaceDeclSpan();",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan span();",
+        "public java.lang.String name();",
+        "public java.lang.String namespace();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslBkm> bkms();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslComment> comments();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslDecision> decisions();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslImport> imports();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslInput> inputs();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslTest> tests();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.DslModel$DslType> types();",
+        "public java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceLineIndex> lineIndex();",
+        "public java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceSpan> idDeclSpan();",
+        "public java.util.Optional<java.lang.String> id();"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.FeelSourceMap": [
+        "public io.finmsg.dmn.frontend.dsl.FeelSourceMap(java.lang.String, io.finmsg.dmn.frontend.dsl.SourceSpan, java.util.List<io.finmsg.dmn.frontend.dsl.FeelSourceMap$Segment>);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan hostSpan();",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan mapFeelOffsetRange(io.finmsg.dmn.frontend.dsl.SourceLineIndex, int, int);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan mapFeelPosition(io.finmsg.dmn.frontend.dsl.SourceLineIndex, int, int);",
+        "public java.lang.String normalizedFeel();",
+        "public java.util.List<io.finmsg.dmn.frontend.dsl.FeelSourceMap$Segment> segments();",
+        "public static io.finmsg.dmn.frontend.dsl.FeelSourceMap singleSpan(java.lang.String, io.finmsg.dmn.frontend.dsl.SourceSpan);"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.SourceLineIndex": [
+        "public int codePointToUtf16Offset(int);",
+        "public int length();",
+        "public int lineCount();",
+        "public int offsetOf(int, int);",
+        "public io.finmsg.dmn.frontend.dsl.SourceLineIndex(java.lang.String);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan spanOf(int, int);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan spanOfInclusive(int, int);",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan$LspRange toLspRange(io.finmsg.dmn.frontend.dsl.SourceSpan);"
+      ],
+      "public final class io.finmsg.dmn.frontend.dsl.SourceSpan extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public int endColumn();",
+        "public int endLine();",
+        "public int endOffset();",
+        "public int startColumn();",
+        "public int startLine();",
+        "public int startOffset();",
+        "public io.finmsg.dmn.frontend.dsl.SourceSpan(int, int, int, int, int, int);",
+        "public java.lang.String toString();",
+        "public static io.finmsg.dmn.frontend.dsl.SourceSpan point(int, int);",
+        "public static io.finmsg.dmn.frontend.dsl.SourceSpan point(int, int, int);"
+      ]
+    },
+    "dmn-compiler": {
+      "public final class io.finmsg.dmn.compiler.ClasspathDmnModelResolver implements io.finmsg.dmn.compiler.DmnModelResolver": [
+        "public io.finmsg.dmn.compiler.ClasspathDmnModelResolver(java.lang.ClassLoader);",
+        "public io.finmsg.dmn.compiler.ClasspathDmnModelResolver(java.lang.ClassLoader, java.lang.String);",
+        "public io.finmsg.dmn.compiler.DmnResolutionResult resolve(io.finmsg.dmn.compiler.DmnImportRequest);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompilationResult extends java.lang.Record": [
+        "public boolean hasErrors();",
+        "public boolean isSuccess();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnCompilationResult(io.finmsg.dmn.compiler.DmnSourceId, io.finmsg.dmn.compiler.DmnModelLoadResult, io.finmsg.dmn.compiler.DmnModelSetSemanticResult, java.util.Optional<io.finmsg.dmn.ir.RuntimeOptimizedModel>, java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic>);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadResult loadedModels();",
+        "public io.finmsg.dmn.compiler.DmnModelSetSemanticResult semanticResult();",
+        "public io.finmsg.dmn.compiler.DmnSourceId rootId();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic> diagnostics();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnCompiledModel> compiledModel();",
+        "public java.util.Optional<io.finmsg.dmn.ir.RuntimeOptimizedModel> optimizedRuntimeModel();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompiledModel": [
+        "public io.finmsg.dmn.compiler.DmnCompiledModel(java.lang.String, java.lang.String, io.finmsg.dmn.ir.RuntimeOptimizedModel, java.util.Map<java.lang.String, java.lang.Integer>, java.util.Map<java.lang.String, java.lang.Integer>, java.util.Map<java.lang.String, io.finmsg.dmn.ir.RuntimeType>, java.util.Map<java.lang.String, io.finmsg.dmn.ir.RuntimeType>);",
+        "public io.finmsg.dmn.ir.RuntimeOptimizedModel optimizedModel();",
+        "public io.finmsg.dmn.model.CompiledModelMetadata metadata();",
+        "public io.finmsg.dmn.model.EvaluationResponse evaluate(io.finmsg.dmn.model.EvaluationRequest);",
+        "public io.finmsg.dmn.model.EvaluationResponse evaluateInputs(java.util.Map<java.lang.String, java.lang.Object>);",
+        "public java.lang.Object evaluateDecision(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);",
+        "public java.lang.String modelName();",
+        "public java.lang.String namespace();",
+        "public java.util.Map<java.lang.String, io.finmsg.dmn.ir.RuntimeType> decisionTypes();",
+        "public java.util.Map<java.lang.String, io.finmsg.dmn.ir.RuntimeType> inputTypes();",
+        "public java.util.Map<java.lang.String, java.lang.Integer> decisionSlots();",
+        "public java.util.Map<java.lang.String, java.lang.Integer> inputSlots();",
+        "public static io.finmsg.dmn.model.Value toProtobufValue(java.lang.Object);",
+        "public static java.lang.Object toNativeValue(io.finmsg.dmn.model.Value);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompiler": [
+        "public io.finmsg.dmn.compiler.DmnCompilationResult compile(io.finmsg.dmn.compiler.DmnSource);",
+        "public io.finmsg.dmn.compiler.DmnCompilationResult compile(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver);",
+        "public io.finmsg.dmn.compiler.DmnCompilationResult compile(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver, io.finmsg.dmn.compiler.DmnCompilerOptions);",
+        "public io.finmsg.dmn.compiler.DmnCompiler();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompilerDiagnostic extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnCompilerDiagnostic(io.finmsg.dmn.compiler.DmnDiagnosticSeverity, io.finmsg.dmn.compiler.DmnCompilerPhase, java.lang.String, java.lang.String, io.finmsg.dmn.compiler.DmnDiagnosticOrigin, java.util.Optional<io.finmsg.dmn.compiler.DmnImportRequest>, java.util.List<io.finmsg.dmn.compiler.DmnSourceId>, java.util.List<io.finmsg.dmn.compiler.DmnSourceId>);",
+        "public io.finmsg.dmn.compiler.DmnCompilerPhase phase();",
+        "public io.finmsg.dmn.compiler.DmnDiagnosticOrigin origin();",
+        "public io.finmsg.dmn.compiler.DmnDiagnosticSeverity severity();",
+        "public java.lang.String code();",
+        "public java.lang.String message();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnSourceId> cyclePath();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnSourceId> relatedSourceIds();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnImportRequest> importRequest();",
+        "public static final java.util.Comparator<io.finmsg.dmn.compiler.DmnCompilerDiagnostic> ORDER;"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompilerOptions extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnCompilerOptions(io.finmsg.dmn.compiler.DmnModelLoadOptions);",
+        "public io.finmsg.dmn.compiler.DmnCompilerOptions(io.finmsg.dmn.compiler.DmnModelLoadOptions, io.finmsg.dmn.compiler.RuntimeModelMode);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadOptions modelLoadOptions();",
+        "public io.finmsg.dmn.compiler.RuntimeModelMode runtimeModelMode();",
+        "public static io.finmsg.dmn.compiler.DmnCompilerOptions defaults();",
+        "public static io.finmsg.dmn.compiler.DmnCompilerOptions lowered();",
+        "public static io.finmsg.dmn.compiler.DmnCompilerOptions optimized();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnCompilerPhase extends java.lang.Enum<io.finmsg.dmn.compiler.DmnCompilerPhase>": [
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase FEEL_PARSING;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase GENERATION;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase OPTIMIZATION;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase RUNTIME_IR_LOWERING;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase SEMANTIC_ANALYSIS;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase SOURCE_RESOLUTION;",
+        "public static final io.finmsg.dmn.compiler.DmnCompilerPhase XML_FRONTEND;",
+        "public static io.finmsg.dmn.compiler.DmnCompilerPhase valueOf(java.lang.String);",
+        "public static io.finmsg.dmn.compiler.DmnCompilerPhase[] values();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnDiagnosticCodes": [
+        "public static final java.lang.String FEEL_SYNTAX;",
+        "public static final java.lang.String IMPORT_AMBIGUOUS;",
+        "public static final java.lang.String IMPORT_CYCLE;",
+        "public static final java.lang.String IMPORT_DUPLICATE;",
+        "public static final java.lang.String IMPORT_MISSING;",
+        "public static final java.lang.String RUNTIME_IR_LOWERING;"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnDiagnosticOrigin extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnDiagnosticOrigin withSpan(io.finmsg.dmn.frontend.dsl.SourceSpan);",
+        "public io.finmsg.dmn.compiler.DmnDiagnosticOrigin(io.finmsg.dmn.compiler.DmnSourceId, java.util.Optional<io.finmsg.dmn.compiler.DmnModelIdentity>, java.util.Optional<java.lang.Integer>);",
+        "public io.finmsg.dmn.compiler.DmnDiagnosticOrigin(io.finmsg.dmn.compiler.DmnSourceId, java.util.Optional<io.finmsg.dmn.compiler.DmnModelIdentity>, java.util.Optional<java.lang.Integer>, java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceSpan>);",
+        "public io.finmsg.dmn.compiler.DmnSourceId sourceId();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnModelIdentity> modelIdentity();",
+        "public java.util.Optional<io.finmsg.dmn.frontend.dsl.SourceSpan> span();",
+        "public java.util.Optional<java.lang.Integer> importIndex();",
+        "public static io.finmsg.dmn.compiler.DmnDiagnosticOrigin source(io.finmsg.dmn.compiler.DmnSourceId);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnDiagnosticSeverity extends java.lang.Enum<io.finmsg.dmn.compiler.DmnDiagnosticSeverity>": [
+        "public static final io.finmsg.dmn.compiler.DmnDiagnosticSeverity ERROR;",
+        "public static final io.finmsg.dmn.compiler.DmnDiagnosticSeverity INFO;",
+        "public static final io.finmsg.dmn.compiler.DmnDiagnosticSeverity WARNING;",
+        "public static io.finmsg.dmn.compiler.DmnDiagnosticSeverity valueOf(java.lang.String);",
+        "public static io.finmsg.dmn.compiler.DmnDiagnosticSeverity[] values();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnImportEdge extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public int importIndex();",
+        "public io.finmsg.dmn.compiler.DmnImportEdge(io.finmsg.dmn.compiler.DmnSourceId, int, io.finmsg.dmn.compiler.DmnImportRequest, io.finmsg.dmn.compiler.DmnSourceId);",
+        "public io.finmsg.dmn.compiler.DmnImportRequest request();",
+        "public io.finmsg.dmn.compiler.DmnSourceId imported();",
+        "public io.finmsg.dmn.compiler.DmnSourceId importer();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnImportRequest extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnImportRequest(io.finmsg.dmn.compiler.DmnSourceId, java.lang.String, java.lang.String, java.lang.String);",
+        "public io.finmsg.dmn.compiler.DmnSourceId importer();",
+        "public java.lang.String location();",
+        "public java.lang.String modelName();",
+        "public java.lang.String namespace();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnSourceId> resolvedLocation();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelIdentity extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnModelIdentity(java.lang.String, java.lang.String);",
+        "public java.lang.String name();",
+        "public java.lang.String namespace();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelLoadException extends java.lang.RuntimeException": [
+        "public io.finmsg.dmn.compiler.DmnModelLoadException(java.lang.String);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadException(java.lang.String, java.lang.Throwable);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelLoadOptions extends java.lang.Record": [
+        "public boolean allowImportCycles();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public int maxImportDepth();",
+        "public int maxSources();",
+        "public io.finmsg.dmn.compiler.DmnModelLoadOptions withAllowImportCycles(boolean);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadOptions(int, int);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadOptions(int, int, boolean);",
+        "public static final int DEFAULT_MAX_IMPORT_DEPTH;",
+        "public static final int DEFAULT_MAX_SOURCES;",
+        "public static io.finmsg.dmn.compiler.DmnModelLoadOptions defaults();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelLoadResult extends java.lang.Record": [
+        "public boolean hasErrors();",
+        "public boolean isValid();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnModelLoadResult(io.finmsg.dmn.compiler.DmnSourceId, java.util.List<io.finmsg.dmn.compiler.LoadedDmnModel>, java.util.List<io.finmsg.dmn.compiler.DmnImportEdge>, java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic>);",
+        "public io.finmsg.dmn.compiler.DmnSourceId rootId();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic> diagnostics();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnImportEdge> importEdges();",
+        "public java.util.List<io.finmsg.dmn.compiler.LoadedDmnModel> models();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.LoadedDmnModel> model(io.finmsg.dmn.compiler.DmnSourceId);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelLoader": [
+        "public io.finmsg.dmn.compiler.DmnModelLoadResult load(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver);",
+        "public io.finmsg.dmn.compiler.DmnModelLoadResult load(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver, io.finmsg.dmn.compiler.DmnModelLoadOptions);",
+        "public io.finmsg.dmn.compiler.DmnModelLoader();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelSetSemanticAnalyzer": [
+        "public io.finmsg.dmn.compiler.DmnModelSetSemanticAnalyzer();",
+        "public io.finmsg.dmn.compiler.DmnModelSetSemanticResult analyze(io.finmsg.dmn.compiler.DmnModelLoadResult);",
+        "public io.finmsg.dmn.compiler.DmnModelSetSemanticResult analyzeForPortableDmnIr(io.finmsg.dmn.compiler.DmnModelLoadResult);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnModelSetSemanticResult extends java.lang.Record": [
+        "public boolean hasErrors();",
+        "public boolean isValid();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnModelSetSemanticResult(io.finmsg.dmn.compiler.DmnSourceId, java.util.List<io.finmsg.dmn.compiler.DmnSemanticModel>, java.util.List<io.finmsg.dmn.compiler.DmnImportEdge>, java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic>);",
+        "public io.finmsg.dmn.compiler.DmnSourceId rootId();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic> diagnostics();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnImportEdge> importEdges();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnSemanticModel> models();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnSemanticModel> model(io.finmsg.dmn.compiler.DmnSourceId);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnResolutionException extends java.lang.RuntimeException": [
+        "public io.finmsg.dmn.compiler.DmnResolutionException(java.lang.String, java.lang.Throwable);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnResolutionResult extends java.lang.Record": [
+        "public boolean isAmbiguous();",
+        "public boolean isMissing();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnImportRequest request();",
+        "public io.finmsg.dmn.compiler.DmnResolutionResult(io.finmsg.dmn.compiler.DmnImportRequest, java.util.List<io.finmsg.dmn.compiler.DmnSource>);",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnSource> candidates();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.DmnSource> uniqueSource();",
+        "public static io.finmsg.dmn.compiler.DmnResolutionResult missing(io.finmsg.dmn.compiler.DmnImportRequest);",
+        "public static io.finmsg.dmn.compiler.DmnResolutionResult resolved(io.finmsg.dmn.compiler.DmnImportRequest, io.finmsg.dmn.compiler.DmnSource);"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnSemanticModel extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnModelIdentity identity();",
+        "public io.finmsg.dmn.compiler.DmnSemanticModel(io.finmsg.dmn.compiler.DmnSourceId, io.finmsg.dmn.compiler.DmnModelIdentity, io.finmsg.dmn.model.Definitions, java.util.List<io.finmsg.dmn.model.DrgElement>, java.util.List<io.finmsg.dmn.semantic.analysis.DmnSymbolBinding>);",
+        "public io.finmsg.dmn.compiler.DmnSourceId sourceId();",
+        "public io.finmsg.dmn.model.Definitions model();",
+        "public java.util.List<io.finmsg.dmn.model.DrgElement> compilationOrder();",
+        "public java.util.List<io.finmsg.dmn.semantic.analysis.DmnSymbolBinding> bindings();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnSource extends java.lang.Record": [
+        "public boolean equals(java.lang.Object);",
+        "public byte[] content();",
+        "public final java.lang.String toString();",
+        "public int hashCode();",
+        "public io.finmsg.dmn.compiler.DmnSource(io.finmsg.dmn.compiler.DmnSourceId, byte[]);",
+        "public io.finmsg.dmn.compiler.DmnSourceId id();"
+      ],
+      "public final class io.finmsg.dmn.compiler.DmnSourceId extends java.lang.Record implements java.lang.Comparable<io.finmsg.dmn.compiler.DmnSourceId>": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public int compareTo(io.finmsg.dmn.compiler.DmnSourceId);",
+        "public int compareTo(java.lang.Object);",
+        "public io.finmsg.dmn.compiler.DmnSourceId resolve(java.lang.String);",
+        "public io.finmsg.dmn.compiler.DmnSourceId(java.net.URI);",
+        "public java.lang.String toString();",
+        "public java.net.URI uri();",
+        "public static io.finmsg.dmn.compiler.DmnSourceId of(java.lang.String);"
+      ],
+      "public final class io.finmsg.dmn.compiler.FilesystemDmnModelResolver implements io.finmsg.dmn.compiler.DmnModelResolver": [
+        "public io.finmsg.dmn.compiler.DmnResolutionResult resolve(io.finmsg.dmn.compiler.DmnImportRequest);",
+        "public io.finmsg.dmn.compiler.FilesystemDmnModelResolver(java.nio.file.Path);"
+      ],
+      "public final class io.finmsg.dmn.compiler.InMemoryDmnModelResolver implements io.finmsg.dmn.compiler.DmnModelResolver": [
+        "public io.finmsg.dmn.compiler.DmnResolutionResult resolve(io.finmsg.dmn.compiler.DmnImportRequest);",
+        "public io.finmsg.dmn.compiler.InMemoryDmnModelResolver(java.util.Collection<io.finmsg.dmn.compiler.DmnSource>);"
+      ],
+      "public final class io.finmsg.dmn.compiler.LoadedDmnModel extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.compiler.DmnSource source();",
+        "public io.finmsg.dmn.compiler.DmnSourceId id();",
+        "public io.finmsg.dmn.compiler.LoadedDmnModel(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.model.Definitions);",
+        "public io.finmsg.dmn.compiler.LoadedDmnModel(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.model.Definitions, java.util.Optional<io.finmsg.dmn.frontend.dsl.FeelSourceMap$DocumentMap>);",
+        "public io.finmsg.dmn.model.Definitions model();",
+        "public java.util.Optional<io.finmsg.dmn.frontend.dsl.FeelSourceMap$DocumentMap> dslSourceMap();"
+      ],
+      "public final class io.finmsg.dmn.compiler.RuntimeModelMode extends java.lang.Enum<io.finmsg.dmn.compiler.RuntimeModelMode>": [
+        "public static final io.finmsg.dmn.compiler.RuntimeModelMode LOWERED;",
+        "public static final io.finmsg.dmn.compiler.RuntimeModelMode OPTIMIZED;",
+        "public static io.finmsg.dmn.compiler.RuntimeModelMode valueOf(java.lang.String);",
+        "public static io.finmsg.dmn.compiler.RuntimeModelMode[] values();"
+      ],
+      "public final class io.finmsg.dmn.compiler.cli.DmnDslCli": [
+        "public int run(java.lang.String[]);",
+        "public io.finmsg.dmn.compiler.cli.DmnDslCli(java.io.PrintStream, java.io.PrintStream);",
+        "public static final int EXIT_FAILURE;",
+        "public static final int EXIT_OK;",
+        "public static final int EXIT_USAGE;",
+        "public static void main(java.lang.String[]);"
+      ],
+      "public final class io.finmsg.dmn.compiler.cli.DmnDslTestRunner": [
+        "public io.finmsg.dmn.compiler.cli.DmnDslTestRunner$TestReport run(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver);",
+        "public io.finmsg.dmn.compiler.cli.DmnDslTestRunner();"
+      ],
+      "public final class io.finmsg.dmn.compiler.dmnir.DmnIrExportException extends java.lang.IllegalArgumentException": [
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrExportException$Category category();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter$ElementId> element();"
+      ],
+      "public final class io.finmsg.dmn.compiler.dmnir.DmnIrProductionException extends java.lang.IllegalArgumentException": [
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrProductionException$Category category();",
+        "public java.util.List<io.finmsg.dmn.compiler.DmnCompilerDiagnostic> diagnostics();",
+        "public java.util.Optional<io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter$ElementId> element();"
+      ],
+      "public final class io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter": [
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter$AdaptedModel adapt(io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact);",
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrRuntimeAdapter();"
+      ],
+      "public final class io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter": [
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter$ExportedDmnBundle export(io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact);",
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter$ExportedDmnBundle export(io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact, io.finmsg.dmn.frontend.xml.dmn.DmnVersion);",
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter();"
+      ],
+      "public final class io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer": [
+        "public io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer();",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact produce(io.finmsg.dmn.compiler.DmnSource);",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact produce(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver);",
+        "public io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader$VerifiedArtifact produce(io.finmsg.dmn.compiler.DmnSource, io.finmsg.dmn.compiler.DmnModelResolver, io.finmsg.dmn.compiler.DmnModelLoadOptions);"
+      ],
+      "public interface io.finmsg.dmn.compiler.DmnModelResolver": [
+        "public abstract io.finmsg.dmn.compiler.DmnResolutionResult resolve(io.finmsg.dmn.compiler.DmnImportRequest);"
+      ]
+    },
+    "dmn-runtime": {
+      "public class io.finmsg.dmn.runtime.DmnEvaluationException extends java.lang.RuntimeException": [
+        "public io.finmsg.dmn.runtime.DmnEvaluationException(java.lang.String);",
+        "public io.finmsg.dmn.runtime.DmnEvaluationException(java.lang.String, java.lang.Throwable);"
+      ],
+      "public final class io.finmsg.dmn.runtime.DmnEvaluationResult extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.ir.RuntimeModel model();",
+        "public io.finmsg.dmn.runtime.DmnEvaluationResult(io.finmsg.dmn.ir.RuntimeModel, java.util.List<java.lang.Object>);",
+        "public java.lang.Object decisionValue(int);",
+        "public java.lang.Object value(int);",
+        "public java.util.List<java.lang.Object> slotValues();"
+      ],
+      "public final class io.finmsg.dmn.runtime.DmnRuntime": [
+        "public io.finmsg.dmn.runtime.DmnEvaluationResult evaluate(io.finmsg.dmn.ir.RuntimeModel, java.util.Map<java.lang.Integer, ?>);",
+        "public io.finmsg.dmn.runtime.DmnRuntime();",
+        "public io.finmsg.dmn.runtime.DmnRuntime(io.finmsg.dmn.runtime.ExternalJavaPolicy);",
+        "public static boolean instanceOf(java.lang.Object, io.finmsg.dmn.ir.RuntimeType);",
+        "public static boolean intervalAfter(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalBefore(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalCoincides(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalDuring(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalFinishedBy(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalFinishes(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalIncludes(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalMeets(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalMetBy(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalOverlaps(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalOverlapsAfter(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalOverlapsBefore(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalStartedBy(java.lang.Object, java.lang.Object);",
+        "public static boolean intervalStarts(java.lang.Object, java.lang.Object);",
+        "public static boolean isExternalJavaDescriptor(java.lang.Object);",
+        "public static java.lang.Boolean contains(io.finmsg.dmn.runtime.RuntimeRangeValue, java.lang.Object);",
+        "public static java.lang.Boolean equal(java.lang.Object, java.lang.Object);",
+        "public static java.lang.Boolean feelAll(java.util.List<java.lang.Object>);",
+        "public static java.lang.Boolean feelAny(java.util.List<java.lang.Object>);",
+        "public static java.lang.Boolean feelEven(java.util.List<java.lang.Object>);",
+        "public static java.lang.Boolean feelOdd(java.util.List<java.lang.Object>);",
+        "public static java.lang.Boolean isValues(java.lang.Object, java.lang.Object);",
+        "public static java.lang.Integer compare(java.lang.Object, java.lang.Object);",
+        "public static java.lang.Object bind(java.lang.Object, io.finmsg.dmn.ir.RuntimeType);",
+        "public static java.lang.Object coerce(java.lang.Object, io.finmsg.dmn.ir.RuntimeType);",
+        "public static java.lang.Object feelAbs(java.util.List<java.lang.Object>);",
+        "public static java.lang.Object feelDateAndTime(java.util.List<java.lang.Object>);",
+        "public static java.lang.Object feelMatches(java.util.List<java.lang.Object>);",
+        "public static java.lang.Object feelReplace(java.util.List<java.lang.Object>);",
+        "public static java.lang.Object invokeExternalJava(java.lang.Object, java.util.List<java.lang.Object>);",
+        "public static java.lang.Object invokeExternalJava(java.lang.Object, java.util.List<java.lang.Object>, io.finmsg.dmn.runtime.ExternalJavaPolicy);",
+        "public static java.lang.Object parseDateTime(java.lang.String);",
+        "public static java.lang.Object parseLiteralValue(java.lang.String);",
+        "public static java.lang.Object parseTime(java.lang.String);",
+        "public static java.lang.String feelStringJoin(java.util.List<java.lang.Object>);",
+        "public static java.lang.String feelSubstring(java.lang.String, java.lang.Integer, java.lang.Integer);",
+        "public static java.lang.String feelSubstringAfter(java.util.List<java.lang.Object>);",
+        "public static java.lang.String feelSubstringBefore(java.util.List<java.lang.Object>);",
+        "public static java.lang.String formatFeelString(java.lang.Object);",
+        "public static java.math.BigDecimal feelExp(java.util.List<java.lang.Object>);",
+        "public static java.math.BigDecimal feelLog(java.util.List<java.lang.Object>);",
+        "public static java.math.BigDecimal feelModulo(java.util.List<java.lang.Object>);",
+        "public static java.math.BigDecimal feelNumber(java.util.List<java.lang.Object>);",
+        "public static java.math.BigDecimal feelSqrt(java.util.List<java.lang.Object>);",
+        "public static java.time.Instant toInstant(java.lang.Object);",
+        "public static java.time.LocalDate parseFeelDate(java.lang.String);",
+        "public static java.time.temporal.TemporalAmount parseDuration(java.lang.String);",
+        "public static java.util.List<java.lang.Object> bindNamedBuiltinArguments(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);",
+        "public static java.util.List<java.lang.Object> feelMode(java.util.List<java.lang.Object>);"
+      ],
+      "public final class io.finmsg.dmn.runtime.ExternalJavaDeniedException extends io.finmsg.dmn.runtime.DmnEvaluationException": [
+        "public io.finmsg.dmn.runtime.ExternalJavaDeniedException(java.lang.String, java.lang.String);"
+      ],
+      "public final class io.finmsg.dmn.runtime.ExternalJavaPolicy implements java.io.Serializable": [
+        "public boolean isUnrestrictedTrustedUse();",
+        "public boolean permits(java.lang.String, java.lang.String);",
+        "public java.util.Set<io.finmsg.dmn.runtime.ExternalJavaPolicy$Method> approvedMethods();",
+        "public static io.finmsg.dmn.runtime.ExternalJavaPolicy allowOnly(java.util.Set<io.finmsg.dmn.runtime.ExternalJavaPolicy$Method>);",
+        "public static io.finmsg.dmn.runtime.ExternalJavaPolicy denyAll();",
+        "public static io.finmsg.dmn.runtime.ExternalJavaPolicy unrestrictedTrustedUse();"
+      ],
+      "public final class io.finmsg.dmn.runtime.RuntimeContextValue extends java.lang.Record implements java.util.Map<java.lang.String, java.lang.Object>": [
+        "public boolean containsKey(java.lang.Object);",
+        "public boolean containsValue(java.lang.Object);",
+        "public boolean isEmpty();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public int size();",
+        "public io.finmsg.dmn.runtime.RuntimeContextValue(java.util.List<java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>);",
+        "public java.lang.Object field(int);",
+        "public java.lang.Object field(java.lang.String);",
+        "public java.lang.Object get(java.lang.Object);",
+        "public java.lang.Object put(java.lang.Object, java.lang.Object);",
+        "public java.lang.Object put(java.lang.String, java.lang.Object);",
+        "public java.lang.Object remove(java.lang.Object);",
+        "public java.lang.String toString();",
+        "public java.util.Collection<java.lang.Object> values();",
+        "public java.util.List<java.lang.Object> fields();",
+        "public java.util.Map<java.lang.String, java.lang.Object> namedFields();",
+        "public java.util.Set<java.lang.String> keySet();",
+        "public java.util.Set<java.util.Map$Entry<java.lang.String, java.lang.Object>> entrySet();",
+        "public void clear();",
+        "public void putAll(java.util.Map<? extends java.lang.String, ?>);"
+      ],
+      "public final class io.finmsg.dmn.runtime.RuntimeRangeValue extends java.lang.Record": [
+        "public boolean lowerAbsent();",
+        "public boolean upperAbsent();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.ir.RuntimeRangeBoundary lowerBoundary();",
+        "public io.finmsg.dmn.ir.RuntimeRangeBoundary upperBoundary();",
+        "public io.finmsg.dmn.runtime.RuntimeRangeValue(java.lang.Object, java.lang.Object, io.finmsg.dmn.ir.RuntimeRangeBoundary, io.finmsg.dmn.ir.RuntimeRangeBoundary);",
+        "public io.finmsg.dmn.runtime.RuntimeRangeValue(java.lang.Object, java.lang.Object, io.finmsg.dmn.ir.RuntimeRangeBoundary, io.finmsg.dmn.ir.RuntimeRangeBoundary, boolean, boolean);",
+        "public java.lang.Object lower();",
+        "public java.lang.Object upper();"
+      ]
+    },
+    "dmn-generator-java": {
+      "public final class io.finmsg.dmn.generator.java.DmnJavaGenerator": [
+        "public io.finmsg.dmn.generator.java.DmnJavaGenerator();",
+        "public io.finmsg.dmn.generator.java.DmnJavaGeneratorResult generate(io.finmsg.dmn.ir.RuntimeOptimizedModel);",
+        "public io.finmsg.dmn.generator.java.DmnJavaGeneratorResult generate(io.finmsg.dmn.ir.RuntimeOptimizedModel, io.finmsg.dmn.generator.java.DmnJavaGeneratorOptions);",
+        "public static java.lang.String emitTypeConstant(io.finmsg.dmn.ir.RuntimeType);"
+      ],
+      "public final class io.finmsg.dmn.generator.java.DmnJavaGeneratorOptions extends java.lang.Record": [
+        "public boolean generateTypedRecords();",
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.generator.java.DmnJavaGeneratorOptions(java.lang.String, java.lang.String, boolean);",
+        "public java.lang.String className();",
+        "public java.lang.String packageName();",
+        "public static io.finmsg.dmn.generator.java.DmnJavaGeneratorOptions defaults();",
+        "public static io.finmsg.dmn.generator.java.DmnJavaGeneratorOptions of(java.lang.String, java.lang.String);"
+      ],
+      "public final class io.finmsg.dmn.generator.java.DmnJavaGeneratorResult extends java.lang.Record": [
+        "public final boolean equals(java.lang.Object);",
+        "public final int hashCode();",
+        "public final java.lang.String toString();",
+        "public io.finmsg.dmn.generator.java.DmnJavaGeneratorResult(java.lang.String, java.util.Map<java.lang.String, java.lang.String>);",
+        "public java.lang.String mainClassName();",
+        "public java.lang.String mainSource();",
+        "public java.util.Map<java.lang.String, java.lang.String> sources();"
+      ],
+      "public final class io.finmsg.dmn.generator.java.JavaExpressionEmitter": [
+        "public io.finmsg.dmn.generator.java.JavaExpressionEmitter();",
+        "public static java.lang.String emit(io.finmsg.dmn.ir.RuntimeExpression);",
+        "public static java.lang.String emitWithBkms(io.finmsg.dmn.ir.RuntimeExpression, java.util.Map<java.lang.Integer, io.finmsg.dmn.ir.RuntimeBkm>);",
+        "public static java.lang.String localSlotName(int);"
+      ],
+      "public interface io.finmsg.dmn.generator.java.GeneratedDecisionEngine": [
+        "public abstract java.lang.Object[] evaluate(java.lang.Object[]);",
+        "public default java.lang.Object evaluateInvocable(java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);"
+      ]
+    },
+    "dmn-lsp": {
+      "public final class io.finmsg.dmn.lsp.DmnLspServer": [
+        "public int run() throws java.io.IOException;",
+        "public io.finmsg.dmn.lsp.DmnLspServer(java.io.InputStream, java.io.OutputStream);",
+        "public io.finmsg.dmn.lsp.DmnLspServer(java.io.InputStream, java.io.OutputStream, io.finmsg.dmn.lsp.DmnLspWorkspace);",
+        "public io.finmsg.dmn.lsp.DmnLspWorkspace workspace();",
+        "public static final java.lang.String CMD_RUN_TESTS;"
+      ],
+      "public final class io.finmsg.dmn.lsp.DmnLspServerMain": [
+        "public static void main(java.lang.String[]) throws java.io.IOException;"
+      ],
+      "public final class io.finmsg.dmn.lsp.DmnLspWorkspace": [
+        "public io.finmsg.dmn.lsp.DmnLspWorkspace$DocumentState change(java.lang.String, int, java.lang.String);",
+        "public io.finmsg.dmn.lsp.DmnLspWorkspace$DocumentState open(java.lang.String, int, java.lang.String);",
+        "public io.finmsg.dmn.lsp.DmnLspWorkspace();",
+        "public java.util.List<io.finmsg.dmn.lsp.DmnLspWorkspace$CompletionItem> complete(java.lang.String, int, int, java.util.function.BooleanSupplier);",
+        "public java.util.List<io.finmsg.dmn.lsp.DmnLspWorkspace$TestCaseOutcome> runTests(java.lang.String);",
+        "public java.util.Optional<io.finmsg.dmn.lsp.DmnLspWorkspace$DocumentState> document(java.lang.String);",
+        "public java.util.Optional<java.util.List<io.finmsg.dmn.lsp.DmnLspWorkspace$LspDiagnostic>> computeDiagnostics(java.lang.String, int, java.util.function.BooleanSupplier);",
+        "public java.util.Optional<java.util.Map<java.lang.String, java.lang.Object>> format(java.lang.String, java.util.function.BooleanSupplier);",
+        "public void close(java.lang.String);"
+      ]
+    }
+  }
+}

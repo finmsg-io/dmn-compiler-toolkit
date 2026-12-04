@@ -1,0 +1,592 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.CreditApprovalBenchmark.generatedAdapter_CreditApproval",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 1567606.4125742875,
+            "scoreError" : 2195255.844164589,
+            "scoreConfidence" : [
+                -627649.4315903015,
+                3762862.2567388765
+            ],
+            "scorePercentiles" : {
+                "0.0" : 1494424.4106850505,
+                "50.0" : 1501911.2671856869,
+                "90.0" : 1706483.5598521251,
+                "95.0" : 1706483.5598521251,
+                "99.0" : 1706483.5598521251,
+                "99.9" : 1706483.5598521251,
+                "99.99" : 1706483.5598521251,
+                "99.999" : 1706483.5598521251,
+                "99.9999" : 1706483.5598521251,
+                "100.0" : 1706483.5598521251
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    1494424.4106850505,
+                    1706483.5598521251,
+                    1501911.2671856869
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.CreditApprovalBenchmark.generatedDirect_CreditApproval",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 1770670.0990456527,
+            "scoreError" : 5107811.032281929,
+            "scoreConfidence" : [
+                -3337140.933236276,
+                6878481.131327582
+            ],
+            "scorePercentiles" : {
+                "0.0" : 1453408.6173177478,
+                "50.0" : 1875489.8250650081,
+                "90.0" : 1983111.854754202,
+                "95.0" : 1983111.854754202,
+                "99.0" : 1983111.854754202,
+                "99.9" : 1983111.854754202,
+                "99.99" : 1983111.854754202,
+                "99.999" : 1983111.854754202,
+                "99.9999" : 1983111.854754202,
+                "100.0" : 1983111.854754202
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    1453408.6173177478,
+                    1983111.854754202,
+                    1875489.8250650081
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.CreditApprovalBenchmark.generatedEndToEnd_CreditApproval",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 1416572.9095939267,
+            "scoreError" : 1491892.1962785274,
+            "scoreConfidence" : [
+                -75319.28668460064,
+                2908465.105872454
+            ],
+            "scorePercentiles" : {
+                "0.0" : 1339284.3757102482,
+                "50.0" : 1408237.2011721649,
+                "90.0" : 1502197.1518993669,
+                "95.0" : 1502197.1518993669,
+                "99.0" : 1502197.1518993669,
+                "99.9" : 1502197.1518993669,
+                "99.99" : 1502197.1518993669,
+                "99.999" : 1502197.1518993669,
+                "99.9999" : 1502197.1518993669,
+                "100.0" : 1502197.1518993669
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    1339284.3757102482,
+                    1502197.1518993669,
+                    1408237.2011721649
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.CreditApprovalBenchmark.interpreterCore_CreditApproval",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 326013.19618717866,
+            "scoreError" : 1242821.208882882,
+            "scoreConfidence" : [
+                -916808.0126957034,
+                1568834.4050700606
+            ],
+            "scorePercentiles" : {
+                "0.0" : 280531.4000832354,
+                "50.0" : 293172.3675760645,
+                "90.0" : 404335.8209022361,
+                "95.0" : 404335.8209022361,
+                "99.0" : 404335.8209022361,
+                "99.9" : 404335.8209022361,
+                "99.99" : 404335.8209022361,
+                "99.999" : 404335.8209022361,
+                "99.9999" : 404335.8209022361,
+                "100.0" : 404335.8209022361
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    404335.8209022361,
+                    293172.3675760645,
+                    280531.4000832354
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.ScalarArithmeticBenchmark.generatedAdapter_ScalarArithmetic",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 7625758.092547945,
+            "scoreError" : 2302368.3371822946,
+            "scoreConfidence" : [
+                5323389.75536565,
+                9928126.42973024
+            ],
+            "scorePercentiles" : {
+                "0.0" : 7488417.864739361,
+                "50.0" : 7652240.149560302,
+                "90.0" : 7736616.263344171,
+                "95.0" : 7736616.263344171,
+                "99.0" : 7736616.263344171,
+                "99.9" : 7736616.263344171,
+                "99.99" : 7736616.263344171,
+                "99.999" : 7736616.263344171,
+                "99.9999" : 7736616.263344171,
+                "100.0" : 7736616.263344171
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    7488417.864739361,
+                    7736616.263344171,
+                    7652240.149560302
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.ScalarArithmeticBenchmark.generatedDirect_ScalarArithmetic",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 7992201.214488744,
+            "scoreError" : 8822462.65811639,
+            "scoreConfidence" : [
+                -830261.4436276471,
+                1.6814663872605134E7
+            ],
+            "scorePercentiles" : {
+                "0.0" : 7666205.1914909,
+                "50.0" : 7762575.722212865,
+                "90.0" : 8547822.729762465,
+                "95.0" : 8547822.729762465,
+                "99.0" : 8547822.729762465,
+                "99.9" : 8547822.729762465,
+                "99.99" : 8547822.729762465,
+                "99.999" : 8547822.729762465,
+                "99.9999" : 8547822.729762465,
+                "100.0" : 8547822.729762465
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    7762575.722212865,
+                    8547822.729762465,
+                    7666205.1914909
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.ScalarArithmeticBenchmark.interpreterCore_ScalarArithmetic",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 3690361.4973962936,
+            "scoreError" : 4242976.330330651,
+            "scoreConfidence" : [
+                -552614.8329343577,
+                7933337.827726945
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3438034.5260379342,
+                "50.0" : 3736913.4887296488,
+                "90.0" : 3896136.4774212968,
+                "95.0" : 3896136.4774212968,
+                "99.0" : 3896136.4774212968,
+                "99.9" : 3896136.4774212968,
+                "99.99" : 3896136.4774212968,
+                "99.999" : 3896136.4774212968,
+                "99.9999" : 3896136.4774212968,
+                "100.0" : 3896136.4774212968
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    3896136.4774212968,
+                    3438034.5260379342,
+                    3736913.4887296488
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.ScalarArithmeticBenchmark.invocationControl_ScalarArithmetic",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 1.312479114640609E9,
+            "scoreError" : 2.4365917958046317E9,
+            "scoreConfidence" : [
+                -1.1241126811640227E9,
+                3.749070910445241E9
+            ],
+            "scorePercentiles" : {
+                "0.0" : 1.2007035312296865E9,
+                "50.0" : 1.2763486743071272E9,
+                "90.0" : 1.4603851383850136E9,
+                "95.0" : 1.4603851383850136E9,
+                "99.0" : 1.4603851383850136E9,
+                "99.9" : 1.4603851383850136E9,
+                "99.99" : 1.4603851383850136E9,
+                "99.999" : 1.4603851383850136E9,
+                "99.9999" : 1.4603851383850136E9,
+                "100.0" : 1.4603851383850136E9
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    1.2007035312296865E9,
+                    1.2763486743071272E9,
+                    1.4603851383850136E9
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.TrafficViolationBenchmark.generatedAdapter_TrafficViolation",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 3676621.8506607558,
+            "scoreError" : 7980878.14342513,
+            "scoreConfidence" : [
+                -4304256.292764375,
+                1.1657499994085886E7
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3184689.1238129367,
+                "50.0" : 3823230.7808994595,
+                "90.0" : 4021945.647269871,
+                "95.0" : 4021945.647269871,
+                "99.0" : 4021945.647269871,
+                "99.9" : 4021945.647269871,
+                "99.99" : 4021945.647269871,
+                "99.999" : 4021945.647269871,
+                "99.9999" : 4021945.647269871,
+                "100.0" : 4021945.647269871
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    3184689.1238129367,
+                    4021945.647269871,
+                    3823230.7808994595
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.TrafficViolationBenchmark.generatedDirect_TrafficViolation",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 3436967.244123373,
+            "scoreError" : 4856976.135260364,
+            "scoreConfidence" : [
+                -1420008.8911369909,
+                8293943.379383737
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3205377.0554006454,
+                "50.0" : 3377686.8187889885,
+                "90.0" : 3727837.8581804847,
+                "95.0" : 3727837.8581804847,
+                "99.0" : 3727837.8581804847,
+                "99.9" : 3727837.8581804847,
+                "99.99" : 3727837.8581804847,
+                "99.999" : 3727837.8581804847,
+                "99.9999" : 3727837.8581804847,
+                "100.0" : 3727837.8581804847
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    3205377.0554006454,
+                    3377686.8187889885,
+                    3727837.8581804847
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.TrafficViolationBenchmark.generatedEndToEnd_TrafficViolation",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 2914120.2762604677,
+            "scoreError" : 1800178.5852354285,
+            "scoreConfidence" : [
+                1113941.6910250392,
+                4714298.861495896
+            ],
+            "scorePercentiles" : {
+                "0.0" : 2828360.8947321237,
+                "50.0" : 2892034.3796914755,
+                "90.0" : 3021965.554357805,
+                "95.0" : 3021965.554357805,
+                "99.0" : 3021965.554357805,
+                "99.9" : 3021965.554357805,
+                "99.99" : 3021965.554357805,
+                "99.999" : 3021965.554357805,
+                "99.9999" : 3021965.554357805,
+                "100.0" : 3021965.554357805
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    2892034.3796914755,
+                    2828360.8947321237,
+                    3021965.554357805
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "io.finmsg.dmn.benchmark.TrafficViolationBenchmark.interpreterCore_TrafficViolation",
+        "mode" : "thrpt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS",
+        "warmupIterations" : 2,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 3,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 572490.2996889147,
+            "scoreError" : 2768563.8875717074,
+            "scoreConfidence" : [
+                -2196073.5878827926,
+                3341054.187260622
+            ],
+            "scorePercentiles" : {
+                "0.0" : 442870.6104312706,
+                "50.0" : 535180.4673671543,
+                "90.0" : 739419.8212683189,
+                "95.0" : 739419.8212683189,
+                "99.0" : 739419.8212683189,
+                "99.9" : 739419.8212683189,
+                "99.99" : 739419.8212683189,
+                "99.999" : 739419.8212683189,
+                "99.9999" : 739419.8212683189,
+                "100.0" : 739419.8212683189
+            },
+            "scoreUnit" : "ops/s",
+            "rawData" : [
+                [
+                    442870.6104312706,
+                    535180.4673671543,
+                    739419.8212683189
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+

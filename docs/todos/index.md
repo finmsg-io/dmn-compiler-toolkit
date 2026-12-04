@@ -13,11 +13,11 @@ Historical checkpoints remain dated evidence and do not override the current bac
 | --- | --- | --- | --- | --- |
 | HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | legacy timeout validation deferred | [Hardening task, section 2](../dev/slices/security-correctness-hardening-task-2026-10-24.md); encoder and both generator regressions passed; default full TCK passed; legacy full TCK has two timeouts, deferred by user; validation remains open |
 | COVERAGE | P2 | Measured coverage baselines and enforcement | baseline recorded; enforcement deferred by user | [Hardening task, section 4](../dev/slices/security-correctness-hardening-task-2026-10-24.md); measured thresholds and missing error-path tests |
-| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | planned | [Runner task](dmn-tck-runner.md); case-key/backend baseline and failure checks, beyond forbidding filters |
+| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,437 cases across all 7 backends |
 | TCK-COLD | P2 | Diagnose prior first-use timeout; evaluate warmup from measurements | planned | [Runner P19.2](dmn-tck-runner.md); later passing runs do not prove the cause or a fix |
-| BENCH-003 | P2 | Continuous benchmark regression monitoring | planned; CI acceptance unverified | [Benchmarks](dmn-benchmarks.md) |
+| BENCH-003 | P2 | Continuous benchmark regression monitoring | baseline recorded (`R13-06`); scheduled CI unverified | [Benchmarks](dmn-benchmarks.md); reproducible baseline in `docs/assets/jmh-baseline-1.3.json` |
 | FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | planned; CI acceptance unverified | [Parser](dmn-feel-parser.md); distinct from existing bounded fuzz tests |
-| P17.4 | P2 | Smoke verification of published release packages | planned; CI acceptance unverified | [Consumer smoke tests](dmn-smoke-test.md); distinct from local consumer tests |
+| P17.4 | P2 | Smoke verification of published release packages | harness delivered (`R13-06`) | [Consumer smoke tests](dmn-smoke-test.md); `tools/verify_external_consumer.py` verified clean external Maven + CLI + Rust consumption |
 | FOLLOW-UP | P2 | Concurrency guarantees, deployment boundaries and gradual refactoring | investigation | [Hardening task, section 6](../dev/slices/security-correctness-hardening-task-2026-10-24.md); do not treat unverified observations as defects |
 
 The two cross-module task documents own implementation acceptance criteria; module

@@ -270,15 +270,21 @@ Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.gith
 
 Provides JMH microbenchmarks and reference model workloads comparing `DmnRuntime` vs `dmn-generator-java`. Uses DataFaker (`net.datafaker:datafaker`) to generate realistic input payloads and includes `ReferenceModelRegistry` for pluggable DMN model discovery (`credit-approval.dmn`, `traffic-violation.dmn`, `dq-field-validation.dmn`, `dq-cross-field-consistency.dmn`, `dq-scoring.dmn`).
 
-### Historical benchmark snapshot (JDK 25)
+### Reproducible internal benchmark baseline (2026-12-04, JDK 25.0.2+10-LTS, JMH 1.37)
 
-The figures below are retained as a development snapshot, not as release-grade scalability or
-comparative-performance evidence. The current harness limitations and corrective work are recorded
-in the [benchmark evidence plan](improvements/benchmark-evidence-and-scalability.md).
+Recorded on `feature/release-1.3` (`9850a94`, Windows x86_64, OpenJDK 25.0.2+10-LTS, single-threaded, `-bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s`, machine-readable output in `docs/assets/jmh-baseline-1.3.json`). These figures are a bounded internal regression baseline, not a cross-vendor claim.
 
-- **Traffic Violation Decision Table**: `dmn-generator-java` achieves **6.16M ops/sec** (173 ns/op) vs `DmnRuntime` interpreter **736k ops/sec** (1.25 µs/op) — **~7.2x speedup**.
-- **Credit Approval DRG Graph**: `dmn-generator-java` achieves **1.14M ops/sec** (471 ns/op) vs `DmnRuntime` interpreter **199k ops/sec** (2.12 µs/op) — **~4.5x speedup**.
-- **Scalar Arithmetic**: `dmn-generator-java` achieves **12.0M ops/sec** (124.5 ns/op) vs `DmnRuntime` interpreter **3.88M ops/sec** (258 ns/op) — **~2.1x speedup**.
+```bash
+java -jar dmn-benchmarks/target/benchmarks.jar "(ScalarArithmeticBenchmark|TrafficViolationBenchmark|CreditApprovalBenchmark)" -bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s -rf json -rff docs/assets/jmh-baseline-1.3.json
+```
+
+| Workload | `generatedDirect` (ops/s) | `generatedEndToEnd` (ops/s) | `interpreterCore` (ops/s) | Direct vs Interpreter |
+| --- | ---: | ---: | ---: | ---: |
+| **Traffic Violation** (decision table) | 3,436,967 | 2,914,120 | 572,490 | **6.0x** |
+| **Credit Approval** (multi-decision DRG) | 1,770,670 | 1,416,573 | 326,013 | **5.4x** |
+| **Scalar Arithmetic** (`age + 1`) | 7,992,201 | — | 3,690,361 | **2.2x** |
+
+See [benchmark evidence plan](improvements/benchmark-evidence-and-scalability.md) for multi-threaded scalability methodology and limitations.
 
 
 <a id="contents-section-15"></a>
