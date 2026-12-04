@@ -65,7 +65,8 @@ class DmnIrTableParityTest {
 				.orElseThrow();
 		var table = model.getDecisionsList().stream().filter(d -> d.hasDecisionTable()).findFirst().orElseThrow()
 				.getDecisionTable();
-		assertEquals(5, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertEquals(DmnIrTableHitPolicy.TABLE_HIT_POLICY_FIRST, table.getHitPolicy());
 		assertEquals("Permit expiry", table.getInputs(0).getLabel());
 		assertEquals("preferred", table.getRules(0).getId());
@@ -180,7 +181,8 @@ class DmnIrTableParityTest {
 		var resolver = new InMemoryDmnModelResolver(List.of(calendar));
 		var verified = producer.produce(source, resolver);
 		byte[] bytes = verified.artifact().toByteArray();
-		assertEquals(6, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertArrayEquals(bytes, producer.produce(source, resolver).artifact().toByteArray());
 		var bundle = new DmnIrScalarDmnExporter().export(verified);
 		DmnIrDateParityTest.validate(bundle);
@@ -280,8 +282,8 @@ class DmnIrTableParityTest {
 				.orElseThrow();
 		var outcome = root.getDecisionsBuilderList().stream().filter(d -> d.getIdentity().getId().equals("outcome"))
 				.findFirst().orElseThrow();
-		outcome.getIdentityBuilder().setName("Outcome?");
-		outcome.getVariableBuilder().setName("Outcome?");
+		outcome.getIdentityBuilder().setName("Outcome\u0001");
+		outcome.getVariableBuilder().setName("Outcome\u0001");
 		var verified = new DmnIrArtifactReader().read(artifact.build().toByteArray());
 		assertThrows(DmnIrExportException.class, () -> new DmnIrScalarDmnExporter().export(verified));
 	}

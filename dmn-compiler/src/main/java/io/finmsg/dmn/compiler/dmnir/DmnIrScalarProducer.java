@@ -3,6 +3,7 @@ package io.finmsg.dmn.compiler.dmnir;
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader.VerifiedArtifact;
+import io.finmsg.dmn.dmnir.codec.DmnIrCanonicalizer;
 import io.finmsg.dmn.dmnir.codec.DmnIrValidationException;
 import io.finmsg.dmn.dmnir.proto.v0.*;
 import io.finmsg.dmn.ir.*;
@@ -102,8 +103,10 @@ public final class DmnIrScalarProducer {
 		Map<Integer, RuntimeDecision> decisions = new HashMap<>();
 		runtime.decisions().forEach(d -> decisions.put(d.resultSlot(), d));
 		var artifact = DmnIrArtifact.newBuilder()
-				.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(0).setMinor(0))
-				.setSemanticsVersion("finmsg-dmnir-scalar/0").addRequiredCapabilities("dmnir.scalar")
+				.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(DmnIrArtifactReader.V1_MAJOR)
+						.setMinor(DmnIrArtifactReader.V1_MINOR))
+				.setSemanticsVersion(DmnIrArtifactReader.V1_SEMANTICS_VERSION)
+				.addRequiredCapabilities(DmnIrArtifactReader.V1_CAPABILITY)
 				.setRootModelNamespace(semantic.model(semantic.rootId()).orElseThrow().identity().namespace());
 		slot = 0;
 		for (var model : models) {
@@ -168,15 +171,8 @@ public final class DmnIrScalarProducer {
 			completed.add(next.getKey());
 			remaining.remove(next.getKey());
 		}
-		boolean extended = artifact.getModelsList().stream().flatMap(m -> m.getDecisionsList().stream())
-				.anyMatch(d -> d.getExpression().hasUnary() || d.getExpression().hasBinary()
-						|| d.getExpression().hasConditional());
-		if (extended)
-			artifact.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(0).setMinor(1))
-					.setSemanticsVersion("finmsg-dmnir-scalar-expressions/0")
-					.addRequiredCapabilities("dmnir.scalar-expressions");
 		try {
-			return new DmnIrArtifactReader().read(artifact.build().toByteArray());
+			return new DmnIrArtifactReader().read(DmnIrCanonicalizer.canonicalBytes(artifact.build()));
 		} catch (DmnIrValidationException e) {
 			throw new DmnIrProductionException(
 					e.code() == DmnIrValidationException.Code.INVALID_TYPE ? UNSUPPORTED_PROFILE : ARTIFACT_INVALID,

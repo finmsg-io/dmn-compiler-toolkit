@@ -828,26 +828,44 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         .schema_version
         .as_ref()
         .ok_or("missing schema version")?;
-    let structured = match (
+    let (structured, effective_minor) = match (
         version.major,
         version.minor,
         artifact.semantics_version.as_str(),
     ) {
+        (Some(1), Some(0), "finmsg-dmnir/1") => {
+            if artifact.required_capabilities.is_empty() {
+                return Err("missing required capability dmnir.v1");
+            }
+            if artifact
+                .required_capabilities
+                .iter()
+                .any(|c| c != "dmnir.v1")
+            {
+                return Err("unsupported DMNIR capability");
+            }
+            if artifact.required_capabilities.len() != 1 {
+                return Err("duplicate required capability");
+            }
+            (true, 11u32)
+        }
+        (Some(1), Some(_), _) => return Err("unsupported DMNIR version"),
+        (Some(m), _, _) if m >= 2 => return Err("unsupported DMNIR version"),
         (Some(0), Some(0), "finmsg-dmnir-scalar/0")
             if artifact.required_capabilities == ["dmnir.scalar"] =>
         {
-            false
+            (false, 0u32)
         }
         (Some(0), Some(1), "finmsg-dmnir-scalar-expressions/0")
             if artifact.required_capabilities == ["dmnir.scalar", "dmnir.scalar-expressions"] =>
         {
-            true
+            (true, 1u32)
         }
         (Some(0), Some(2), "finmsg-dmnir-records/0")
             if artifact.required_capabilities
                 == ["dmnir.scalar", "dmnir.scalar-expressions", "dmnir.records"] =>
         {
-            true
+            (true, 2u32)
         }
         (Some(0), Some(3), "finmsg-dmnir-local-bindings/0")
             if artifact.required_capabilities
@@ -858,7 +876,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.local-bindings",
                 ] =>
         {
-            true
+            (true, 3u32)
         }
         (Some(0), Some(4), "finmsg-dmnir-dates/0")
             if artifact.required_capabilities
@@ -870,7 +888,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.date",
                 ] =>
         {
-            true
+            (true, 4u32)
         }
         (Some(0), Some(5), "finmsg-dmnir-tables/0")
             if artifact.required_capabilities
@@ -883,7 +901,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.tables",
                 ] =>
         {
-            true
+            (true, 5u32)
         }
         (Some(0), Some(6), "finmsg-dmnir-field-constraints/0")
             if artifact.required_capabilities
@@ -897,7 +915,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.field-constraints",
                 ] =>
         {
-            true
+            (true, 6u32)
         }
         (Some(0), Some(7), "finmsg-dmnir-scalar-collections/0")
             if artifact.required_capabilities
@@ -912,7 +930,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.scalar-collections",
                 ] =>
         {
-            true
+            (true, 7u32)
         }
         (Some(0), Some(8), "finmsg-dmnir-scalar-filters/0")
             if artifact.required_capabilities
@@ -928,7 +946,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.scalar-filters",
                 ] =>
         {
-            true
+            (true, 8u32)
         }
         (Some(0), Some(9), "finmsg-dmnir-builtin-calls/0")
             if artifact.required_capabilities
@@ -945,7 +963,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.builtin-calls",
                 ] =>
         {
-            true
+            (true, 9u32)
         }
         (Some(0), Some(10), "finmsg-dmnir-named-feel-bkms/0")
             if artifact.required_capabilities
@@ -963,7 +981,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.named-feel-bkms",
                 ] =>
         {
-            true
+            (true, 10u32)
         }
         (Some(0), Some(11), "finmsg-dmnir-inline-feel/0")
             if artifact.required_capabilities
@@ -982,7 +1000,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                     "dmnir.inline-feel",
                 ] =>
         {
-            true
+            (true, 11u32)
         }
         _ => return Err("unsupported DMNIR profile"),
     };
@@ -990,15 +1008,15 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     let mut model_ids = BTreeMap::new();
     let mut models = BTreeMap::new();
     let mut declarations = BTreeMap::new();
-    let extended = version.minor >= Some(9);
+    let extended = effective_minor >= 9;
     let types = Types::new(
         &artifact.models,
-        version.minor >= Some(2),
-        version.minor >= Some(4),
-        version.minor >= Some(7),
+        effective_minor >= 2,
+        effective_minor >= 4,
+        effective_minor >= 7,
         extended,
     )?;
-    let constraint_source = constraints::generate(&types, version.minor >= Some(6))?;
+    let constraint_source = constraints::generate(&types, effective_minor >= 6)?;
     let mut type_expansion = types.expansion;
     for model in &artifact.models {
         let ns = nonempty(&model.namespace)?;
@@ -1062,7 +1080,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         bkms::register(
             model,
             &types,
-            version.minor >= Some(10),
+            effective_minor >= 10,
             &mut ids,
             &mut names,
             &mut variable_names,
@@ -1107,7 +1125,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     source.push_str(include_str!("date.rs"));
     writeln!(source, "const DYNAMIC_ANY: bool = {extended};").unwrap();
     source.push_str(include_str!("generated_prelude.rs.txt"));
-    if version.minor >= Some(2) {
+    if effective_minor >= 2 {
         source.push_str(include_str!("generated_records.rs.txt"));
         source.push_str(
             "fn record_fields(index: usize) -> &'static [(&'static str, Type)] { match index {\n",
@@ -1128,7 +1146,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         source.push_str(include_str!("generated_division.rs.txt"));
         source.push_str(include_str!("generated_runtime_ext.rs.txt"));
     }
-    if version.minor >= Some(5) {
+    if effective_minor >= 5 {
         source.push_str(include_str!("generated_tables.rs.txt"));
     }
     source.push_str("fn collection_element(index: usize) -> Type { match index {\n");
@@ -1139,7 +1157,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     if structured {
         source.push_str(include_str!("generated_filters.rs.txt"));
     }
-    if version.minor >= Some(9) {
+    if effective_minor >= 9 {
         source.push_str(include_str!("generated_builtins.rs.txt"));
     }
     source.push_str(&constraint_source);
@@ -1159,7 +1177,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         let mut divisions = 0;
         let mut emitter = ExpressionEmitter {
             structured,
-            closures_enabled: version.minor >= Some(11),
+            closures_enabled: effective_minor >= 11,
             closures: BTreeMap::new(),
             in_closure: false,
             unused_captures: None,
@@ -1258,7 +1276,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                 )
                 .unwrap();
             }
-            if version.minor >= Some(6) {
+            if effective_minor >= 6 {
                 writeln!(
                     source,
                     "check_constraints(&v{}, {})?;",
@@ -1300,23 +1318,23 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         if decision.expression.is_some() == decision.decision_table.is_some() {
             return Err("decision requires exactly one logic body");
         }
-        if decision.decision_table.is_some() && version.minor < Some(5) {
+        if decision.decision_table.is_some() && effective_minor < 5 {
             return Err("decision tables require profile 0.5");
         }
         let mut emitter = ExpressionEmitter {
             structured,
-            closures_enabled: version.minor >= Some(11),
+            closures_enabled: effective_minor >= 11,
             closures: BTreeMap::new(),
             in_closure: false,
             unused_captures: None,
             table_cell: false,
-            bkms_enabled: version.minor >= Some(10),
-            builtins_enabled: version.minor >= Some(9),
-            filters_enabled: version.minor >= Some(8),
+            bkms_enabled: effective_minor >= 10,
+            builtins_enabled: effective_minor >= 9,
+            filters_enabled: effective_minor >= 8,
             filter_predicate: false,
-            collections_enabled: version.minor >= Some(7),
-            dates: version.minor >= Some(4),
-            locals_enabled: version.minor >= Some(3),
+            collections_enabled: effective_minor >= 7,
+            dates: effective_minor >= 4,
+            locals_enabled: effective_minor >= 3,
             locals: BTreeMap::new(),
             binding_ids: BTreeSet::new(),
             source_ids: model_ids.get_mut(key.0).unwrap(),
@@ -1329,7 +1347,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
                 &decision.knowledge_dependencies,
                 &bkm_declarations,
                 &imports,
-                version.minor >= Some(10),
+                effective_minor >= 10,
             )?,
             call_serial: &mut call_serial,
             expanded_nodes: &mut expanded_nodes,
@@ -1380,7 +1398,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             )
             .unwrap();
         }
-        if version.minor >= Some(6) {
+        if effective_minor >= 6 {
             writeln!(
                 source,
                 "check_constraints(&v{}, {})?;",
@@ -1431,7 +1449,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
 
     // Emit evaluate_invocable for TCK direct BKM and DecisionService invocations
     source.push_str("pub fn evaluate_invocable(name: &str, inputs: &BTreeMap<Key<'_>, Value>, named_inputs: &BTreeMap<String, Value>) -> Result<Value, &'static str> {\n");
-    if version.minor >= Some(8) {
+    if effective_minor >= 8 {
         source.push_str("    let mut filter_budget = FilterBudget { visits: 0, products: 0, divisions: 0 };\n");
     }
     source.push_str("    match name {\n");

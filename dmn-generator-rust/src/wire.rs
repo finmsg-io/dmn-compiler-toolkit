@@ -344,3 +344,67 @@ fn varint(bytes: &mut &[u8]) -> Result<u64, &'static str> {
     }
     Err("invalid varint")
 }
+
+fn push_varint(out: &mut Vec<u8>, mut value: u64) {
+    loop {
+        if value < 0x80 {
+            out.push(value as u8);
+            return;
+        }
+        out.push(((value as u8) & 0x7f) | 0x80);
+        value >>= 7;
+    }
+}
+
+/// Re-emits a verified protobuf message with all fields in strict ascending tag
+/// order (ADR-0027 §4.2), preserving repeated-field element order via stable sort.
+pub fn canonicalize_wire(bytes: &[u8]) -> Vec<u8> {
+    canonicalize_message(bytes, Message::Artifact)
+}
+
+fn canonicalize_message(mut bytes: &[u8], kind: Message) -> Vec<u8> {
+    let mut entries: Vec<(u32, Vec<u8>)> = Vec::new();
+    while !bytes.is_empty() {
+        let start = bytes;
+        let Ok(key_u64) = varint(&mut bytes) else {
+            return start.to_vec();
+        };
+        let key = key_u64 as u32;
+        let tag = key >> 3;
+        let wire_type = key & 7;
+        match (field(kind, tag), wire_type) {
+            (Some((Field::Nested(child), _, _)), 2) => {
+                let payload = delimited(&mut bytes).expect("verified delimited field");
+                let child_bytes = canonicalize_message(payload, child);
+                let mut encoded = Vec::with_capacity(10 + child_bytes.len());
+                push_varint(&mut encoded, key_u64);
+                push_varint(&mut encoded, child_bytes.len() as u64);
+                encoded.extend_from_slice(&child_bytes);
+                entries.push((tag, encoded));
+            }
+            (Some(_), 2) => {
+                let payload = delimited(&mut bytes).expect("verified delimited field");
+                let mut encoded = Vec::with_capacity(10 + payload.len());
+                push_varint(&mut encoded, key_u64);
+                push_varint(&mut encoded, payload.len() as u64);
+                encoded.extend_from_slice(payload);
+                entries.push((tag, encoded));
+            }
+            (Some(_), 0) => {
+                let val = varint(&mut bytes).expect("verified varint field");
+                let mut encoded = Vec::with_capacity(16);
+                push_varint(&mut encoded, key_u64);
+                push_varint(&mut encoded, val);
+                entries.push((tag, encoded));
+            }
+            _ => unreachable!("canonicalize_wire called on unverified bytes"),
+        }
+    }
+    entries.sort_by_key(|(tag, _)| *tag);
+    let total: usize = entries.iter().map(|(_, b)| b.len()).sum();
+    let mut out = Vec::with_capacity(total);
+    for (_, chunk) in entries {
+        out.extend_from_slice(&chunk);
+    }
+    out
+}

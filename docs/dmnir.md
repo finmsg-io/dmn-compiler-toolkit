@@ -1,11 +1,12 @@
 # Experimental portable DMNIR
 
 The `dmn-ir-protobuf` module defines the structured portable DMNIR wire contract (`dmnir/v0/dmnir.proto`).
-`dmn-ir-codec` adds bounded decoding and validation for exact versioned profiles `0.0` through `0.11`:
+`dmn-ir-codec` adds bounded decoding, strict unknown-field rejection, canonical-wire SHA-256 digesting (`DmnIrCanonicalizer` / `VerifiedArtifact.sha256()`), and validation for **`DMNIR v1.0`** (default emitted format) alongside legacy `1.2.0` profiles `0.0` through `0.11` (see [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)):
 
 | Schema | Semantics | Required capabilities, in order |
 | --- | --- | --- |
-| 0.0 | `finmsg-dmnir-scalar/0` | `dmnir.scalar` |
+| **1.0 (default)** | `finmsg-dmnir/1` | `dmnir.v1` |
+| 0.0 (legacy `v0`) | `finmsg-dmnir-scalar/0` | `dmnir.scalar` |
 | 0.1 | `finmsg-dmnir-scalar-expressions/0` | `dmnir.scalar`, `dmnir.scalar-expressions` |
 | 0.2 | `finmsg-dmnir-records/0` | `dmnir.scalar`, `dmnir.scalar-expressions`, `dmnir.records` |
 | 0.3 | `finmsg-dmnir-local-bindings/0` | `dmnir.scalar`, `dmnir.scalar-expressions`, `dmnir.records`, `dmnir.local-bindings` |
@@ -18,15 +19,14 @@ The `dmn-ir-protobuf` module defines the structured portable DMNIR wire contract
 | 0.10 | `finmsg-dmnir-named-feel-bkms/0` | The ordered 0.9 capabilities followed by `dmnir.named-feel-bkms` |
 | 0.11 | `finmsg-dmnir-inline-feel/0` | The ordered 0.10 capabilities followed by `dmnir.inline-feel` |
 
-This implements the first scalar slice of [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md).
+This implements [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md).
 The reader validates without executing. `DmnIrRuntimeAdapter` in `dmn-compiler` derives and
-executes scalar process-local Runtime IR from a verified artifact. `DmnIrScalarProducer` produces
-this profile from supported DMN source models across DMN versions 1.3, 1.5, and 1.6.
+executes process-local Runtime IR from a verified artifact. `DmnIrScalarProducer` produces
+canonical `DMNIR v1.0` artifacts from supported DMN source models across DMN versions 1.3, 1.5, and 1.6.
 `DmnIrScalarDmnExporter` synthesizes conforming DMN XML (supporting 1.3, 1.5, and 1.6, default 1.6)
-from verified `.dmnir` artifacts (verified across all 151 official TCK artifacts — 3,407/3,407 cases on each version); the generated DMN is a working, semantically equivalent model
+from verified `.dmnir` artifacts (verified across all 172 official TCK artifacts — 3,437/3,437 cases on each version); the generated DMN is a working, semantically equivalent model
 that may be optimized or canonicalized differently from the source.
-Standalone Rust generation (`dmn-generator-rust`) consumes the same `.dmnir` artifacts with 3,407/3,407 TCK compliance, and `.decision` authoring flows into the same pipeline (see [Authoring DSL](dsl.md)).
-Canonical content hashing and stable `v1` wire compatibility remain future work.
+Standalone Rust generation (`dmn-generator-rust`) consumes the same `v1.0` and legacy `v0` `.dmnir` artifacts with 3,437/3,437 TCK compliance, bit-for-bit identical canonical-wire SHA-256 digests (`dmn-generator-rust --sha256`), and repeatable standalone release packaging (`tools/package_rust_generator.py`), and `.decision` authoring flows into the same pipeline (see [Authoring DSL](dsl.md)).
 
 ## Produce an artifact from DMN
 

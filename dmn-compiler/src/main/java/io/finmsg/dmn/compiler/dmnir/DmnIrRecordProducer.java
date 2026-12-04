@@ -32,6 +32,7 @@ final class DmnIrRecordProducer {
 	private final Map<DmnIrReference, DecisionService> decisionServices = new HashMap<>();
 	private Set<DmnIrReference> knowledge = Set.of();
 	private final Map<DmnIrReference, DmnIrRecordDefinition> records = new HashMap<>();
+	private final Set<String> explicitNullFields = new HashSet<>();
 	private final Map<DmnIrReference, DmnIrCollectionDefinition> collections = new HashMap<>();
 	private final Set<DmnIrReference> collectionTypes = new HashSet<>();
 	private static final Comparator<DmnIrReference> ORDER = Comparator.comparing(DmnIrReference::getModelNamespace)
@@ -327,44 +328,12 @@ final class DmnIrRecordProducer {
 					.sorted(Map.Entry.comparingByKey(ORDER))
 					.forEach(e -> output.addCollectionDefinitions(e.getValue()));
 		}
-		int finalMinor = (!collections.isEmpty() || usedCollectionProfile)
-				? 7
-				: fieldConstraintsProfile
-						? 6
-						: tableProfile ? 5 : dateProfile ? 4 : (localProfile || usedLocalProfile) ? 3 : 2;
-		if (closures)
-			finalMinor = 11;
-		else if (!bkms.isEmpty() || !decisionServices.isEmpty())
-			finalMinor = 10;
-		else if (builtinCalls)
-			finalMinor = 9;
-		else if (filters)
-			finalMinor = 8;
-		artifact.getSchemaVersionBuilder().setMinor(finalMinor);
-		artifact.setSemanticsVersion(switch (finalMinor) {
-			case 11 -> DmnIrArtifactReader.CLOSURE_SEMANTICS_VERSION;
-			case 10 -> DmnIrArtifactReader.BKM_SEMANTICS_VERSION;
-			case 9 -> DmnIrArtifactReader.BUILTIN_SEMANTICS_VERSION;
-			case 8 -> DmnIrArtifactReader.FILTER_SEMANTICS_VERSION;
-			case 7 -> DmnIrArtifactReader.COLLECTION_SEMANTICS_VERSION;
-			case 6 -> DmnIrArtifactReader.FIELD_CONSTRAINT_SEMANTICS_VERSION;
-			case 5 -> DmnIrArtifactReader.TABLE_SEMANTICS_VERSION;
-			case 4 -> DmnIrArtifactReader.DATE_SEMANTICS_VERSION;
-			case 3 -> DmnIrArtifactReader.LOCAL_SEMANTICS_VERSION;
-			default -> DmnIrArtifactReader.RECORD_SEMANTICS_VERSION;
-		});
-		artifact.clearRequiredCapabilities();
-		var allCaps = List.of(DmnIrArtifactReader.SCALAR_CAPABILITY, DmnIrArtifactReader.EXPRESSION_CAPABILITY,
-				DmnIrArtifactReader.RECORD_CAPABILITY, DmnIrArtifactReader.LOCAL_CAPABILITY,
-				DmnIrArtifactReader.DATE_CAPABILITY, DmnIrArtifactReader.TABLE_CAPABILITY,
-				DmnIrArtifactReader.FIELD_CONSTRAINT_CAPABILITY, DmnIrArtifactReader.COLLECTION_CAPABILITY,
-				DmnIrArtifactReader.FILTER_CAPABILITY, DmnIrArtifactReader.BUILTIN_CAPABILITY,
-				DmnIrArtifactReader.BKM_CAPABILITY, DmnIrArtifactReader.CLOSURE_CAPABILITY);
-		for (int c = 0; c <= finalMinor; c++) {
-			artifact.addRequiredCapabilities(allCaps.get(c));
-		}
+		artifact.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(DmnIrArtifactReader.V1_MAJOR)
+				.setMinor(DmnIrArtifactReader.V1_MINOR));
+		artifact.setSemanticsVersion(DmnIrArtifactReader.V1_SEMANTICS_VERSION);
+		artifact.clearRequiredCapabilities().addRequiredCapabilities(DmnIrArtifactReader.V1_CAPABILITY);
 		try {
-			return new DmnIrArtifactReader().read(artifact.build().toByteArray());
+			return new DmnIrArtifactReader().read(DmnIrCanonicalizer.canonicalBytes(artifact.build()));
 		} catch (DmnIrValidationException e) {
 			var cat = e.code() == DmnIrValidationException.Code.INVALID_TYPE
 					? DmnIrProductionException.Category.UNSUPPORTED_PROFILE
@@ -420,6 +389,10 @@ final class DmnIrRecordProducer {
 				fieldType = DmnIrTypeReference.newBuilder().setCollectionType(colRef).build();
 			} else {
 				fieldType = type(component.getType(), model);
+				if (component.getType().hasBuiltin()
+						&& component.getType().getBuiltin() == BuiltinType.BUILTIN_TYPE_NULL) {
+					explicitNullFields.add(ns + "#" + recId + "#" + compName);
+				}
 			}
 			var field = DmnIrRecordField.newBuilder().setName(compName).setType(fieldType);
 			if (!component.getNode().getId().isBlank())
@@ -1184,6 +1157,11 @@ final class DmnIrRecordProducer {
 				throw unsupported();
 			var field = record.getFieldsList().stream().filter(f -> f.getName().equals(value.getMember())).findFirst()
 					.orElseThrow(DmnIrRecordProducer::unsupported);
+			if (explicitNullFields.contains(parent.getRecordType().getModelNamespace() + "#"
+					+ parent.getRecordType().getElementId() + "#" + value.getMember())) {
+				return DmnIrExpression.newBuilder().setType(DmnIrScalarType.SCALAR_TYPE_NULL)
+						.setLiteral(DmnIrLiteral.newBuilder().setNullValue(DmnIrNull.NULL_VALUE)).build();
+			}
 			return typed(field.getType())
 					.setFieldAccess(DmnIrFieldAccess.newBuilder().setSource(parent).setFieldName(value.getMember()))
 					.build();

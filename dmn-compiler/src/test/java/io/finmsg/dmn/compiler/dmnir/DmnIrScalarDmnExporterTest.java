@@ -96,12 +96,12 @@ class DmnIrScalarDmnExporterTest {
 	@Test
 	void rejectsInvalidXmlIdsDuplicateVariableIdsAndUnsafeNames() {
 		for (String id : List.of("bad id", "1invalid", "bad:prefix")) {
-			var artifact = fixture().artifact().toBuilder();
+			var artifact = legacyV0Fixture();
 			artifact.getModelsBuilder(0).getIdentityBuilder().setId(id);
 			rejected(read(artifact.build()));
 		}
 		for (String name : List.of("true", "a.b", "A  B", "if x", "Unicode é")) {
-			var artifact = fixture().artifact().toBuilder();
+			var artifact = legacyV0Fixture();
 			artifact.getModelsBuilder(0).getInputsBuilder(0).getIdentityBuilder().setName(name);
 			artifact.getModelsBuilder(0).getInputsBuilder(0).getVariableBuilder().setName(name);
 			rejected(read(artifact.build()));
@@ -109,7 +109,7 @@ class DmnIrScalarDmnExporterTest {
 		var duplicate = fixture().artifact().toBuilder();
 		duplicate.getModelsBuilder(0).getInputsBuilder(0).getVariableBuilder().setId("model");
 		assertThrows(io.finmsg.dmn.dmnir.codec.DmnIrValidationException.class, () -> read(duplicate.build()));
-		var mismatch = fixture().artifact().toBuilder();
+		var mismatch = legacyV0Fixture();
 		mismatch.getModelsBuilder(0).getInputsBuilder(0).getVariableBuilder().setName("Different");
 		rejected(read(mismatch.build()));
 	}
@@ -121,9 +121,16 @@ class DmnIrScalarDmnExporterTest {
 				DmnIrLiteral.newBuilder().setStringValue("\u0001").build()));
 		artifact.addEvaluationOrder(ref(NS, "control"));
 		rejected(read(artifact.build()));
-		var attribute = fixture().artifact().toBuilder();
+		var attribute = legacyV0Fixture();
 		attribute.getModelsBuilder(0).getIdentityBuilder().setName("Export\tModel");
 		rejected(read(attribute.build()));
+	}
+
+	private static DmnIrArtifact.Builder legacyV0Fixture() {
+		return fixture().artifact().toBuilder()
+				.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(0).setMinor(0))
+				.setSemanticsVersion(DmnIrArtifactReader.SEMANTICS_VERSION).clearRequiredCapabilities()
+				.addRequiredCapabilities(DmnIrArtifactReader.SCALAR_CAPABILITY);
 	}
 
 	@Test

@@ -1,33 +1,33 @@
-mod bounds;
-mod date;
-mod decimal;
-mod model;
-mod power;
-mod types;
-mod wire;
-
-mod proto {
-    include!(concat!(env!("OUT_DIR"), "/io.finmsg.dmn.dmnir.v0.rs"));
-}
-
-use prost::Message;
+use dmn_generator_rust::{verify_and_generate_from_bytes, verify_and_sha256, wire};
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
-    let [artifact, output] = arguments.as_slice() else {
-        return Err("usage: dmn-generator-rust <artifact.dmnir> <new-output-directory>".into());
-    };
+fn read_bounded(path: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut bytes = Vec::new();
-    File::open(artifact)?
+    File::open(path)?
         .take((wire::MAX_BYTES + 1) as u64)
         .read_to_end(&mut bytes)?;
-    wire::verify(&bytes)?;
-    let artifact = proto::DmnIrArtifact::decode(bytes.as_slice())?;
-    let source = model::verify_and_generate(&artifact)?;
+    Ok(bytes)
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if arguments.len() == 2 && arguments[0] == "--sha256" {
+        let bytes = read_bounded(Path::new(&arguments[1]))?;
+        let digest = verify_and_sha256(&bytes)?;
+        println!("{digest}");
+        return Ok(());
+    }
+    let [artifact, output] = arguments.as_slice() else {
+        return Err(
+            "usage: dmn-generator-rust <artifact.dmnir> <new-output-directory>\n       dmn-generator-rust --sha256 <artifact.dmnir>"
+                .into(),
+        );
+    };
+    let bytes = read_bounded(Path::new(artifact))?;
+    let source = verify_and_generate_from_bytes(&bytes)?;
 
     let output = Path::new(output);
     fs::create_dir(output)?;

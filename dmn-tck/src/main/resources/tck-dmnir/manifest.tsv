@@ -1,5 +1,5 @@
 #tckRevision=ce9dbb4fd378cd5e07f38282dd32ad253b22d940
-#dmnirSchemaVersion=0.11
+#dmnirSchemaVersion=1.0
 caseKey	artifactPath	exportDiagnostic
 compliance-level-2/0001-input-data-string/0001-input-data-string-test-01.xml#001	compliance-level-2/0001-input-data-string/0001-input-data-string.dmnir	
 compliance-level-2/0002-input-data-number/0002-input-data-number-test-01.xml#001	compliance-level-2/0002-input-data-number/0002-input-data-number.dmnir	

@@ -86,11 +86,15 @@ public final class DmnIrRuntimeAdapter {
 						.equals(List.of("dmnir.scalar", "dmnir.scalar-expressions", "dmnir.records",
 								"dmnir.local-bindings", "dmnir.date", "dmnir.tables", "dmnir.field-constraints",
 								"dmnir.scalar-collections", "dmnir.scalar-filters"));
-		if (artifact.getSchemaVersion().getMajor() != 0 || !(scalarProfile || expressionProfile || recordProfile
-				|| localProfile || dateProfile || tableProfile || constraintProfile || collectionProfile
-				|| filterProfile || artifact.getSchemaVersion().getMinor() == 9
-				|| artifact.getSchemaVersion().getMinor() == 10 || artifact.getSchemaVersion().getMinor() == 11))
+		boolean v1Profile = artifact.getSchemaVersion().getMajor() == 1 && artifact.getSchemaVersion().getMinor() == 0
+				&& artifact.getSemanticsVersion().equals("finmsg-dmnir/1")
+				&& artifact.getRequiredCapabilitiesList().equals(List.of("dmnir.v1"));
+		if (!v1Profile && (artifact.getSchemaVersion().getMajor() != 0 || !(scalarProfile || expressionProfile
+				|| recordProfile || localProfile || dateProfile || tableProfile || constraintProfile
+				|| collectionProfile || filterProfile || artifact.getSchemaVersion().getMinor() == 9
+				|| artifact.getSchemaVersion().getMinor() == 10 || artifact.getSchemaVersion().getMinor() == 11)))
 			throw new IllegalArgumentException("Unsupported runtime adapter profile.");
+		int effectiveMinor = v1Profile ? 11 : artifact.getSchemaVersion().getMinor();
 		var types = new DmnIrRecordTypes(artifact);
 		List<Declaration> declarations = new ArrayList<>();
 		for (DmnIrModel model : artifact.getModelsList()) {
@@ -124,7 +128,7 @@ public final class DmnIrRuntimeAdapter {
 		for (Declaration declaration : declarations) {
 			int slot = slots.get(declaration.id());
 			var variable = declaration.variable();
-			RuntimeType type = declaration.decision() == null && artifact.getSchemaVersion().getMinor() < 2
+			RuntimeType type = declaration.decision() == null && effectiveMinor < 2
 					? (variable.hasCollectionType()
 							? types.collectionType(variable.getCollectionType())
 							: types.type(variable.getType(), variable.hasRecordType(), variable.getRecordType()))

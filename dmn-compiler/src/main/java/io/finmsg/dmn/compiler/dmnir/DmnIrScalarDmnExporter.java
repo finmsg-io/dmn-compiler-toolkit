@@ -94,14 +94,18 @@ public final class DmnIrScalarDmnExporter {
 						.equals(List.of("dmnir.scalar", "dmnir.scalar-expressions", "dmnir.records",
 								"dmnir.local-bindings", "dmnir.date", "dmnir.tables", "dmnir.field-constraints",
 								"dmnir.scalar-collections", "dmnir.scalar-filters"));
-		boolean builtinProfile = artifact.getSchemaVersion().getMinor() == 9
+		boolean v1Profile = artifact.getSchemaVersion().getMajor() == 1 && artifact.getSchemaVersion().getMinor() == 0
+				&& artifact.getSemanticsVersion().equals("finmsg-dmnir/1")
+				&& artifact.getRequiredCapabilitiesList().equals(List.of("dmnir.v1"));
+		boolean builtinProfile = v1Profile || artifact.getSchemaVersion().getMinor() == 9
 				|| artifact.getSchemaVersion().getMinor() == 10 || artifact.getSchemaVersion().getMinor() == 11;
-		boolean fullProfile = artifact.getSchemaVersion().getMinor() >= 7;
-		boolean relaxNullTypeRef = artifact.getSchemaVersion().getMinor() >= 2;
-		boolean relaxFieldAndOutputNames = artifact.getSchemaVersion().getMinor() >= 5;
-		if (artifact.getSchemaVersion().getMajor() != 0
+		int effectiveMinor = v1Profile ? 11 : artifact.getSchemaVersion().getMinor();
+		boolean fullProfile = effectiveMinor >= 7;
+		boolean relaxNullTypeRef = effectiveMinor >= 2;
+		boolean relaxFieldAndOutputNames = effectiveMinor >= 5;
+		if (!v1Profile && (artifact.getSchemaVersion().getMajor() != 0
 				|| !(scalarProfile || expressionProfile || recordProfile || localProfile || dateProfile || tableProfile
-						|| constraintProfile || collectionProfile || filterProfile || builtinProfile))
+						|| constraintProfile || collectionProfile || filterProfile || builtinProfile)))
 			throw invalid(null);
 		var types = new DmnIrRecordTypes(artifact);
 		var models = artifact.getModelsList().stream().sorted(Comparator.comparing(DmnIrModel::getNamespace)).toList();

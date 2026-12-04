@@ -1,20 +1,25 @@
 # DMNIR Rust generator
 
-This initial-profile generator consumes DMNIR 0.0 scalar artifacts, scalar expressions from
-DMNIR 0.1, named records and field access from DMNIR 0.2, local contexts
-from DMNIR 0.3, civil dates from DMNIR 0.4, decision tables from DMNIR 0.5,
-scalar record field constraints from DMNIR 0.6, and named scalar collections
-from DMNIR 0.7, scalar filters from DMNIR 0.8, fixed builtins from DMNIR 0.9, named FEEL BKMs from DMNIR 0.10, and captured FEEL closures from DMNIR 0.11. It verifies the wire
-and model graph, then writes a standalone Rust library crate. The artifact is
-the only model input to the generator.
+This standalone, zero-JVM Rust code generator and verifier consumes **DMNIR v1.0** (`schema_version = 1.0`, `semantics_version = "finmsg-dmnir/1"`, `required_capabilities = ["dmnir.v1"]`) as well as legacy **DMNIR v0** (`0.0`–`0.11`) artifacts retained from Release 1.2.0 (see [ADR-0027](../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)). It strictly verifies the wire bytes (rejecting unknown fields before Protobuf decode) and model graph, computes the canonical-wire-bytes SHA-256 digest (`--sha256`), and writes a standalone zero-dependency Rust library crate. The `.dmnir` artifact is the only model input to the generator.
 
-From this directory, use the pinned Rust 1.99.1 toolchain.
+From this directory, use the pinned Rust 1.99.1 toolchain:
 
 ```console
-cargo test --locked --offline
-cargo run --locked --offline -- tests/fixtures/scalar-0.0.dmnir target/generated-example
+cargo test --locked --offline --release
+cargo run --locked --offline --release -- --sha256 ../dmn-ir-codec/src/test/resources/golden-vectors/gv-01-minimal-scalar-v1.dmnir
+cargo run --locked --offline --release -- tests/fixtures/scalar-0.0.dmnir target/generated-example
 cargo test --offline --manifest-path target/generated-example/Cargo.toml
 ```
+
+## Standalone release packaging (external consumers)
+
+To package `dmn-generator-rust` as a self-contained source archive (bundling `proto/dmnir/v0/dmnir.proto`, `Cargo.lock`, and `LICENSE`) and verify it from a clean directory outside this monorepo:
+
+```console
+python tools/package_rust_generator.py --verify --offline
+```
+
+This writes `target/rust-dist/dmn-generator-rust-<version>.tar.gz` and `.sha256`, extracts the archive into an isolated temporary directory, builds `dmn-generator-rust` with `--locked`, verifies `--sha256` against the committed golden vector digest, generates a Rust crate, and executes an external Cargo consumer against it.
 
 Run `cargo fetch --locked` once to populate a fresh dependency cache. The generator
 compiles bindings from the toolkit's DMNIR schema using a pinned vendored Protobuf

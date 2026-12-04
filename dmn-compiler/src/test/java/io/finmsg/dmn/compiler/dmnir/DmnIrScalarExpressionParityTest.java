@@ -40,7 +40,8 @@ class DmnIrScalarExpressionParityTest {
 			} catch (DmnIrProductionException e) {
 				throw new AssertionError(example.expression() + ": " + e.diagnostics(), e);
 			}
-			assertEquals(1, verified.artifact().getSchemaVersion().getMinor(), example.expression());
+			assertEquals(1, verified.artifact().getSchemaVersion().getMajor(), example.expression());
+			assertEquals(0, verified.artifact().getSchemaVersion().getMinor(), example.expression());
 			var adapted = new DmnIrRuntimeAdapter()
 					.adapt(new DmnIrArtifactReader().read(verified.artifact().toByteArray()));
 			var bundle = new DmnIrScalarDmnExporter().export(adapted.source());
@@ -71,8 +72,9 @@ class DmnIrScalarExpressionParityTest {
 	void constantsKeepOldProfileAndScalarOperationsPreserveSemantics() {
 		var producer = new DmnIrScalarProducer();
 		var old = producer.produce(source("A", "number"));
+		assertEquals(1, old.artifact().getSchemaVersion().getMajor());
 		assertEquals(0, old.artifact().getSchemaVersion().getMinor());
-		assertEquals(List.of("dmnir.scalar"), old.artifact().getRequiredCapabilitiesList());
+		assertEquals(List.of("dmnir.v1"), old.artifact().getRequiredCapabilitiesList());
 		for (var example : List.of(new Example("\"a\" + \"b\"", "string"), new Example("null + 1", "number"))) {
 			var input = source(example.expression(), example.type());
 			var verified = producer.produce(input);
@@ -121,9 +123,6 @@ class DmnIrScalarExpressionParityTest {
 	@Test
 	void positiveUnaryWireExportsAsParenthesizedNumericOperand() {
 		var artifact = new DmnIrScalarProducer().produce(source("A", "number")).artifact().toBuilder();
-		artifact.setSchemaVersion(io.finmsg.dmn.dmnir.proto.v0.DmnIrSchemaVersion.newBuilder().setMajor(0).setMinor(1))
-				.setSemanticsVersion(DmnIrArtifactReader.EXPRESSION_SEMANTICS_VERSION)
-				.addRequiredCapabilities(DmnIrArtifactReader.EXPRESSION_CAPABILITY);
 		var decision = artifact.getModelsBuilder(0).getDecisionsBuilder(0);
 		var operand = decision.getExpression();
 		decision.setExpression(io.finmsg.dmn.dmnir.proto.v0.DmnIrExpression.newBuilder().setType(operand.getType())
@@ -190,9 +189,6 @@ class DmnIrScalarExpressionParityTest {
 						.build());
 		for (var expression : expressions) {
 			var artifact = new DmnIrScalarProducer().produce(source("A", "number")).artifact().toBuilder();
-			artifact.setSchemaVersion(DmnIrSchemaVersion.newBuilder().setMajor(0).setMinor(1))
-					.setSemanticsVersion(DmnIrArtifactReader.EXPRESSION_SEMANTICS_VERSION)
-					.addRequiredCapabilities(DmnIrArtifactReader.EXPRESSION_CAPABILITY);
 			artifact.getModelsBuilder(0).getDecisionsBuilder(0).setExpression(expression).getVariableBuilder()
 					.setType(expression.getType());
 			var verified = new DmnIrArtifactReader().read(artifact.build().toByteArray());

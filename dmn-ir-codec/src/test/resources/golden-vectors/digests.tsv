@@ -1,0 +1,8 @@
+# ADR-0027 cross-language canonical-wire-bytes SHA-256 golden digests
+file	sha256
+gv-01-minimal-scalar-v1.dmnir	sha256:a889cf45ac488048abe33e41e88408346faf81717883497dafa73923571d0f59
+gv-02-multimodel-v1.dmnir	sha256:eeca325e18c4c3eb5f22fe5bd5866a2d419a0f36e92cd279af32c4f19151ec34
+gv-03-legacy-v0/0001-input-data-string.dmnir	sha256:d2913a6f5aa9540acdf4eb396c2abe88ba89fe1f230e776d30b512e5ad2117f4
+gv-03-legacy-v0/0014-loan-comparison.dmnir	sha256:e0f63db898d3ce8acba35d87a2ff24bf25279abb14739361d1d197d5683ad242
+gv-03-legacy-v0/0087-chapter-11-example.dmnir	sha256:9a32eb1998fbe989d9dc6463c811868e88fef27c63c22d75c15c5a37d268499c
+gv-03-legacy-v0/closures-0.11.dmnir	sha256:6a793859ad61829d53ea27d8423a8cf68b078c6801e96aa23406fd1104375d3c

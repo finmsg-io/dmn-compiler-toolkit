@@ -74,7 +74,8 @@ class DmnIrScalarProducerTest {
 	@Test
 	void preservesConstantArithmeticAsStructuredExpressionInNewProfile() {
 		var verified = new DmnIrScalarProducer().produce(source(decision("sum", "Sum", "number", "1 + 2")));
-		assertEquals(1, verified.artifact().getSchemaVersion().getMinor());
+		assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+		assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 		assertTrue(verified.artifact().getModels(0).getDecisions(0).getExpression().hasBinary());
 		assertEquals(new BigDecimal("3"), new DmnIrRuntimeAdapter().adapt(verified).evaluate(Map.of()).get(key("sum")));
 	}

@@ -20,9 +20,15 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 
 /**
- * Strict, bounded reader for experimental portable profiles 0.0 through 0.11.
+ * Strict, bounded reader for DMNIR v1.0 and legacy experimental profiles 0.0
+ * through 0.11 (ADR-0027).
  */
 public final class DmnIrArtifactReader {
+	public static final int V1_MAJOR = 1;
+	public static final int V1_MINOR = 0;
+	public static final String V1_SEMANTICS_VERSION = "finmsg-dmnir/1";
+	public static final String V1_CAPABILITY = "dmnir.v1";
+
 	public static final String SEMANTICS_VERSION = "finmsg-dmnir-scalar/0";
 	public static final String EXPRESSION_SEMANTICS_VERSION = "finmsg-dmnir-scalar-expressions/0";
 	public static final String EXPRESSION_CAPABILITY = "dmnir.scalar-expressions";
@@ -86,6 +92,8 @@ public final class DmnIrArtifactReader {
 	 */
 	public static final class VerifiedArtifact {
 		private final DmnIrArtifact artifact;
+		private volatile byte[] canonicalBytes;
+		private volatile String sha256;
 
 		private VerifiedArtifact(DmnIrArtifact artifact) {
 			this.artifact = artifact;
@@ -93,6 +101,45 @@ public final class DmnIrArtifactReader {
 
 		public DmnIrArtifact artifact() {
 			return artifact;
+		}
+
+		/**
+		 * Returns {@code true} if this artifact uses the deprecated legacy {@code v0}
+		 * ({@code 0.0}–{@code 0.11}) wire format from Release 1.2.0.
+		 */
+		public boolean isLegacyV0() {
+			return artifact.getSchemaVersion().getMajor() == 0;
+		}
+
+		/**
+		 * Returns a defensive copy of the canonical Protobuf wire bytes for this
+		 * verified artifact (ADR-0027).
+		 */
+		public byte[] canonicalBytes() {
+			byte[] cached = canonicalBytes;
+			if (cached == null) {
+				cached = DmnIrCanonicalizer.canonicalBytes(artifact);
+				canonicalBytes = cached;
+			}
+			return cached.clone();
+		}
+
+		/**
+		 * Returns the ADR-0027 canonical-wire-bytes SHA-256 digest
+		 * ({@code sha256:<64-hex>}).
+		 */
+		public String sha256() {
+			String cached = sha256;
+			if (cached == null) {
+				byte[] bytes = canonicalBytes;
+				if (bytes == null) {
+					bytes = DmnIrCanonicalizer.canonicalBytes(artifact);
+					canonicalBytes = bytes;
+				}
+				cached = DmnIrCanonicalizer.sha256(bytes);
+				sha256 = cached;
+			}
+			return cached;
 		}
 	}
 
@@ -152,49 +199,75 @@ public final class DmnIrArtifactReader {
 			check(artifact.hasSchemaVersion() && artifact.getSchemaVersion().hasMajor()
 					&& artifact.getSchemaVersion().hasMinor(), INVALID_HEADER, "artifact.schema_version",
 					"Explicit major and minor versions are required.");
+			int major = artifact.getSchemaVersion().getMajor();
 			int minor = artifact.getSchemaVersion().getMinor();
-			String semantics = switch (minor) {
-				case 0 -> SEMANTICS_VERSION;
-				case 1 -> EXPRESSION_SEMANTICS_VERSION;
-				case 2 -> RECORD_SEMANTICS_VERSION;
-				case 3 -> LOCAL_SEMANTICS_VERSION;
-				case 4 -> DATE_SEMANTICS_VERSION;
-				case 5 -> TABLE_SEMANTICS_VERSION;
-				case 6 -> FIELD_CONSTRAINT_SEMANTICS_VERSION;
-				case 7 -> COLLECTION_SEMANTICS_VERSION;
-				case 8 -> FILTER_SEMANTICS_VERSION;
-				case 9 -> BUILTIN_SEMANTICS_VERSION;
-				case 10 -> BKM_SEMANTICS_VERSION;
-				case 11 -> CLOSURE_SEMANTICS_VERSION;
-				default -> "";
-			};
-			check(artifact.getSchemaVersion().getMajor() == 0 && !semantics.isEmpty()
-					&& artifact.getSemanticsVersion().equals(semantics), UNSUPPORTED_VERSION, "artifact.schema_version",
-					"Unsupported wire or semantic version.");
-			filtersProfile = minor >= 8;
-			builtinProfile = minor >= 9;
-			bkmProfile = minor >= 10;
-			closureProfile = minor >= 11;
-			collectionsProfile = minor >= 7;
-			fieldConstraintsProfile = minor >= 6;
-			tablesProfile = minor >= 5;
-			datesProfile = minor >= 4;
-			localsProfile = minor >= 3;
-			recordsProfile = minor >= 2;
-			expressions = minor >= 1;
-			var expected = CAPABILITIES.subList(0, minor + 1);
-			Set<String> capabilities = new HashSet<>();
-			for (int i = 0; i < artifact.getRequiredCapabilitiesCount(); i++) {
-				String capability = artifact.getRequiredCapabilities(i);
-				String path = "artifact.required_capabilities[" + i + "]";
-				check(expected.contains(capability), UNSUPPORTED_CAPABILITY, path,
-						"Required capability is not supported.");
-				check(capabilities.add(capability), INVALID_HEADER, path, "Duplicate required capability.");
+			if (major == V1_MAJOR) {
+				check(minor == V1_MINOR && artifact.getSemanticsVersion().equals(V1_SEMANTICS_VERSION),
+						UNSUPPORTED_VERSION, "artifact.schema_version", "Unsupported wire or semantic version.");
+				Set<String> capabilities = new HashSet<>();
+				for (int i = 0; i < artifact.getRequiredCapabilitiesCount(); i++) {
+					String capability = artifact.getRequiredCapabilities(i);
+					String path = "artifact.required_capabilities[" + i + "]";
+					check(V1_CAPABILITY.equals(capability), UNSUPPORTED_CAPABILITY, path,
+							"Required capability is not supported.");
+					check(capabilities.add(capability), INVALID_HEADER, path, "Duplicate required capability.");
+				}
+				check(capabilities.contains(V1_CAPABILITY), INVALID_HEADER, "artifact.required_capabilities",
+						"The dmnir.v1 baseline capability must be declared.");
+				filtersProfile = true;
+				builtinProfile = true;
+				bkmProfile = true;
+				closureProfile = true;
+				collectionsProfile = true;
+				fieldConstraintsProfile = true;
+				tablesProfile = true;
+				datesProfile = true;
+				localsProfile = true;
+				recordsProfile = true;
+				expressions = true;
+			} else {
+				String semantics = switch (minor) {
+					case 0 -> SEMANTICS_VERSION;
+					case 1 -> EXPRESSION_SEMANTICS_VERSION;
+					case 2 -> RECORD_SEMANTICS_VERSION;
+					case 3 -> LOCAL_SEMANTICS_VERSION;
+					case 4 -> DATE_SEMANTICS_VERSION;
+					case 5 -> TABLE_SEMANTICS_VERSION;
+					case 6 -> FIELD_CONSTRAINT_SEMANTICS_VERSION;
+					case 7 -> COLLECTION_SEMANTICS_VERSION;
+					case 8 -> FILTER_SEMANTICS_VERSION;
+					case 9 -> BUILTIN_SEMANTICS_VERSION;
+					case 10 -> BKM_SEMANTICS_VERSION;
+					case 11 -> CLOSURE_SEMANTICS_VERSION;
+					default -> "";
+				};
+				check(major == 0 && !semantics.isEmpty() && artifact.getSemanticsVersion().equals(semantics),
+						UNSUPPORTED_VERSION, "artifact.schema_version", "Unsupported wire or semantic version.");
+				filtersProfile = minor >= 8;
+				builtinProfile = minor >= 9;
+				bkmProfile = minor >= 10;
+				closureProfile = minor >= 11;
+				collectionsProfile = minor >= 7;
+				fieldConstraintsProfile = minor >= 6;
+				tablesProfile = minor >= 5;
+				datesProfile = minor >= 4;
+				localsProfile = minor >= 3;
+				recordsProfile = minor >= 2;
+				expressions = minor >= 1;
+				var expected = CAPABILITIES.subList(0, minor + 1);
+				Set<String> capabilities = new HashSet<>();
+				for (int i = 0; i < artifact.getRequiredCapabilitiesCount(); i++) {
+					String capability = artifact.getRequiredCapabilities(i);
+					String path = "artifact.required_capabilities[" + i + "]";
+					check(expected.contains(capability), UNSUPPORTED_CAPABILITY, path,
+							"Required capability is not supported.");
+					check(capabilities.add(capability), INVALID_HEADER, path, "Duplicate required capability.");
+				}
+				check(capabilities.contains(SCALAR_CAPABILITY), INVALID_HEADER, "artifact.required_capabilities",
+						"The scalar capability must be declared.");
+				check(artifact.getRequiredCapabilitiesList().equals(expected), INVALID_HEADER,
+						"artifact.required_capabilities", "Exact ordered profile capabilities are required.");
 			}
-			check(capabilities.contains(SCALAR_CAPABILITY), INVALID_HEADER, "artifact.required_capabilities",
-					"The scalar capability must be declared.");
-			check(artifact.getRequiredCapabilitiesList().equals(expected), INVALID_HEADER,
-					"artifact.required_capabilities", "Exact ordered profile capabilities are required.");
 			check(artifact.getModelsCount() > 0, INVALID_HEADER, "artifact.models", "A model is required.");
 			check(artifact.getModelsCount() <= limits.maxModels(), LIMIT_EXCEEDED, "artifact.models",
 					"Model budget exceeded.");

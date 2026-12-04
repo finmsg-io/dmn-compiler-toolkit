@@ -19,7 +19,8 @@ class DmnIrDateParityTest {
 				"2000-02-29", "2024-02-29", "9999-12-31", "10000-01-01", "999999999-12-31")) {
 			var source = scalar("date(&quot;" + date + "&quot;)", "");
 			var verified = new DmnIrScalarProducer().produce(source);
-			assertEquals(4, verified.artifact().getSchemaVersion().getMinor());
+			assertEquals(1, verified.artifact().getSchemaVersion().getMajor());
+			assertEquals(0, verified.artifact().getSchemaVersion().getMinor());
 			var value = verified.artifact().getModels(0).getDecisions(0).getExpression().getLiteral().getDateValue();
 			var expected = LocalDate.of(value.getYear(), value.getMonth(), value.getDay());
 			assertEquals(expected,
