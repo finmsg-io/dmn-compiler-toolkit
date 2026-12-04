@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Intentionally standalone (no parent POM): third-party DMN engine dependencies
+       must never enter the core dmn-compiler-toolkit Maven reactor. -->
+  <groupId>io.finmsg.dmn.benchmarks</groupId>
+  <artifactId>dmn-cross-provider-benchmarks</artifactId>
+  <version>1.4.0-SNAPSHOT</version>
+  <name>DMN Cross-Provider Comparative Benchmarks (Isolated)</name>
+  <description>Parity-gated comparative benchmark harness comparing DMN Compiler Toolkit against Apache KIE/Drools, FINOS Fluxnova, Camunda, and Goldman Sachs jDMN across Small (Traffic Violation), Medium (KIE abigone), and Big (OMG Chapter 11) DMN 1.3 workloads.</description>
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <dmn.toolkit.version>1.3.0</dmn.toolkit.version>
+    <!-- Pinned third-party DMN engine versions for R14-02 fairness contract -->
+    <kie.dmn.version>10.0.0</kie.dmn.version>
+    <fluxnova.dmn.version>1.0.0</fluxnova.dmn.version>
+    <camunda.dmn.version>7.22.0</camunda.dmn.version>
+    <jdmn.version>8.3.0</jdmn.version>
+    <junit.version>5.11.4</junit.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-benchmarks</artifactId>
+      <version>${dmn.toolkit.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <profiles>
+    <!-- Opt-in third-party provider profiles (require online Maven Central resolution) -->
+    <profile>
+      <id>kie</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.kie</groupId>
+          <artifactId>kie-dmn-core</artifactId>
+          <version>${kie.dmn.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>fluxnova</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.finos.fluxnova.bpm.dmn</groupId>
+          <artifactId>fluxnova-engine-dmn</artifactId>
+          <version>${fluxnova.dmn.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>camunda</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.camunda.bpm.dmn</groupId>
+          <artifactId>camunda-engine-dmn</artifactId>
+          <version>${camunda.dmn.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>jdmn</id>
+      <dependencies>
+        <dependency>
+          <groupId>com.gs.dmn</groupId>
+          <artifactId>dmn-core</artifactId>
+          <version>${jdmn.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
+</project>
