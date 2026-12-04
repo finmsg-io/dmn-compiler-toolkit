@@ -1,0 +1,68 @@
+{
+  "name": "dmn-decision-dsl",
+  "displayName": "DMN Decision DSL (.decision)",
+  "description": "Syntax highlighting, live compiler diagnostics, comment-safe formatting, completions, and Test Explorer for FinMsg .decision DMN models (backed by dmn-lsp).",
+  "version": "1.3.0-dev",
+  "publisher": "finmsg-io",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Testing"
+  ],
+  "activationEvents": [
+    "onLanguage:decision",
+    "workspaceContains:**/*.decision"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "decision",
+        "aliases": ["DMN Decision DSL", "decision"],
+        "extensions": [".decision"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "decision",
+        "scopeName": "source.decision",
+        "path": "./syntaxes/decision.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "dmn.runTests",
+        "title": "DMN: Run Inline Tests"
+      }
+    ],
+    "configuration": {
+      "title": "DMN Decision DSL",
+      "properties": {
+        "dmn.javaPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to a Java 25+ executable. Falls back to JAVA_HOME/bin/java, then PATH."
+        },
+        "dmn.serverJar": {
+          "type": "string",
+          "default": "",
+          "description": "Path to dmn-lsp-*-server.jar. If omitted, looks for dmn-lsp/target/dmn-lsp-*-server.jar in the workspace."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,9 +1,24 @@
 # Release 1.3.0 work package — Dependable authoring, artifact compatibility, and release verification
 
-Date: 2026-12-03. Status: active — `R13-00` and `R13-01` (`ADR-0027` accepted) complete; active slice is `R13-06a` (OMG DMN TCK update to 3,437 cases across all 7 engines).
+Date: 2026-12-04. Status: active — `R13-00`, `R13-01` (`ADR-0027`), `R13-06a` (3,437 TCK across all 7 backends), `R13-02` (DMNIR `v1.0` + canonical SHA-256 + Rust packaging), `R13-03` (`SourceSpan`/`FeelSourceMap` + CLI `--format json`), `R13-04` (comment-preserving formatter), and `R13-05` (`dmn-lsp` + `editors/vscode`) complete; next slice is `R13-06` (release verification, `P17.4`, `P19.1`, API/wire checks, benchmark baselines).
 Delivery owner: unassigned.
-Accepted representation architecture: [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0018](../../docs/architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) (Protobuf schema evolution), and [ADR-0025](../../docs/architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) (persistence boundary).
-Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26). No product version or code is changed by this planning document.
+Accepted representation architecture: [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), [ADR-0027](../../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) (DMNIR `v1` compatibility & canonical digest), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0018](../../docs/architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) (Protobuf schema evolution), and [ADR-0025](../../docs/architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) (persistence boundary).
+Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26).
+
+## Execution progress (`feature/release-1.3`)
+
+| Slice | Status | Commit | Key verified evidence |
+| --- | --- | --- | --- |
+| `R13-00` | Done | `6e1ec57` | Baseline inventory, CI verification, doc reconciliation (`SECURITY.md`, `docs/dmnir.md`, `docs/todos/index.md`) |
+| `R13-01` | Done | `c7d4ee1` | Accepted `ADR-0027` (DMNIR `v1` compatibility contract & canonical-wire SHA-256 digest) |
+| `R13-06a` | Done | `61adaa1` | Updated OMG DMN TCK to `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` (**3,437 cases**); **100.00%** across all 7 backends (`24,059/24,059`, `0` Spark fallback) + DMN 1.3/1.5/1.6 XML round-trip (`10,311/10,311`) |
+| `R13-02` | Done | `e8c7bfc`, `381c451` | DMNIR `v1.0` + legacy `1.2.0` `v0` reader compatibility, Java ↔ Rust canonical-wire SHA-256 parity (`GV-01`..`GV-06`, 4 retained `v0` fixtures), 172/172 `v1.0` `dmn-tck` artifacts, standalone Rust tarball (`tools/package_rust_generator.py`); Maven CI & Rust CI green |
+| `R13-03` | Done | `63e1126` | Immutable `SourceSpan`, `SourceLineIndex` (UTF-16 LSP ranges + non-BMP), `FeelSourceMap`, `DmnDslCli --format text\|json` + `sha256` + exit codes (`0`/`1`/`2`) |
+| `R13-04` | Done | `5e647ba` | Hidden-channel `LINE_COMMENT` / `BLOCK_COMMENT` capture + comment-preserving `DmnDslFormatter` with strict `format(format(x)) == format(x)` idempotence |
+| `R13-05` | Done | *(this commit)* | Pure-Java LSP 3.17 server (`dmn-lsp`, `dmn-lsp-*-server.jar`) with unsaved overlays, stale-version discard, diagnostics, comment-safe formatting, completions, `dmn.runTests` + bounded VS Code extension (`editors/vscode`) |
+| `R13-06` | Pending | — | External consumer smoke (`P17.4`), 3,437-case TCK regression ratchet (`P19.1`), API/wire checks, benchmark baselines |
+| `R13-07` | Pending | — | Bounded end-to-end adoption example (`IDEA-009` minimal slice) |
+| `R13-08` | Pending | — | Final `1.3.0` release verification, changelog, tag & release gate |
 
 ## 1. Outcome and release scope
 

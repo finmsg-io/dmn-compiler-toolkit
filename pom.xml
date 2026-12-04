@@ -61,6 +61,7 @@
         <module>dmn-generator-java</module>
         <module>dmn-generator-sparksql</module>
         <module>dmn-grpc</module>
+        <module>dmn-lsp</module>
         <module>dmn-smoke-test</module>
     </modules>
 

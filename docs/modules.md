@@ -17,6 +17,7 @@
 - [dmn-generator-java](#contents-section-9)
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-grpc](#contents-section-11)
+- [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
 - [Opt-in: dmn-tck-runner](#contents-section-13)
 - [Opt-in: dmn-benchmarks](#contents-section-14)
@@ -239,6 +240,12 @@ Provides pure native Spark / Databricks SQL query generation directly from Runti
 Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), and bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead.
 
 
+<a id="dmn-lsp"></a>
+## `dmn-lsp`
+
+Provides a pure-Java Language Server Protocol (LSP 3.17) server over stdio JSON-RPC 2.0 (`DmnLspServerMain`, packaged as `dmn-lsp-*-server.jar`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, and `DmnDslTestRunner`. Supports unsaved in-memory document overlays, versioned stale-result cancellation/discard, live compiler and DSL diagnostics with UTF-16 `SourceSpan` ranges, comment-preserving canonical formatting, bounded deterministic symbol/field/built-in completions, and inline `test` execution (`dmn.runTests`) powering the bounded VS Code extension in `editors/vscode`.
+
+
 <a id="contents-section-12"></a>
 ## `dmn-smoke-test`
 
@@ -252,7 +259,7 @@ Provides a conformance runner for OMG DMN Technology Compatibility Kit (TCK) tes
 `DmnToolkitTckEngine` decodes TCK test case definitions (`TckTestCaseReader`), feeds input values into `DmnCompiler` and `DmnRuntime` / `DmnJavaGenerator`, and asserts spec conformance across decision tables, expressions, and model relationships.
 
 Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) (`https://github.com/dmn-tck/tck.git`) as a submodule:
-- **Current executed set**: 3,407 cases across 151 deduplicated `.dmnir` / XML test models, evaluated across all 7 backends (23,849 passing backend outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (10,221 additional passing executions).
+- **Current executed set**: 3,437 cases across 172 deduplicated `.dmnir` `v1.0` / XML test models (revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), evaluated across all 7 backends (24,059 passing backend outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (10,311 additional passing executions).
 - **Accounting**: every terminal outcome is retained in the machine-readable report; only
   `PASSED` counts toward conformance. The authoritative revision and detailed evidence are
   maintained in the [TCK conformance record](tck-conformance.md).
@@ -283,11 +290,10 @@ Provides structured multi-file DMN model directory suites (`loan-approval`, `ord
 <a id="contents-section-16"></a>
 ## Standalone & Planned modules
 
-- **Implemented standalone crate (`dmn-generator-rust`)**: Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts without any JVM runtime dependency; verified at **3,407 / 3,407 (100.00%)** pinned official TCK cases and 63/63 unit/parity tests (`cargo test --locked --offline`).
+- **Implemented standalone crate (`dmn-generator-rust`)**: Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts (`v1.0` + legacy `v0`) without any JVM runtime dependency; verified at **3,437 / 3,437 (100.00%)** pinned official TCK cases, cross-language canonical-wire SHA-256 parity, and standalone offline tarball packaging (`tools/package_rust_generator.py`).
 - **Planned modules**:
 
 ```text
 dmn-generator-go
 dmn-generator-cpp
-dmn-lsp
 ```
