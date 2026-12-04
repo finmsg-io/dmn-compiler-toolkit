@@ -1,10 +1,24 @@
 # Release 1.4.0 work package — Native CLI distribution, comparative performance proof, and editor/operational maturity
 
-Date: 2026-12-04. Status: **ready to start `R14-00`** — `v1.3.0` (`5941084`, `main` at `ac4035a`) shipped with all mandatory `1.3.0` exit gates verified; `IDEA-021` and `IDEA-016` feasibility spikes begin in `R14-00`.
+Date: 2026-12-05. Status: **active (`feature/prep-rel-v1_4`)** — `R14-00` (baseline audit & reflection audit) and `R14-03` (`dmn-runtime` GraalVM reachability metadata) delivered; next slices are `R14-05` (VS Code / `dmn-lsp` Phase 2), `R14-06` (hardening: `FEEL-FUZZ-CI`, concurrency, coverage), `R14-01`/`R14-02` (cross-provider & Spark benchmarks), and `R14-04` (`dmnc` cross-OS native CLI in CI).
 Delivery owner: unassigned.
 Predecessor work package: [Release 1.3.0 work package](release-1.3-work-package.md) (complete).
 Accepted architecture references: [ADR-0010](../../docs/architecture/adr/adr-0010-multi-backend-architecture.md) (multi-backend), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0013](../../docs/architecture/adr/adr-0013-no-reflection-in-generated-code.md) (reflection-free generated code), [ADR-0017](../../docs/architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md) (minimal runtime boundary), [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), and [ADR-0027](../../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) (DMNIR `v1.0` compatibility & canonical-wire SHA-256 digest).
-Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `ac4035a`, 2026-12-04; 16 default reactor modules + 5 opt-in/standalone modules, 3,437/3,437 TCK cases across all 7 backends on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`).
+Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `9c04b98`, 2026-12-04; 16 default reactor modules + 5 opt-in/standalone modules, 3,437/3,437 TCK cases across all 7 backends on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`).
+
+## Execution progress (`feature/prep-rel-v1_4`)
+
+| Slice | Status | Commit | Key verified evidence |
+| --- | --- | --- | --- |
+| `R14-00` | Done | *(this commit)* | Verified `v1.3.0` baseline (`5941084`), audited `dmn-runtime` reflection (0 reflection in core FEEL/table/record/temporal evaluation; only opt-in `DmnRuntime.invokeExternalJava` gated by `ExternalJavaPolicy.denyAll()`), confirmed local host uses Zulu JDK 25.0.2 (GraalVM JDK 25 `native-image` builds run via GitHub Actions `graalvm/setup-graalvm`) |
+| `R14-03` | Done | *(this commit)* | Shipped `META-INF/native-image/io.finmsg.dmn/dmn-runtime/native-image.properties` & `reachability-metadata.json` + `NativeImageMetadataTest` in `dmn-runtime` |
+| `R14-05` | Pending | — | VS Code & `dmn-lsp` Phase 2: `textDocument/hover`, cross-file `textDocument/definition`, one-way DRG Mermaid/JSON preview, Command Palette actions |
+| `R14-06` | Pending | — | `FEEL-FUZZ-CI`, concurrency stress verification (`FOLLOW-UP`), measured `COVERAGE` floors, `HARD-02` disposition |
+| `R14-01` | Pending | — | Cross-provider benchmark methodology, parity oracle & 3-tier corpus (`IDEA-016`) |
+| `R14-02` | Pending | — | Full cross-provider benchmark execution & Spark batch/streaming comparative suite |
+| `R14-04` | Pending | — | Standalone native CLI (`dmnc`) 3-OS GraalVM CI build & JVM-CLI parity suite |
+| `R14-07` | Pending | — | Evidence-led `1.5.0` capability & topology decision review |
+| `R14-08` | Pending | — | Release `1.4.0` readiness, changelog, and publication gates |
 
 ## 1. Outcome and release scope
 

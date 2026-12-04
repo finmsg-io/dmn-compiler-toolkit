@@ -1,0 +1,22 @@
+{
+  "reflection": [
+    {
+      "type": "io.finmsg.dmn.runtime.ExternalJavaPolicy",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "io.finmsg.dmn.runtime.RuntimeContextValue",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "io.finmsg.dmn.runtime.RuntimeRangeValue",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    }
+  ],
+  "resources": [],
+  "bundles": [],
+  "jni": []
+}
