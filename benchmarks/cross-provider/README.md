@@ -31,3 +31,25 @@ mvn -o -Pbenchmarks -pl dmn-benchmarks -Dtest=CrossProviderParityOracleTest test
 cd benchmarks/cross-provider
 mvn -Pkie,fluxnova,camunda,jdmn test
 ```
+
+## Recorded Parity & Throughput Snapshot (2026-12-05, OpenJDK 25.0.2+10-LTS)
+
+Command: `mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn test` (seed `20261205`, 200 parity vectors per tier, 2,000 warmup + 10,000 measured single-threaded evaluations; Windows x86_64). Note: `goldmansachs-jdmn-10.2.0` is measured here in interpreter mode (AOT compiled jDMN and Standalone Rust `dmn-generator-rust` adapters will be added for full JMH comparison).
+
+| Tier | Engine | Category | Parity (200 vectors) | Throughput (ops/s) | Mean Latency (µs/op) |
+| --- | --- | --- | --- | ---: | ---: |
+| `small-traffic-violation` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **467,830** | **2.14** |
+| `small-traffic-violation` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 48,261 | 20.72 |
+| `small-traffic-violation` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 10,069 | 99.32 |
+| `small-traffic-violation` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | PASSED (200/200) | 2,479 | 403.37 |
+| `small-traffic-violation` | `finos-fluxnova-3.1.1` | INTERPRETER | PASSED (200/200) | 1,936 | 516.59 |
+| `medium-abigone` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **280,656** | **3.56** |
+| `medium-abigone` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 33,377 | 29.96 |
+| `medium-abigone` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 5,882 | 170.00 |
+| `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | PASSED (200/200) | 1,287 | 777.19 |
+| `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — |
+| `big-ch11-loan-origination` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **12,349** | **80.98** |
+| `big-ch11-loan-origination` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 11,972 | 83.53 |
+| `big-ch11-loan-origination` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 1,833 | 545.61 |
+| `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — |
+| `big-ch11-loan-origination` | `finos-fluxnova-3.1.1` | INTERPRETER | `UNSUPPORTED_CONSTRUCT` (DMN-02004, BKMs) | — | — |
