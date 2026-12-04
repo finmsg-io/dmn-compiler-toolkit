@@ -1,24 +1,26 @@
 # Release 1.4.0 work package — Native CLI distribution, comparative performance proof, and editor/operational maturity
 
-Date: 2026-12-03. Status: draft — contingent on `1.3.0` exit gates and parallel spike outcomes (`IDEA-021`, `IDEA-016`).
+Date: 2026-12-04. Status: **ready to start `R14-00`** — `v1.3.0` (`5941084`, `main` at `ac4035a`) shipped with all mandatory `1.3.0` exit gates verified; `IDEA-021` and `IDEA-016` feasibility spikes begin in `R14-00`.
 Delivery owner: unassigned.
-Predecessor work package: [Release 1.3.0 work package](release-1.3-work-package.md).
-Accepted architecture references: [ADR-0010](../../docs/architecture/adr/adr-0010-multi-backend-architecture.md) (multi-backend), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0013](../../docs/architecture/adr/adr-0013-no-reflection-in-generated-code.md) (reflection-free generated code), [ADR-0017](../../docs/architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md) (minimal runtime boundary), and [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR).
-No product version or code is changed by this planning document.
+Predecessor work package: [Release 1.3.0 work package](release-1.3-work-package.md) (complete).
+Accepted architecture references: [ADR-0010](../../docs/architecture/adr/adr-0010-multi-backend-architecture.md) (multi-backend), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0013](../../docs/architecture/adr/adr-0013-no-reflection-in-generated-code.md) (reflection-free generated code), [ADR-0017](../../docs/architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md) (minimal runtime boundary), [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), and [ADR-0027](../../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) (DMNIR `v1.0` compatibility & canonical-wire SHA-256 digest).
+Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `ac4035a`, 2026-12-04; 16 default reactor modules + 5 opt-in/standalone modules, 3,437/3,437 TCK cases across all 7 backends on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`).
 
 ## 1. Outcome and release scope
 
-Release 1.4.0 turns the stabilized `1.3.0` platform into a **broadly adoptable, independently benchmarked toolkit** by graduating the `1.3.0` parallel experiments (`IDEA-021` native CLI and `IDEA-016` comparative benchmarks), enriching the VS Code authoring workflow, and closing remaining operational hardening items—while keeping new execution backends and repository splitting behind an explicit evidence-based decision gate for `1.5.0`.
+Release 1.4.0 turns the stabilized `1.3.0` platform into a **broadly adoptable, independently benchmarked toolkit** by executing and graduating `IDEA-021` (native CLI) and `IDEA-016` (comparative benchmarks), enriching the VS Code authoring workflow, and closing remaining operational hardening items—while keeping new execution backends and repository splitting behind an explicit evidence-based decision gate for `1.5.0`.
 
 **Release story:** *"Install a zero-JDK `dmnc` CLI or VS Code extension, navigate multi-file decision graphs interactively, and back architectural decisions with reproducible cross-provider and Spark benchmarks."*
 
-### Entry gates from `1.3.0`
+### Entry gates from `1.3.0` (verified 2026-12-04)
 
-`1.4.0` implementation must not begin on dependent tracks until these `1.3.0` gates are met:
-- DMNIR `v1` wire compatibility contract and canonical-wire SHA-256 digest are frozen and verified in both Java and Rust (`R13-02`).
-- Bounded VS Code extension + `dmn-lsp` MVP with comment-preserving formatting and full `SourceSpan` diagnostics is shipped (`R13-05`).
-- Clean external-consumer smoke tests (`P17.4`) and the 7-backend TCK regression ratchet (`P19.1`) are active in CI (`R13-06`).
-- Parallel `1.3.0` feasibility notes exist for `IDEA-021` (single-OS native CLI buildability & startup measurements) and `IDEA-016` (initial 2-provider parity harness).
+| Entry gate | Status | Verified `1.3.0` evidence |
+| --- | --- | --- |
+| DMNIR `v1.0` contract, retained `1.2.0` `v0` compatibility & Java ↔ Rust canonical SHA-256 (`R13-02`) | **Met** | `ADR-0027`, `GV-01`..`GV-06`, 4 retained `v0` fixtures, `tools/package_rust_generator.py --verify --offline` (`e8c7bfc`, `381c451`) |
+| Bounded `dmn-lsp` + `editors/vscode` MVP, UTF-16 `SourceSpan`s & comment-safe formatting (`R13-03`..`R13-05`) | **Met** | `dmn-lsp` (`DmnLspServerTest`), `editors/vscode`, `DmnDslCommentFormatterTest`, `DmnDslSpanAndCliJsonTest` (`63e1126`, `5e647ba`, `9850a94`) |
+| 3,437-case 7-backend TCK parity, `P19.1` ratchet, `P17.4` external consumer smoke, API/wire gate & JMH baseline (`R13-06a`, `R13-06`) | **Met** | `tools/verify_tck_ratchet.py`, `tools/verify_external_consumer.py`, `tools/verify_api_and_wire_compat.py`, `docs/assets/jmh-baseline-1.3.json` (`61adaa1`, `5d7c3f0`) |
+| End-to-end Data Quality adoption example, slimmed Maven Central bundle (`~14 MB`), User/Developer Manuals & `v1.3.0` release (`R13-07`, `R13-08`) | **Met** | `examples/data-quality-adoption/`, `tools/verify_adoption_example.py`, `docs/guides/user-manual.md`, `v1.3.0` tagged on `5941084` (`4ef38b0`, `d0b949b`, `c9f9838`, `e124694`) |
+| Feasibility spikes for `IDEA-021` (single-OS native CLI) & `IDEA-016` (initial 2-provider parity harness) | **Kickoff in `R14-00`** | Intentionally deferred from `1.3.0` critical path; execute first in `R14-00` to confirm `1.4.0` scope lock |
 
 ### Mandatory outcomes
 
@@ -33,9 +35,10 @@ Release 1.4.0 turns the stabilized `1.3.0` platform into a **broadly adoptable, 
 3. **VS Code & LSP Phase 2 ergonomics (`IDEA-015` follow-on):**
    - Add hover type/signature information, cross-file go-to-definition (`import` aliases, BKMs, types, decisions), read-only one-way DRG preview (Mermaid/SVG with click-to-navigate back to `.decision` source), and Command Palette actions (`Compile DMNIR v1`, `Export DMN 1.6 XML`).
    - Preserve strict one-way authority: `.decision` remains the sole editable source; no graphical XML editing or round-trip synchronization.
-4. **Operational and security hardening (`docs/todos/index.md` closure):**
+4. **Operational, security, and developer-velocity hardening (`docs/todos/index.md` closure):**
    - Add continuous bounded-budget FEEL grammar fuzzing in CI (`FEEL-FUZZ-CI`).
    - Enforce measured JaCoCo coverage baselines (`COVERAGE`) and close open concurrency/deployment-boundary investigations (`FOLLOW-UP`) and `HARD-02` legacy Spark timeout validation.
+   - Optionally evaluate the build/TCK acceleration candidates recorded in `docs/todos/index.md` (shared pre-compiled `dmn-rust-runtime` crate, cached typed-gRPC `protoc`/`javac` outputs, batched multi-row Spark SQL TCK queries).
 5. **Evidence-led `1.5.0` capability & topology decision gate (`R14-07`):**
    - Review `1.3.0`/`1.4.0` adopter feedback, DMNIR `v1` independent consumption, and benchmark evidence to issue explicit go/no-go ADRs for `1.5.0`: next target backend (`IDEA-011` Flink SQL vs. `IDEA-012` KQL vs. `IDEA-010` Wasm/Go/C++), `IDEA-018` ONNX, `IDEA-014` supported MCP server, and `IDEA-017` repository modularization.
 
@@ -180,11 +183,11 @@ flowchart TD
 
 ## 7. Verification and release gates
 
-- **Maven & TCK:** `C:\10-tools\apache-maven-3.9.12\bin\mvn.cmd -Pformat verify`, 7-backend TCK regression ratchet (`P19.1`), external-consumer smoke tests (`P17.4`), and Java/Protobuf compatibility checks.
+- **Maven & TCK:** `C:\10-tools\apache-maven-3.9.12\bin\mvn.cmd -Pformat verify`, 3,437-case 7-backend TCK regression ratchet (`python tools/verify_tck_ratchet.py`), clean external-consumer smoke tests (`python tools/verify_external_consumer.py --with-rust`), Java/Protobuf API & wire compatibility (`python tools/verify_api_and_wire_compat.py`), and end-to-end Java ↔ Rust adoption parity (`python tools/verify_adoption_example.py`).
 - **Native Image CI:** Automated `native-image` builds on Linux, macOS, and Windows runners with parity assertions against the JVM CLI and checksum verification.
 - **Benchmarks:** Isolated execution on documented hardware/OS with pinned engine versions, full parity-oracle logs, and reproducible invocation scripts checked into the benchmark suite.
-- **VS Code / LSP:** Automated LSP integration tests + VSIX packaging verification.
-- **Documentation & repo hygiene:** `python tools/verify_documentation.py`, `mkdocs build --strict`, `pytest tools/tests`, and `git diff --check`.
+- **VS Code / LSP:** Automated LSP integration tests (`DmnLspServerTest`) + VSIX packaging verification.
+- **Documentation & repo hygiene:** `python tools/verify_documentation.py`, `mkdocs build --strict`, `python -m unittest discover -s tools/tests -v`, `python tools/verify_release.py --tag v1.4.0`, and `git diff --check`.
 - **Claim discipline:** Every published benchmark figure, native startup time, or memory RSS figure must link to its exact command, revision, environment, and raw output. External publication requires explicit authorization under `prompts/details/guardrails.md`.
 
 ---
@@ -215,4 +218,4 @@ Only if capacity permits and **strictly off the `1.4.0` critical path**, one cus
 
 Read `prompts/actual-task.md`, `prompts/generall-prompt.md`, `prompts/details/guardrails.md`, [Release 1.3.0 work package](release-1.3-work-package.md), and this work package (`prompts/details/release-1.4-work-package.md`).
 
-Do not start `1.4.0` implementation until `1.3.0` exit gates (`R13-02`, `R13-05`, `R13-06`, `R13-08`) are met. Begin with **`R14-00`** to review the `1.3.0` parallel spike evidence (`IDEA-021` native CLI feasibility and `IDEA-016` 2-provider benchmark harness) and confirm the `1.4.0` scope lock. Enforce the parity oracle before publishing any benchmark numbers, keep `dmn-grpc-native`, new execution backends, and `IDEA-017` repository splitting out of mandatory `1.4.0` scope, and do not publish externally without explicit authorization.
+All mandatory `1.3.0` exit gates (`R13-00` through `R13-08`, `v1.3.0` on `5941084`) are complete. Cut a `feature/release-1.4` branch from `main` and begin with **`R14-00`** to run and record the `IDEA-021` (single-OS native CLI feasibility) and `IDEA-016` (initial 2-provider benchmark parity harness) spikes and confirm the `1.4.0` scope lock. Enforce the parity oracle before publishing any benchmark numbers, keep `dmn-grpc-native`, new execution backends, and `IDEA-017` repository splitting out of mandatory `1.4.0` scope, and do not publish externally without explicit authorization.
