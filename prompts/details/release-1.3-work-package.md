@@ -1,6 +1,6 @@
 # Release 1.3.0 work package — Dependable authoring, artifact compatibility, and release verification
 
-Date: 2026-12-04. Status: active — `R13-00` through `R13-07` complete (`R13-00`, `R13-01`, `R13-06a`, `R13-02`, `R13-03`, `R13-04`, `R13-05`, `R13-06`, `R13-07`); final slice is `R13-08` (release `1.3.0` readiness, changelog, and publication gates).
+Date: 2026-12-04. Status: **READY FOR RELEASE** — all slices `R13-00` through `R13-08` complete on `feature/release-1.3`; external publication (tag push, Maven Central, GitHub Releases, VS Code Marketplace) awaits explicit user authorization.
 Delivery owner: unassigned.
 Accepted representation architecture: [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), [ADR-0027](../../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) (DMNIR `v1` compatibility & canonical digest), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0018](../../docs/architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) (Protobuf schema evolution), and [ADR-0025](../../docs/architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) (persistence boundary).
 Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26).
@@ -17,8 +17,8 @@ Observed toolkit baseline: `v1.2.0` (`c7091ce`, 2026-11-26).
 | `R13-04` | Done | `5e647ba` | Hidden-channel `LINE_COMMENT` / `BLOCK_COMMENT` capture + comment-preserving `DmnDslFormatter` with strict `format(format(x)) == format(x)` idempotence |
 | `R13-05` | Done | `9850a94` | Pure-Java LSP 3.17 server (`dmn-lsp`, `dmn-lsp-*-server.jar`) with unsaved overlays, stale-version discard, diagnostics, comment-safe formatting, completions, `dmn.runTests` + bounded VS Code extension (`editors/vscode`) |
 | `R13-06` | Done | `5d7c3f0` | `P19.1` 3,437-case TCK ratchet (`tools/verify_tck_ratchet.py`, `docs/assets/tck-ratchet-baseline-3437.json`), `P17.4` clean external Maven + CLI + Rust consumer smoke (`tools/verify_external_consumer.py`), Java public API & Protobuf wire gate (`tools/verify_api_and_wire_compat.py`, `docs/assets/api-baseline-1.3.json`), and reproducible JMH baseline (`docs/assets/jmh-baseline-1.3.json`) |
-| `R13-07` | Done | *(this commit)* | Bounded Data Quality adoption example (`examples/data-quality-adoption/`: `dq-library.decision` + `payment-quality-check.decision`), `DataQualityAdoptionExampleTest` (comment-safe formatting, 3 inline tests, DMNIR `v1.0`, DMN 1.6 XML round-trip), and `tools/verify_adoption_example.py` (Java ↔ Rust SHA-256 & execution parity) |
-| `R13-08` | Pending | — | Final `1.3.0` release verification, changelog, tag & release gate |
+| `R13-07` | Done | `4ef38b0` | Bounded Data Quality adoption example (`examples/data-quality-adoption/`: `dq-library.decision` + `payment-quality-check.decision`), `DataQualityAdoptionExampleTest` (comment-safe formatting, 3 inline tests, DMNIR `v1.0`, DMN 1.6 XML round-trip), and `tools/verify_adoption_example.py` (Java ↔ Rust SHA-256 & execution parity) |
+| `R13-08` | Done | *(this commit)* | Release `1.3.0` readiness: reactor + Rust + VS Code bumped to `1.3.0`, `CHANGELOG.md` updated, `--no-fonts` Central bundle slimming (`d0b949b`), User/Developer Manuals + all module READMEs (`c9f9838`), `verify_release.py --tag v1.3.0`, full reactor `mvn -o -Pformat verify`, Rust `cargo test --locked --offline`, TCK ratchet, API/wire gate, and docs/MkDocs strict verified |
 
 ## 1. Outcome and release scope
 
