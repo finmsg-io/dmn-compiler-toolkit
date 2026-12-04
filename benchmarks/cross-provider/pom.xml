@@ -17,10 +17,10 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <dmn.toolkit.version>1.3.0</dmn.toolkit.version>
     <!-- Pinned third-party DMN engine versions for R14-02 fairness contract -->
-    <kie.dmn.version>10.0.0</kie.dmn.version>
-    <fluxnova.dmn.version>1.0.0</fluxnova.dmn.version>
-    <camunda.dmn.version>7.22.0</camunda.dmn.version>
-    <jdmn.version>8.3.0</jdmn.version>
+    <kie.dmn.version>10.2.0</kie.dmn.version>
+    <fluxnova.dmn.version>3.1.1</fluxnova.dmn.version>
+    <camunda.dmn.version>7.24.0</camunda.dmn.version>
+    <jdmn.version>10.2.0</jdmn.version>
     <junit.version>5.11.4</junit.version>
   </properties>
 
@@ -74,8 +74,8 @@
       <id>jdmn</id>
       <dependencies>
         <dependency>
-          <groupId>com.gs.dmn</groupId>
-          <artifactId>dmn-core</artifactId>
+          <groupId>com.goldmansachs.jdmn</groupId>
+          <artifactId>jdmn-core</artifactId>
           <version>${jdmn.version}</version>
         </dependency>
       </dependencies>
