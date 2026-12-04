@@ -1,0 +1,96 @@
+# Standalone Rust Generator (`dmn-generator-rust`) Guide
+
+`dmn-generator-rust` is a standalone, zero-JVM Rust 2024 crate that verifies portable `.dmnir` artifacts, computes canonical-wire SHA-256 digests identical to Java (`dmn-ir-codec`), and generates self-contained, zero-dependency Rust source code (`generated-dmn`) verified at **3,437 / 3,437 (100.00%)** on the pinned official OMG DMN TCK.
+
+---
+
+## 1. User Guide: Installing & Consuming `dmn-generator-rust`
+
+### From a Release Tarball (Outside the Monorepo)
+
+The toolkit packages a self-contained source distribution tarball (`dmn-generator-rust-<version>.tar.gz` + `.sha256`):
+
+```bash
+# Build and verify the standalone distribution tarball from this repository
+python tools/package_rust_generator.py --verify --offline
+
+# Extract and build in any clean external directory
+tar -xzf dmn-generator-rust-1.3.0.tar.gz
+cd dmn-generator-rust-1.3.0
+cargo build --release --locked
+```
+
+### CLI Usage
+
+```bash
+# 1. Compute canonical-wire SHA-256 digest (bit-for-bit identical to Java DmnIrCanonicalizer)
+./target/release/dmn-generator-rust --sha256 payment-quality-check.dmnir
+# Output: sha256:54b24134c80f2477da5d7db5965b81aab034a1fd186937862db5c7eb577e2095
+
+# 2. Generate a standalone zero-dependency Rust crate from a verified .dmnir artifact
+./target/release/dmn-generator-rust payment-quality-check.dmnir ./generated-dmn
+```
+
+### Calling the Generated Rust Crate
+
+The generated crate (`generated-dmn`) has **zero external Cargo dependencies** and exposes `evaluate(&BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str>`:
+
+```rust
+use generated_dmn::{evaluate, Value};
+use std::collections::BTreeMap;
+
+const NS: &str = "urn:finmsg:examples:payment-quality";
+
+fn main() {
+    let mut payment = BTreeMap::new();
+    payment.insert("Reference".to_string(), Value::Text("PAY-2026-0001".into()));
+    payment.insert("Currency".to_string(), Value::Text("EUR".into()));
+    payment.insert("Amount".to_string(), Value::Number { coefficient: "2500".into(), scale: 0 });
+    payment.insert("DebtorIban".to_string(), Value::Text("DE89370400440532013000".into()));
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert((NS, "input_Payment"), Value::Record(payment));
+
+    let outputs = evaluate(&inputs).expect("evaluation succeeds");
+    println!("QualityScore: {:?}", outputs.get(&(NS, "decision_QualityScore")));
+    println!("ReleaseDecision: {:?}", outputs.get(&(NS, "decision_ReleaseDecision")));
+}
+```
+
+---
+
+## 2. DMNIR `v1.0` & Retained `1.2.0` `v0` Compatibility
+
+Per [ADR-0027](../architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md):
+
+- **Accepted schemas:** `v1.0` (`semantics_version = "finmsg-dmnir/1"`, `required_capabilities = ["dmnir.v1"]`) and retained `1.2.0` `v0` (`0.0`–`0.11`) artifacts.
+- **Fail-closed verification:** Oversized payloads, excessive nesting depth, unknown required capabilities, or unsupported major versions fail deterministically before any code generation occurs.
+- **Canonical wire digest:** `wire::canonicalize_wire` orders Protobuf fields in strict ascending tag order (matching `protobuf-java` and ADR-0027 §4.2), ensuring bit-for-bit identical canonical bytes and SHA-256 digests between Java and Rust across all golden vectors (`GV-01`..`GV-06` and retained `1.2.0` `v0` fixtures).
+
+---
+
+## 3. Developer Guide: Crate Architecture & Testing
+
+### Source Modules (`dmn-generator-rust/src/`)
+
+| File | Responsibility |
+| --- | --- |
+| `wire.rs` | Bounded Protobuf wire decoding and ascending-tag `canonicalize_wire` |
+| `canonical.rs` | Canonicalization and pure-Rust SHA-256 digest computation (zero external crypto crates) |
+| `model.rs` | Verified DMNIR AST, `v1.0` + legacy `v0` capability/version enforcement |
+| `bounds.rs`, `types.rs`, `tables.rs`, `bkms.rs`, `closures.rs`, `constraints.rs` | Semantic graph verification and Rust code emission |
+| `decimal.rs`, `date.rs`, `power.rs`, `generated_*.rs.txt` | Exact decimal/temporal/FEEL runtime embedded into generated crates |
+
+### Running Tests and End-to-End Parity Verification
+
+```bash
+# Unit tests + cross-language golden-vector SHA-256 parity tests
+cd dmn-generator-rust
+cargo test --locked --offline
+
+# End-to-end Java ↔ Rust adoption example parity
+python tools/verify_adoption_example.py --offline
+
+# Standalone tarball packaging & clean external-directory verification
+python tools/package_rust_generator.py --verify --offline
+```

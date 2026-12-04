@@ -96,17 +96,17 @@ records the cause, retained diagnostics and final typed rerun.
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
 | `dmn-protobuf` | Semantic model and bindings | [Module scope](dmn-protobuf.md) |
-| `dmn-ir-protobuf` | Portable structured DMNIR schema (`v1.0` + legacy `v0` `0.0`–`0.11`) | `R13-02` delivered (`ADR-0027`); release API/wire compatibility checks (`R13-06`) |
-| `dmn-ir-codec` | Bounded wire decoding, canonical-wire SHA-256, and semantic verification | `R13-02` delivered (golden vectors `GV-01`..`GV-06` + retained `1.2.0` `v0` fixtures) |
+| `dmn-ir-protobuf` | Portable structured DMNIR schema (`v1.0` + legacy `v0` `0.0`–`0.11`) | [Module scope](dmn-ir-protobuf.md); `R13-02` & `R13-06` delivered |
+| `dmn-ir-codec` | Bounded wire decoding, canonical-wire SHA-256, and semantic verification | [Module scope](dmn-ir-codec.md); `R13-02` golden vectors `GV-01`..`GV-06` |
 | `dmn-frontend-xml` | Supported-subset reader/writer | [Deferred model scope](dmn-frontend-xml.md) |
-| `dmn-frontend-dsl` | ANTLR4 `.decision` DSL parser, UTF-16 `SourceSpan` / `FeelSourceMap`, comment-preserving formatter, and lowerer | `R13-03` & `R13-04` delivered; end-to-end adoption example (`R13-07`) |
+| `dmn-frontend-dsl` | ANTLR4 `.decision` DSL parser, UTF-16 `SourceSpan` / `FeelSourceMap`, comment-preserving formatter, and lowerer | [Module scope](dmn-frontend-dsl.md); `R13-03`, `R13-04`, `R13-07` delivered |
 | `dmn-feel-parser` | FEEL parsing and bounded hostile-input tests | [Continuous fuzzing](dmn-feel-parser.md) |
 | `dmn-semantic-analysis` | Semantic validation | [Module scope](dmn-semantic-analysis.md); rejection audit above |
 | `dmn-runtime-ir` | Runtime IR contracts and lowering | [Future P20 dependency](dmn-runtime-ir.md) |
 | `dmn-runtime` | Process-local interpreter | [Module scope](dmn-runtime.md); HARD-01 and concurrency follow-up above |
 | `dmn-optimizer` | Optimization passes | [Module scope](dmn-optimizer.md); external-call policy must cover folding |
 | `dmn-compiler` | Compilation facade, DMNIR producer/exporter, and CLI (`--format text\|json`, `sha256`) | [P20 proposal owner](dmn-compiler.md); `R13-03` CLI diagnostics delivered |
-| `dmn-lsp` | Pure-Java LSP 3.17 server (`dmn-lsp-*-server.jar`) + bounded VS Code extension (`editors/vscode`) | `R13-05` delivered; end-to-end adoption example (`R13-07`) |
+| `dmn-lsp` | Pure-Java LSP 3.17 server (`dmn-lsp-*-server.jar`) + bounded VS Code extension (`editors/vscode`) | [Module scope](dmn-lsp.md); `R13-05` & `R13-07` delivered |
 | `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 verified |
 | `dmn-generator-sparksql` | Generator, hybrid bridge and native executable-TCK milestone | [Current scope and extensions](dmn-generator-sparksql.md) |
 | `dmn-grpc` | Contract, adapter generation and integration tests | [Module scope](dmn-grpc.md); deployment responsibility investigation above |
@@ -118,7 +118,7 @@ records the cause, retained diagnostics and final typed rerun.
 | --- | --- | --- |
 | `dmn-tck` | Pre-compiled `v1.0` `.dmnir` TCK archive (172 artifacts, 3,437 cases) | `R13-06a` & `R13-02` delivered (retained `1.2.0` `v0` fixtures under `dmn-ir-codec`) |
 | `dmn-tck-runner` | Official runner and accounting (3,437/3,437 across all 7 backends) | [Ratchet, timeout and rejection work](dmn-tck-runner.md) (`R13-06` / `P19.1`) |
-| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,437/3,437 TCK), `v1` SHA-256 parity, and offline tarball packager | `R13-02` delivered; external consumer smoke verification (`R13-06`) |
+| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,437/3,437 TCK), `v1` SHA-256 parity, and offline tarball packager | [Module scope](dmn-generator-rust.md); `R13-02`, `R13-06`, `R13-07` delivered |
 | `dmn-benchmarks` | Benchmark suite and summarization | [CI monitoring](dmn-benchmarks.md) |
 | `dmn-models` | Sample models and streaming ingestion helpers | [Module scope](dmn-models.md) |
 

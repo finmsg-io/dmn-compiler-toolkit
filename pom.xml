@@ -401,6 +401,9 @@
                         <configuration>
                             <doclint>none</doclint>
                             <quiet>true</quiet>
+                            <additionalOptions>
+                                <additionalOption>--no-fonts</additionalOption>
+                            </additionalOptions>
                         </configuration>
                         <executions>
                             <execution>
