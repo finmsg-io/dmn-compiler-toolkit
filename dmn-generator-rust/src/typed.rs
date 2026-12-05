@@ -2,7 +2,7 @@ use super::*;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum TKind {
+pub(super) enum TKind {
     Null,
     Bool,
     Num,
@@ -808,7 +808,7 @@ pub(super) fn try_generate<'a>(
 
     let mut used_in = HashSet::new();
     let mut input_fields = BTreeMap::new();
-    let mut input_list = Vec::new();
+    let mut input_list: Vec<(&'a str, String, TKind)> = Vec::new();
     let mut inputs_need_lt = false;
     for (&k, decl) in declarations {
         if decl.decision.is_none() {
@@ -819,13 +819,13 @@ pub(super) fn try_generate<'a>(
             let raw = input_name_lookup.get(&k).copied().unwrap_or(k.1);
             let ident = unique_ident(raw, &mut used_in);
             input_fields.insert(k, (ident.clone(), kind));
-            input_list.push((ident, kind));
+            input_list.push((raw, ident, kind));
         }
     }
 
     // Emit each decision in topological order
     let mut used_out = HashSet::new();
-    let mut decision_entries: Vec<(Key<'a>, usize, String, TKind, String, Vec<Key<'a>>)> = Vec::new();
+    let mut decision_entries: Vec<(Key<'a>, usize, &'a str, String, TKind, String, Vec<Key<'a>>)> = Vec::new();
     let mut outputs_need_lt = false;
     let mut serial = 0usize;
     for reference in &artifact.evaluation_order {
@@ -864,7 +864,7 @@ pub(super) fn try_generate<'a>(
             return None;
         }
         let deps: Vec<Key<'a>> = dec.dependencies.iter().map(key).collect();
-        decision_entries.push((k, slots[&k], ident, dkind, emitted.code, deps));
+        decision_entries.push((k, slots[&k], raw_name, ident, dkind, emitted.code, deps));
     }
 
     let mut out = String::new();
@@ -884,14 +884,14 @@ pub(super) fn try_generate<'a>(
     // Emit Inputs & Outputs structs
     let in_lt = if inputs_need_lt { "<'a>" } else { "" };
     writeln!(out, "    #[derive(Clone, Copy, Debug, Default)]\n    pub struct Inputs{in_lt} {{").unwrap();
-    for (fname, fkind) in &input_list {
+    for (_, fname, fkind) in &input_list {
         writeln!(out, "        pub {fname}: {},", rust_type(*fkind, &rec_lt)).unwrap();
     }
     out.push_str("    }\n");
 
     let out_lt = if outputs_need_lt { "<'a>" } else { "" };
     writeln!(out, "    #[derive(Clone, Copy, Debug, Default)]\n    pub struct Outputs{out_lt} {{").unwrap();
-    for (_, _, dname, dkind, _, _) in &decision_entries {
+    for (_, _, _, dname, dkind, _, _) in &decision_entries {
         writeln!(out, "        pub {dname}: {},", rust_type(*dkind, &rec_lt)).unwrap();
     }
     out.push_str("    }\n");
@@ -899,11 +899,11 @@ pub(super) fn try_generate<'a>(
     // Emit full evaluate()
     let fn_lt = if inputs_need_lt || outputs_need_lt { "<'a>" } else { "" };
     writeln!(out, "    #[inline]\n    pub fn evaluate{fn_lt}(inputs: &Inputs{in_lt}) -> Outputs{out_lt} {{").unwrap();
-    for (_, slot, _, _, code, _) in &decision_entries {
+    for (_, slot, _, _, _, code, _) in &decision_entries {
         writeln!(out, "        let v{slot} = {code};").unwrap();
     }
     out.push_str("        Outputs {\n");
-    for (_, slot, dname, _, _, _) in &decision_entries {
+    for (_, slot, _, dname, _, _, _) in &decision_entries {
         writeln!(out, "            {dname}: v{slot},").unwrap();
     }
     out.push_str("        }\n    }\n");
@@ -921,12 +921,12 @@ pub(super) fn try_generate<'a>(
         .enumerate()
         .map(|(i, e)| (e.0, i))
         .collect();
-    for (target_idx, (_, target_slot, target_name, target_kind, _, _)) in decision_entries.iter().enumerate() {
+    for (target_idx, (_, target_slot, _, target_name, target_kind, _, _)) in decision_entries.iter().enumerate() {
         let mut needed = HashSet::new();
         let mut stack = vec![target_idx];
         while let Some(cur) = stack.pop() {
             if needed.insert(cur) {
-                for dep_k in &decision_entries[cur].5 {
+                for dep_k in &decision_entries[cur].6 {
                     if let Some(&dep_idx) = dep_map.get(dep_k) {
                         stack.push(dep_idx);
                     }
@@ -941,7 +941,7 @@ pub(super) fn try_generate<'a>(
             rust_type(*target_kind, &rec_lt)
         )
         .unwrap();
-        for (i, (_, slot, _, _, code, _)) in decision_entries.iter().enumerate() {
+        for (i, (_, slot, _, _, _, code, _)) in decision_entries.iter().enumerate() {
             if needed.contains(&i) {
                 writeln!(out, "        let v{slot} = {code};").unwrap();
             }
@@ -956,6 +956,19 @@ pub(super) fn try_generate<'a>(
     }
 
     out.push_str("}\n");
+
+    let arrow_decisions: Vec<(&str, String, TKind)> = decision_entries
+        .iter()
+        .map(|(_, _, raw, ident, kind, _, _)| (*raw, ident.clone(), *kind))
+        .collect();
+    out.push_str(&super::arrow_ffi::generate_arrow_ffi(
+        &rec_field_names,
+        &rec_lt,
+        &input_list,
+        inputs_need_lt,
+        &arrow_decisions,
+        outputs_need_lt,
+    ));
     Some(out)
 }
 

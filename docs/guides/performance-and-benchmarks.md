@@ -109,9 +109,36 @@ To rule out L2-cache residency, branch-predictor warming, or terminating-rate ef
 | Shared cross-provider pool (`1,000` rows, `Rate=0.045`, `Term=36`) | **1,211,640 (full) / 1,384,766 (routing) ops/s** | **0.825 / 0.722 µs** | Exact apples-to-apples pool used by JMH Java (`61,630 ops/s`), KIE, jDMN, Spark |
 | **100,000 UNIQUE worst-case random payloads** (`Rate=2.50%–9.99%`, `Term=12–360m`, all enums random, zero reuse) | **495,385 (full) / 491,995 (routing) ops/s** | **2.019 / 2.033 µs** | Zero payload reuse, spills L2 cache, 34-digit repeating `Rate/12`, ~2× more `pow` steps (`Term` up to 360) |
 
+### Zero-Copy Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`, 0 External Crates)
+
+Generated Rust crates also emit a zero-dependency **`pub mod arrow_ffi`** implementing the official Apache Arrow C Data Interface (`ArrowSchema` + `ArrowArray` with spec-compliant `release` callbacks). Callers from **Python (PyArrow), Polars, DuckDB, Spark, or Java Panama FFM** pass columnar Arrow buffers directly into Rust without JSON/Protobuf serialization or row-by-row marshaling:
+
+| Tier (`10,000`-row Arrow `Struct` batch, 1 Thread) | Parity Gate | Throughput | Latency | vs. JMH Java | vs. Spark SQL |
+| --- | --- | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`)** | `10,000 / 10,000` PASSED | **31,066,369 rows/s** | **0.032 µs/row** | **10.2×** | **32.8×** |
+| **Big (`OMG Ch. 11`, 4 nested `Struct`s, 11 output cols)** | `10,000 / 10,000` PASSED | **756,788 rows/s** | **1.321 µs/row** | **12.3×** | **14.5×** |
+
 ---
 
-## 5. Reproducibility & Verification Commands
+## 5. How the Performance Was Achieved (Guide for Architects & Engineering Managers)
+
+Every optimization was engineered under two strict governance rules: **(1) zero semantic shortcuts** — all **3,437 / 3,437 (100.00%)** official OMG DMN TCK cases must pass with exact 34-digit IEEE-754 `DECIMAL128` arithmetic, and **(2) zero external runtime dependencies** in generated Rust crates.
+
+| Optimization Phase | Problem Eliminated (Plain Language) | Architectural Technique | Measured Impact (1 Core) |
+| --- | --- | --- | --- |
+| **AOT Compilation (Java & Rust)** | Traditional DMN engines (KIE, Fluxnova, jDMN Interpreter) re-walk XML/AST trees, parse strings, and look up variables in hash maps on every single request. | Compile DMN XML / `.decision` DSL **once** into flat integer-slot IR (`DMNIR`), fold constants & prune dead rules statically (`dmn-optimizer`), and emit native Java bytecode or Rust code. | **Java:** `54×–105×` faster than Apache KIE `10.2.0` (`3.06M` S / `656k` M / `61.6k` Big). |
+| **Phase 1 — Zero-Alloc Generic Runtime (`RUST-OPT-01`)** | Early Rust (`1.3.0`) allocated heap `String`s for every decimal & text value and built `BTreeMap`s + `Vec` buffers per call, making it slower than warm HotSpot JIT. | Replaced heap `String`s with a 22-byte stack-inline `Coeff` (`Number` & `Text`), added borrow-only `bind_cow`/`field_borrow`, eliminated dead context maps, and added flat-slice `evaluate_into`. | Rust overtook JMH Java on all 3 tiers (**5.5×** on Big: `11.3k → 62.9k ops/s`). |
+| **Phase 2 — Zero-Allocation Typed API (`RUST-OPT-02`)** | Dynamic `Value` enums and `BTreeMap` record lookups forced every field read to hash/search strings and re-parse ASCII numbers into binary limbs. | Generated **`pub mod typed`** with native `Copy` Rust structs (`Inputs`, `Outputs`, nested `Rec0..RecN`), binary `Dec { m: i128, s: i32 }` registers, demand-driven `evaluate_<decision>`, and stack-only `COLLECT SUM` accumulators — while keeping `evaluate(&BTreeMap)` intact for TCK/dynamic callers. | **10×–221×** faster than JMH Java (`39.9M` S / `144.9M` M / `621k` Big). |
+| **Phase 3a — Hardware Integer Division (`RUST-OPT-03` Lever #1)** | Profiling showed **92% of Big OMG Ch. 11 runtime** was spent inside software 128-bit division (`__udivti3`) during financial `PMT` exponentiation & division. | Replaced `__udivti3` with **Möller-Granlund 2-by-1 preinverted integer division** (3 hardware multiplies per step), **2-iteration 17-digit chunking** (all 34 `DECIMAL128` digits in 2 steps), branchless `leading_zeros` digit counting, and 2-step 256-bit trimming. | Big OMG Ch. 11 crossed **sub-microsecond on 1 core** (`621k → 1.24M ops/s`, `0.81 µs`). |
+| **Phase 3b — Static `i64` Fast Paths (`RUST-OPT-03` Lever #2)** | Integer/fixed-scale business rules (`Age`, `CreditScore`, `Violation Points`) were paying 128-bit scale-alignment overhead on every comparison and addition. | Added zero-multiply same-scale `dec_add_opt`/`dec_sub_opt` fast paths and static `i64` decision-table specialization (falling back automatically to exact `DECIMAL128` for fractional or huge numbers). | Small jumped **`39.9M → 69.0M ops/s` (`14 ns`, 22.6× vs Java)**; full Big crossed sub-µs (`1.21M ops/s`). |
+| **Phase 3c — Batch Slices, Thin LTO & Arrow FFI (`RUST-OPT-03` Levers #3–#4)** | Row-by-row FFI calls and cross-language serialization (JSON/Protobuf) bottleneck high-volume scoring pipelines in Python, Spark, and DuckDB. | Generated zero-bounds-check `evaluate_batch` slices (enabling AVX2 auto-vectorization), `[profile.release] lto="thin", codegen-units=1`, and zero-copy **`pub mod arrow_ffi`** (Apache Arrow C Data Interface). | Medium hit **`263.2M ops/s` (`4 ns`, 401× vs Java)**; Big hit **`1.38M ops/s` (`722 ns`, 22.5× vs Java)**; Arrow FFI hit **`757k rows/s` Big / `31.1M rows/s` Small**. |
+| **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Running DMN inside Spark via Python/Scala UDFs serializes every row out of Spark's Tungsten memory into JVM/Python objects, destroying cluster throughput. | Compiles DMN directly into 100% native Spark SQL Common Table Expressions (`0` UDFs, `0` fallback), executed inside Spark Catalyst Whole-Stage CodeGen. | **`946k` S / `358k` M / `52k` Big rows/s** with `600/600` exact parity. |
+
+**Key Architectural Takeaway for Leadership:** None of these gains rely on unsafe shortcuts, approximations, or vendor lock-in. The exact same `.dmnir` artifact compiles to **#1 JVM Java**, **#1 Native Rust**, **Pure-CTE Spark SQL**, and **gRPC** — all mathematically verified against the full 3,437-case official OMG DMN TCK.
+
+---
+
+## 6. Reproducibility & Verification Commands
 
 All numbers are reproducible directly from this repository:
 

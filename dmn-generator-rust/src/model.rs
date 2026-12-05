@@ -1,3 +1,5 @@
+#[path = "arrow_ffi.rs"]
+mod arrow_ffi;
 #[path = "bkms.rs"]
 mod bkms;
 #[path = "closures.rs"]

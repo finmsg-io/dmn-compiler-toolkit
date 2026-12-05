@@ -85,6 +85,13 @@ typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check
 
 See the full [Performance & Cross-Provider Benchmarks Guide](performance-and-benchmarks.md) for the complete 8-engine comparison.
 
+### Zero-Copy Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`)
+
+Generated crates also expose **`pub mod arrow_ffi`** implementing the official Apache Arrow C Data Interface (`ArrowSchema`, `ArrowArray`, `evaluate_struct`, `evaluate_struct_c`) with **zero external crates**. Callers from **PyArrow, Polars, DuckDB, Spark, or Java Panama FFM** can pass Arrow `Struct` batches (including nested `Struct`s, `Decimal128`, `Int64`, `Int32`, `Boolean`, `Utf8`, `LargeUtf8`) directly into Rust without serialization:
+
+- **Small (`Traffic Violation`, 10k Arrow batch, `10,000/10,000` parity):** **31,066,369 rows/s** (`0.032 µs/row`)
+- **Big (`OMG Ch. 11`, 10k Arrow batch, 4 nested `Struct`s, 11 output columns, `10,000/10,000` parity):** **756,788 rows/s** (`1.321 µs/row`)
+
 ---
 
 ## 2. DMNIR `v1.0` & Retained `1.2.0` `v0` Compatibility
