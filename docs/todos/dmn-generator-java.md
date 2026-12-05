@@ -8,7 +8,7 @@
 - [Runtime performance tuning and optimization opportunities (`JAVA-OPT-01`)](#contents-section-3)
 <!-- generated-toc:end -->
 
-Last reviewed: 2026-12-05
+Last reviewed: 2026-12-06
 
 The `dmn-generator-java` module compiles Runtime IR directly into standalone, high-performance Java source code classes implementing the `GeneratedDecisionEngine` interface. Comparator dispatch now uses typed callables and propagates failures (HARD-03 validated; see the [hardening evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md#3-generated-comparator-reflection-and-failure-propagation)); it also provides pre-allocated slot evaluations, direct primitive operations, unboxed control flow, and deterministic hit policy evaluation.
 
@@ -21,9 +21,10 @@ The `dmn-generator-java` module compiles Runtime IR directly into standalone, hi
 | P5.2 | Strongly-typed `GeneratedDecisionEngine` interface | `done` | `GeneratedDecisionEngine` contract |
 | P5.3 | Unboxed arithmetic & direct slot lowering | `done` | Compiles FEEL arithmetic and logic into native Java expressions |
 | P5.4 | Decision table bytecode emission | `done` | Generates direct Java control flow for `UNIQUE`, `FIRST`, `COLLECT`, `RULE ORDER` tables |
-| P6.1 | Full OMG DMN 1.5 TCK conformance | `done` | 100% strict self-verified conformance (3,391/3,391 test cases, 6,782/6,782 backend outcomes) |
+| P6.1 | Full OMG DMN 1.5/1.6 TCK conformance | `done` | 100.00% strict self-verified conformance (**3,437 / 3,437** test cases, **6,874 / 6,874** Java backend outcomes across `optimized-generated-java` and `optimized-interpreter`) |
 | P6.2 | Dual-engine value parity with `DmnRuntime` | `done` | Identical evaluation results verified across all official TCK fixtures |
 | P14.3 | Package and class naming policy | `done` | Follows ADR-0016 naming specifications (`io.finmsg.dmn.gen`) |
+| JAVA-OPT-01 | Generated Java & `DmnRuntime` performance tuning (hoisted `static final RuntimeType` constants, demand-driven `evaluateDecision` sub-DAG entrypoints, inline scalar `coerce`/`equal`, zero-alloc `checkFieldConstraints` & single-lookup `coerce`) | `done` | Forked JMH `1.37`: Small **5.36M ops/s** (`+75%`, `102×` vs KIE), Medium **2.30M ops/s** (`3.51×`, `370×` vs KIE), Big OMG Ch. 11 **160.3k ops/s** (`2.60×`, `141.5×` vs KIE); **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS |
 
 <a id="contents-section-2"></a>
 ## Next planned work
@@ -31,7 +32,7 @@ The `dmn-generator-java` module compiles Runtime IR directly into standalone, hi
 | Priority | Work item | Status | Target / Evidence |
 | --- | --- | --- | --- |
 | P20 | Java-generator dependency of cross-language generation | `proposed` | Single proposal owner: [compiler P20](dmn-compiler.md) |
-| JAVA-OPT-01 | Generated Java tuning for complex BKM/record DRGs (demand-driven sub-DAG entrypoints, BKM inlining, typed record accessors, `DECIMAL128` power fast path) | `planned` | See [Runtime performance tuning and optimization opportunities](#contents-section-3) |
+| JAVA-OPT-02 | Optional follow-up: BKM static inlining, generated Java `record` projections for `ItemDefinition` structs, and `DECIMAL128` binary-exponentiation fast path | `planned` | Further headroom beyond `160.3k ops/s` on Big OMG Ch. 11 |
 
 <a id="contents-section-3"></a>
 ## Runtime performance tuning and optimization opportunities (`JAVA-OPT-01`)

@@ -67,7 +67,7 @@ public class CrossProviderJmhBenchmark {
 		this.mapPool = workload.generatePayloads(SEED, POOL_SIZE);
 		this.cursor = 0;
 
-		if ("toolkit-generated-java-slots".equals(engine)) {
+		if ("toolkit-generated-java-slots".equals(engine) || "toolkit-generated-java-demand".equals(engine)) {
 			this.directHolder = ReferenceModelRegistry.loadFromClasspath(workload.resourcePath());
 			this.directTargetSlot = directHolder.decisionSlotMapping().get(workload.targetDecision());
 			this.slotPool = new Object[POOL_SIZE][];
@@ -93,6 +93,9 @@ public class CrossProviderJmhBenchmark {
 	public Object evaluate() throws Exception {
 		int idx = (cursor++) & (POOL_SIZE - 1);
 		if (directHolder != null) {
+			if ("toolkit-generated-java-demand".equals(engine)) {
+				return directHolder.generatedEngine().evaluateDecision(directTargetSlot, slotPool[idx]);
+			}
 			return directHolder.evaluateDirect(slotPool[idx])[directTargetSlot];
 		}
 		return prepared.evaluateTarget(mapPool.get(idx));

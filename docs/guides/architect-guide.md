@@ -90,8 +90,9 @@ flowchart LR
 
 ---
 
-## 4. Standards Conformance & Governance
+## 4. Standards Conformance, Performance & Governance
 
-- **100% OMG DMN 1.5 Compliance**: Verified against 3,391 test cases (6,782 backend outcomes) across Compliance Level 2 (CL2) and Compliance Level 3 (CL3) for both `DmnInterpreter` and `dmn-generator-java`.
+- **100% OMG DMN 1.5/1.6 Compliance**: Verified against **3,437 official test cases (10,311 / 10,311 passing outcomes)** across Compliance Level 2 (CL2) and Compliance Level 3 (CL3) for `DmnInterpreter`, `dmn-generator-java`, and `dmn-generator-rust`.
+- **Transparent Optimization & Tuning Architecture**: Every JVM (`JAVA-OPT-01`), Native Rust (`RUST-OPT-01..03` + zero-copy Arrow FFI), and Pure-CTE Spark SQL optimization — along with plain-language architectural rationales, cloud-cost trade-offs, and anti-bias verification — is documented in the [Performance & Optimization Guide for Architects & Engineering Managers](performance-and-benchmarks.md).
 - **Zero Silent Failures**: All parsing, type-checking, and evaluation diagnostics are captured in first-class `DiagnosticSink` structures rather than silent `null` fallbacks or uncaught exceptions.
 - **Architectural Decision Index**: Formal ADRs (ADR-0001 through ADR-0025) document all system design decisions, naming policies, boundary constraints, and evolution contracts.

@@ -47,74 +47,147 @@ public final class DmnJavaGenerator {
 		Map<Integer, RuntimeBkm> bkmBySlot = new HashMap<>();
 		model.businessKnowledgeModels().forEach(bkm -> bkmBySlot.put(bkm.resultSlot(), bkm));
 
+		// Hoisted RuntimeType constant pool (zero per-call
+		// RuntimeType/RuntimeField/List allocations)
+		Map<String, String> typePool = new LinkedHashMap<>();
+		StringBuilder bodySb = new StringBuilder();
+
 		// Evaluation entry point
-		sb.append("  @Override\n");
-		sb.append("  public Object[] evaluate(Object[] inputSlots) {\n");
-		sb.append("    Object[] slots = new Object[SLOT_COUNT];\n");
-		sb.append("    if (inputSlots != null) {\n");
-		sb.append("      System.arraycopy(inputSlots, 0, slots, 0, Math.min(inputSlots.length, SLOT_COUNT));\n");
-		sb.append("    }\n\n");
+		bodySb.append("  @Override\n");
+		bodySb.append("  public Object[] evaluate(Object[] inputSlots) {\n");
+		bodySb.append("    Object[] slots = new Object[SLOT_COUNT];\n");
+		bodySb.append("    if (inputSlots != null) {\n");
+		bodySb.append("      System.arraycopy(inputSlots, 0, slots, 0, Math.min(inputSlots.length, SLOT_COUNT));\n");
+		bodySb.append("    }\n\n");
 		for (RuntimeInput in : model.inputs()) {
-			sb.append("    slots[").append(in.valueSlot()).append("] = io.finmsg.dmn.runtime.DmnRuntime.bind(slots[")
-					.append(in.valueSlot()).append("], ").append(emitTypeConstant(in.type())).append(");\n");
+			bodySb.append("    slots[").append(in.valueSlot())
+					.append("] = io.finmsg.dmn.runtime.DmnRuntime.bind(slots[").append(in.valueSlot()).append("], ")
+					.append(internType(typePool, in.type())).append(");\n");
 		}
-		sb.append("\n");
+		bodySb.append("\n");
 
 		Map<Integer, RuntimeDecision> decisionMap = new HashMap<>();
 		model.decisions().forEach(dec -> decisionMap.put(dec.id(), dec));
+		Map<Integer, RuntimeInput> inputById = new HashMap<>();
+		model.inputs().forEach(in -> inputById.put(in.id(), in));
 
 		for (int nodeId : model.evaluationOrder()) {
 			RuntimeDecision decision = decisionMap.get(nodeId);
 			if (decision != null) {
-				sb.append("    slots[").append(decision.resultSlot()).append("] = evaluate_")
+				bodySb.append("    slots[").append(decision.resultSlot()).append("] = evaluate_")
 						.append(decision.resultSlot()).append("(slots);\n");
 			}
 		}
 
-		sb.append("\n    return slots;\n");
-		sb.append("  }\n\n");
+		bodySb.append("\n    return slots;\n");
+		bodySb.append("  }\n\n");
 
-		sb.append("  public Object evaluateBkm(int slot, Object[] args) {\n");
-		sb.append("    return evaluateBkm(slot, args, new Object[SLOT_COUNT]);\n");
-		sb.append("  }\n");
-		sb.append("  public Object evaluateBkm(int slot, Object[] args, Object[] slots) {\n");
-		sb.append("    if (slots == null) slots = new Object[SLOT_COUNT];\n");
-		sb.append("    switch (slot) {\n");
+		// Demand-driven per-decision entrypoint: evaluates only transitive dependency
+		// closure
+		bodySb.append("  @Override\n");
+		bodySb.append("  public Object evaluateDecision(int resultSlot, Object[] inputSlots) {\n");
+		bodySb.append("    Object[] slots = new Object[SLOT_COUNT];\n");
+		bodySb.append("    if (inputSlots != null) {\n");
+		bodySb.append("      System.arraycopy(inputSlots, 0, slots, 0, Math.min(inputSlots.length, SLOT_COUNT));\n");
+		bodySb.append("    }\n");
+		bodySb.append("    switch (resultSlot) {\n");
+		for (RuntimeDecision target : model.decisions()) {
+			Set<Integer> neededNodes = new HashSet<>();
+			Deque<Integer> stack = new ArrayDeque<>();
+			stack.push(target.id());
+			while (!stack.isEmpty()) {
+				int cur = stack.pop();
+				if (neededNodes.add(cur)) {
+					RuntimeDecision d = decisionMap.get(cur);
+					if (d != null) {
+						for (int dep : d.dependencies()) {
+							stack.push(dep);
+						}
+					}
+				}
+			}
+			bodySb.append("      case ").append(target.resultSlot()).append(": {\n");
+			for (RuntimeInput in : model.inputs()) {
+				if (neededNodes.contains(in.id())) {
+					bodySb.append("        slots[").append(in.valueSlot())
+							.append("] = io.finmsg.dmn.runtime.DmnRuntime.bind(slots[").append(in.valueSlot())
+							.append("], ").append(internType(typePool, in.type())).append(");\n");
+				}
+			}
+			for (int nodeId : model.evaluationOrder()) {
+				if (neededNodes.contains(nodeId)) {
+					RuntimeDecision d = decisionMap.get(nodeId);
+					if (d != null) {
+						bodySb.append("        slots[").append(d.resultSlot()).append("] = evaluate_")
+								.append(d.resultSlot()).append("(slots);\n");
+					}
+				}
+			}
+			bodySb.append("        return slots[").append(target.resultSlot()).append("];\n");
+			bodySb.append("      }\n");
+		}
+		bodySb.append("      default: return null;\n");
+		bodySb.append("    }\n");
+		bodySb.append("  }\n\n");
+
+		bodySb.append("  public Object evaluateBkm(int slot, Object[] args) {\n");
+		bodySb.append("    return evaluateBkm(slot, args, new Object[SLOT_COUNT]);\n");
+		bodySb.append("  }\n");
+		bodySb.append("  public Object evaluateBkm(int slot, Object[] args, Object[] slots) {\n");
+		bodySb.append("    if (slots == null) slots = new Object[SLOT_COUNT];\n");
+		bodySb.append("    switch (slot) {\n");
 		for (RuntimeBkm bkm : model.businessKnowledgeModels()) {
 			if (bkm.functionKind() == RuntimeFunctionKind.FEEL && bkm.function().isPresent()) {
 				RuntimeFunctionDefinition fn = bkm.function().get();
-				sb.append("      case ").append(bkm.resultSlot()).append(": {\n");
-				sb.append("        if (args != null && args.length != ").append(fn.parameters().size())
+				bodySb.append("      case ").append(bkm.resultSlot()).append(": {\n");
+				bodySb.append("        if (args != null && args.length != ").append(fn.parameters().size())
 						.append(") return null;\n");
-				sb.append("        return bkm_").append(bkm.resultSlot()).append("(slots");
+				bodySb.append("        return bkm_").append(bkm.resultSlot()).append("(slots");
 				for (int i = 0; i < fn.parameters().size(); i++) {
-					sb.append(", (args != null && args.length > ").append(i).append(" ? args[").append(i)
+					bodySb.append(", (args != null && args.length > ").append(i).append(" ? args[").append(i)
 							.append("] : null)");
 				}
-				sb.append(");\n");
-				sb.append("      }\n");
+				bodySb.append(");\n");
+				bodySb.append("      }\n");
 			}
 		}
-		sb.append("      default: return null;\n");
-		sb.append("    }\n");
-		sb.append("  }\n\n");
+		bodySb.append("      default: return null;\n");
+		bodySb.append("    }\n");
+		bodySb.append("  }\n\n");
 
 		// Generate BKM methods first (decisions may call them)
 		for (RuntimeBkm bkm : model.businessKnowledgeModels()) {
-			generateBkmMethod(sb, bkm, bkmBySlot);
+			generateBkmMethod(bodySb, bkm, bkmBySlot, typePool);
 		}
 
 		// Generate individual decision methods
 		for (RuntimeDecision decision : model.decisions()) {
-			generateDecisionMethod(sb, decision, bkmBySlot);
+			generateDecisionMethod(bodySb, decision, bkmBySlot, typePool);
 		}
 
 		// Generate runtime helper methods
-		generateHelperMethods(sb);
+		generateHelperMethods(bodySb);
 
+		// Emit static final RuntimeType constant pool before methods
+		for (Map.Entry<String, String> entry : typePool.entrySet()) {
+			sb.append("  private static final RuntimeType ").append(entry.getValue()).append(" = ")
+					.append(entry.getKey()).append(";\n");
+		}
+		if (!typePool.isEmpty()) {
+			sb.append("\n");
+		}
+		sb.append(bodySb);
 		sb.append("}\n");
 
 		return new DmnJavaGeneratorResult(fqcn, Map.of(fqcn, sb.toString()));
+	}
+
+	private static String internType(Map<String, String> typePool, RuntimeType type) {
+		if (type == null) {
+			return "null";
+		}
+		String expr = emitTypeConstant(type);
+		return typePool.computeIfAbsent(expr, k -> "TYPE_" + typePool.size());
 	}
 
 	public static String emitTypeConstant(RuntimeType type) {
@@ -156,7 +229,8 @@ public final class DmnJavaGenerator {
 	 * Generates a static helper method for each BKM. Each parameter becomes a Java
 	 * parameter; the body is the lowered FEEL expression.
 	 */
-	private static void generateBkmMethod(StringBuilder sb, RuntimeBkm bkm, Map<Integer, RuntimeBkm> bkmBySlot) {
+	private static void generateBkmMethod(StringBuilder sb, RuntimeBkm bkm, Map<Integer, RuntimeBkm> bkmBySlot,
+			Map<String, String> typePool) {
 		if (bkm.functionKind() != RuntimeFunctionKind.FEEL || bkm.function().isEmpty()) {
 			return; // skip external/PMML BKMs
 		}
@@ -173,7 +247,7 @@ public final class DmnJavaGenerator {
 			String pName = JavaExpressionEmitter.localSlotName(param.localSlot());
 			if (param.type().kind() != RuntimeTypeKind.ANY) {
 				sb.append("    Object ").append(pName).append(" = coerce(").append(pName).append("_raw, ")
-						.append(emitTypeConstant(param.type())).append(");\n");
+						.append(internType(typePool, param.type())).append(");\n");
 				sb.append("    if (").append(pName).append(" == null && ").append(pName)
 						.append("_raw != null) return null;\n");
 			} else {
@@ -185,7 +259,8 @@ public final class DmnJavaGenerator {
 				? fn.type().returnType()
 				: fn.type();
 		if (retType.kind() != RuntimeTypeKind.ANY) {
-			sb.append("    return coerce(").append(body).append(", ").append(emitTypeConstant(retType)).append(");\n");
+			sb.append("    return coerce(").append(body).append(", ").append(internType(typePool, retType))
+					.append(");\n");
 		} else {
 			sb.append("    return ").append(body).append(";\n");
 		}
@@ -193,27 +268,27 @@ public final class DmnJavaGenerator {
 	}
 
 	private static void generateDecisionMethod(StringBuilder sb, RuntimeDecision decision,
-			Map<Integer, RuntimeBkm> bkmBySlot) {
+			Map<Integer, RuntimeBkm> bkmBySlot, Map<String, String> typePool) {
+		String typeRef = internType(typePool, decision.type());
 		sb.append("  private Object evaluate_").append(decision.resultSlot()).append("(Object[] slots) {\n");
 		if (decision.decisionTable().isPresent() || decision.expression().isPresent()) {
 			sb.append("    if (slots[").append(decision.resultSlot())
 					.append("] != null) return io.finmsg.dmn.runtime.DmnRuntime.bind(slots[")
-					.append(decision.resultSlot()).append("], ").append(emitTypeConstant(decision.type()))
-					.append(");\n");
+					.append(decision.resultSlot()).append("], ").append(typeRef).append(");\n");
 		}
 
 		if (decision.decisionTable().isPresent()) {
 			RuntimeDecisionTable table = decision.decisionTable().get();
 			sb.append("    return io.finmsg.dmn.runtime.DmnRuntime.bind(evaluate_table_").append(decision.resultSlot())
-					.append("(slots), ").append(emitTypeConstant(decision.type())).append(");\n");
+					.append("(slots), ").append(typeRef).append(");\n");
 			sb.append("  }\n\n");
 			sb.append("  private Object evaluate_table_").append(decision.resultSlot()).append("(Object[] slots) {\n");
 			generateDecisionTableBody(sb, table, bkmBySlot);
 		} else if (decision.expression().isPresent()) {
 			RuntimeExpression expr = decision.expression().get();
 			sb.append("    return io.finmsg.dmn.runtime.DmnRuntime.bind(")
-					.append(JavaExpressionEmitter.emitWithBkms(expr, bkmBySlot)).append(", ")
-					.append(emitTypeConstant(decision.type())).append(");\n");
+					.append(JavaExpressionEmitter.emitWithBkms(expr, bkmBySlot)).append(", ").append(typeRef)
+					.append(");\n");
 		} else {
 			sb.append("    return slots[").append(decision.resultSlot()).append("];\n");
 		}
@@ -436,6 +511,12 @@ public final class DmnJavaGenerator {
 						    return Boolean.TRUE.equals(val);
 						  }
 						  private static Object coerce(Object value, RuntimeType targetType) {
+						    if (value == null || targetType == null) return value;
+						    RuntimeTypeKind k = targetType.kind();
+						    if (k == RuntimeTypeKind.ANY) return value;
+						    if (k == RuntimeTypeKind.NUMBER && value instanceof BigDecimal) return value;
+						    if (k == RuntimeTypeKind.STRING && value instanceof String) return value;
+						    if (k == RuntimeTypeKind.BOOLEAN && value instanceof Boolean) return value;
 						    return io.finmsg.dmn.runtime.DmnRuntime.coerce(value, targetType);
 						  }
 						  private static String stringValue(Object val) {
@@ -573,6 +654,11 @@ public final class DmnJavaGenerator {
 						    return null;
 						  }
 						  private static Boolean equal(Object a, Object b) {
+						    if (a == b) return Boolean.TRUE;
+						    if (a == null || b == null) return Boolean.FALSE;
+						    if (a instanceof String sa && b instanceof String sb) return sa.equals(sb);
+						    if (a instanceof Boolean ba && b instanceof Boolean bb) return ba.booleanValue() == bb.booleanValue();
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db) == 0;
 						    return io.finmsg.dmn.runtime.DmnRuntime.equal(a, b);
 						  }
 						  private static Boolean notEqual(Object a, Object b) {
