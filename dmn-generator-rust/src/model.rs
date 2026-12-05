@@ -1169,6 +1169,8 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         .map(|(&k, _)| k)
         .collect();
     let decision_keys: Vec<Key<'_>> = artifact.evaluation_order.iter().map(key).collect();
+    writeln!(source, "pub const INPUT_COUNT: usize = {};", input_keys.len()).unwrap();
+    writeln!(source, "pub const DECISION_COUNT: usize = {};", decision_keys.len()).unwrap();
     writeln!(
         source,
         "pub const INPUT_KEYS: &[Key<'static>] = &[{}];",
@@ -1189,7 +1191,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             .join(", ")
     )
     .unwrap();
-    source.push_str("#[inline(always)]\nfn evaluate_core(slot_inputs: &[Value], overrides: Option<&BTreeMap<Key<'_>, Value>>) -> Result<Vec<Value>, &'static str> {\n");
+    source.push_str("#[inline(always)]\nfn evaluate_core(slot_inputs: &[Value], overrides: Option<&BTreeMap<Key<'_>, Value>>, outputs: &mut [Value]) -> Result<(), &'static str> {\n");
     let filter_budget_position = source.len();
     let mut ready = BTreeSet::new();
     let mut numeric_bounds = BTreeMap::new();
@@ -1315,13 +1317,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             }
         }
     }
-    writeln!(
-        source,
-        "    let mut results = Vec::with_capacity({});",
-        decision_keys.len()
-    )
-    .unwrap();
-    for reference in &artifact.evaluation_order {
+    for (decision_idx, reference) in artifact.evaluation_order.iter().enumerate() {
         let key = key(reference);
         let declaration = declarations.get(&key).ok_or("unresolved schedule entry")?;
         let decision = declaration.decision.ok_or("schedule contains an input")?;
@@ -1431,7 +1427,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             )
             .unwrap();
         }
-        writeln!(source, "    results.push(v{}.clone());", slots[&key]).unwrap();
+        writeln!(source, "    outputs[{decision_idx}] = v{}.clone();", slots[&key]).unwrap();
     }
     if ready.len() != declarations.len() {
         return Err("evaluation order omits a decision");
@@ -1439,8 +1435,9 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     if structured {
         source.insert_str(filter_budget_position, &format!("let mut filter_budget = FilterBudget {{ visits: 0, products: {limb_products}, divisions: {division_limb_visits} }};\n"));
     }
-    source.push_str("    Ok(results)\n}\n");
-    source.push_str("pub fn evaluate_slots(inputs: &[Value]) -> Result<Vec<Value>, &'static str> {\n    evaluate_core(inputs, None)\n}\n");
+    source.push_str("    Ok(())\n}\n");
+    source.push_str("pub fn evaluate_into(inputs: &[Value], outputs: &mut [Value]) -> Result<(), &'static str> {\n    if outputs.len() < DECISION_COUNT { return Err(\"output buffer too small\"); }\n    evaluate_core(inputs, None, outputs)\n}\n");
+    source.push_str("pub fn evaluate_slots(inputs: &[Value]) -> Result<Vec<Value>, &'static str> {\n    let mut outputs = vec![Value::Null; DECISION_COUNT];\n    evaluate_core(inputs, None, &mut outputs)?;\n    Ok(outputs)\n}\n");
     source.push_str("pub fn evaluate(inputs: &BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str> {\n");
     if !extended {
         let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
@@ -1457,7 +1454,8 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     } else {
         source.push_str("    for k in INPUT_KEYS { slot_inputs.push(inputs.get(k).ok_or(\"missing input\")?.clone()); }\n");
     }
-    source.push_str("    let vals = evaluate_core(&slot_inputs, Some(inputs))?;\n");
+    source.push_str("    let mut vals = vec![Value::Null; DECISION_COUNT];\n");
+    source.push_str("    evaluate_core(&slot_inputs, Some(inputs), &mut vals)?;\n");
     source.push_str("    let mut results = BTreeMap::new();\n");
     source.push_str("    for (&k, v) in DECISION_KEYS.iter().zip(vals) { results.insert(k, v); }\n");
     source.push_str("    Ok(results)\n}\n");
@@ -2342,7 +2340,11 @@ impl ExpressionEmitter<'_, '_> {
                 {
                     bounds = Some(NumericBounds::INPUT);
                 }
-                format!("field({}, {:?})", source.value, access.field_name)
+                if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                    format!("field_ref(&{borrowed}, {:?})", access.field_name)
+                } else {
+                    format!("field({}, {:?})", source.value, access.field_name)
+                }
             }
             Node::Unary(unary) if self.structured => {
                 let Emitted {

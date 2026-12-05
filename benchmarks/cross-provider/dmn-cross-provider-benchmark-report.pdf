@@ -1,0 +1,101 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj
+4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
+6 0 obj << /Length 5423 >>
+stream
+0.08 0.16 0.32 rg 0 515 842 80 re f
+1 1 1 rg BT /F2 20 Tf 36 558 Td (DMN Compiler Toolkit v1.4 - Cross-Provider Benchmark Report) Tj ET
+0.82 0.88 0.96 rg BT /F1 10.5 Tf 36 534 Td (Forked JMH 1.37 [OpenJDK 25.0.2, 0 JaCoCo] & Standalone Rust --release [3,437/3,437 TCK Verified] | Windows x86_64 | 2026-12-05) Tj ET
+0.08 0.16 0.32 rg BT /F2 13 Tf 36 485 Td (Parity-Gated Throughput & Mean Latency Comparison [Single-Threaded]) Tj ET
+0.35 0.38 0.44 rg BT /F1 9.5 Tf 36 468 Td (All participating engines passed 200/200 differential parity vectors per tier; Standalone Rust verified on 3,437/3,437 OMG DMN TCK.) Tj ET
+0.12 0.24 0.45 rg 36 410 770 38 re f
+1 1 1 rg BT /F2 9.5 Tf 44 432 Td (Tier) Tj ET
+1 1 1 rg BT /F2 9.5 Tf 192 432 Td (toolkit-generated-java) Tj ET
+0.85 0.90 0.98 rg BT /F1 8.5 Tf 192 419 Td (\\(JMH slots\\)) Tj ET
+1 1 1 rg BT /F2 9.5 Tf 320 432 Td (toolkit-generated-rust) Tj ET
+0.85 0.90 0.98 rg BT /F1 8.5 Tf 320 419 Td (\\(Native evaluate_into\\)) Tj ET
+1 1 1 rg BT /F2 9.5 Tf 466 432 Td (goldmansachs-jdmn-aot) Tj ET
+0.85 0.90 0.98 rg BT /F1 8.5 Tf 466 419 Td (10.2.0 \\(JMH\\)) Tj ET
+1 1 1 rg BT /F2 9.5 Tf 590 432 Td (toolkit-interpreter) Tj ET
+0.85 0.90 0.98 rg BT /F1 8.5 Tf 590 419 Td (\\(JMH\\)) Tj ET
+1 1 1 rg BT /F2 9.5 Tf 702 432 Td (apache-kie-10.2.0) Tj ET
+0.85 0.90 0.98 rg BT /F1 8.5 Tf 702 419 Td (\\(JMH\\)) Tj ET
+1 1 1 rg 36 362 770 48 re f
+0.90 0.96 0.92 rg 312 362 146 48 re f
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 44 391 Td (Small) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 44 377 Td (\\(Traffic Violation\\)) Tj ET
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 192 391 Td (3,055,541 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 192 377 Td (\\(0.33 us\\)) Tj ET
+0.06 0.35 0.18 rg BT /F2 9.5 Tf 320 391 Td (3,232,501 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 320 377 Td (\\(0.31 us, 6.35x vs 1.3\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 466 391 Td (1,351,425 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 466 377 Td (\\(0.74 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 590 391 Td (532,792 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 590 377 Td (\\(1.88 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 702 391 Td (52,481 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 702 377 Td (\\(19.05 us\\)) Tj ET
+0.95 0.97 0.99 rg 36 314 770 48 re f
+0.90 0.96 0.92 rg 312 314 146 48 re f
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 44 343 Td (Medium) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 44 329 Td (\\(abigone, 21 dec\\)) Tj ET
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 192 343 Td (655,999 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 192 329 Td (\\(1.52 us\\)) Tj ET
+0.06 0.35 0.18 rg BT /F2 9.5 Tf 320 343 Td (1,092,382 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 320 329 Td (\\(0.92 us, 13.96x vs 1.3\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 466 343 Td (65,624 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 466 329 Td (\\(15.24 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 590 343 Td (51,547 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 590 329 Td (\\(19.40 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 702 343 Td (6,230 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 702 329 Td (\\(160.52 us\\)) Tj ET
+1 1 1 rg 36 266 770 48 re f
+0.90 0.96 0.92 rg 184 266 128 48 re f
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 44 295 Td (Big) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 44 281 Td (\\(OMG Ch. 11, 10 BKMs\\)) Tj ET
+0.06 0.35 0.18 rg BT /F2 9.5 Tf 192 295 Td (61,630 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 192 281 Td (\\(16.23 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F2 9.5 Tf 320 295 Td (22,149 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 320 281 Td (\\(45.15 us, 1.96x vs 1.3\\)) Tj ET
+0.55 0.15 0.15 rg BT /F1 9.5 Tf 466 295 Td (\\(codegen fails\\)) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 466 281 Td (UNSUPPORTED_CONSTRUCT) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 590 295 Td (30,068 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 590 281 Td (\\(33.26 us\\)) Tj ET
+0.10 0.12 0.16 rg BT /F1 9.5 Tf 702 295 Td (1,133 ops/s) Tj ET
+0.35 0.39 0.45 rg BT /F1 8.2 Tf 702 281 Td (\\(882.23 us\\)) Tj ET
+0.78 0.82 0.88 RG 0.6 w
+36 266 770 182 re S
+36 410 m 806 410 l S
+36 362 m 806 362 l S
+36 314 m 806 314 l S
+184 448 m 184 266 l S
+312 448 m 312 266 l S
+458 448 m 458 266 l S
+582 448 m 582 266 l S
+694 448 m 694 266 l S
+0.96 0.97 0.99 rg 36 122 770 120 re f
+0.12 0.24 0.45 rg 36 122 4 120 re f
+0.08 0.16 0.32 rg BT /F2 11 Tf 52 220 Td (Key Highlights [Green = #1 per Tier]) Tj ET
+0.15 0.18 0.24 rg BT /F1 8.9 Tf 52 200 Td (- Standalone Rust \\(dmn-generator-rust evaluate_into, 0 JVM, 3,437/3,437 TCK verified\\) wins Small \\(3.23M ops/s, 0.31 us, 61.6x vs KIE\\)) Tj ET
+0.15 0.18 0.24 rg BT /F1 8.9 Tf 52 185 Td (  and Medium abigone \\(1.09M ops/s, 0.92 us - 1.67x faster than JMH Java, 16.6x vs jDMN AOT, 175.3x vs Apache KIE 10.2.0\\).) Tj ET
+0.15 0.18 0.24 rg BT /F1 8.9 Tf 52 170 Td (- Toolkit Generated Java \\(dmn-generator-java, forked JMH\\) wins Big OMG Ch. 11 \\(61.6k ops/s, 16.23 us - 54.4x vs Apache KIE 10.2.0\\)) Tj ET
+0.15 0.18 0.24 rg BT /F1 8.9 Tf 52 155 Td (  and beats jDMN AOT 10.2.0 by 2.26x on Small and 10.0x on Medium \\(while jDMN AOT/Interpreter and Fluxnova fail on OMG Ch. 11\\).) Tj ET
+0.15 0.18 0.24 rg BT /F1 8.9 Tf 52 140 Td (- Pure-CTE Spark SQL 4.2.0 \\(0 UDFs, local[*], 1M rows\\): 1,006,724 rows/s \\(Traffic Violation\\) and 378,393 rows/s \\(medium-abigone\\).) Tj ET
+0.45 0.48 0.54 rg BT /F1 8 Tf 36 28 Td (finmsg.io | dmn-compiler-toolkit | Source: benchmarks/cross-provider/README.md [branch feature/prep-rel-v1_4]) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+trailer << /Size 7 /Root 1 0 R >>
+startxref
+5871
+%%EOF

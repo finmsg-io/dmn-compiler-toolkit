@@ -11,7 +11,7 @@ Last reviewed: 2026-12-05
 | 3,437/3,437 (100.00%) pinned official OMG DMN TCK compliance | `done` | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
 | DMNIR `v1.0` + legacy `v0` reader & canonical-wire SHA-256 parity | `done` | `canonical.rs`, `wire.rs`, `GV-01`..`GV-06` |
 | Versioned standalone tarball packaging & clean external verification | `done` | `tools/package_rust_generator.py --verify --offline` |
-| `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `done` | Delivered in `R14-02b`: stack-inline `Coeff` (zero-alloc ≤22-digit decimals), `evaluate_slots`, zero-alloc `FIRST`/`UNIQUE` tables, borrow-based `equal_ref`, `i128` compact decimal fast path (`66/66` Rust tests passing; **5.31×** speedup on Small to `2,703,580 ops/s`, **6.01×** on `medium-abigone` to `470,247 ops/s`, **+38.5%** on OMG Ch. 11 to `15,675 ops/s`) |
+| `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `done` | Delivered in `R14-02b`: stack-inline `Coeff`, zero-alloc `evaluate_into`, borrow-based `field_ref` & `equal_ref`, zero-alloc `FIRST`/`UNIQUE` tables, short-circuit boolean tests, `i128` fast path (`66/66` Rust tests + **3,437/3,437 (100.00%)** official OMG DMN Rust TCK passed; **6.35×** speedup on Small to `3,232,501 ops/s`, **13.96×** on `medium-abigone` to `1,092,382 ops/s`, **1.96×** on OMG Ch. 11 to `22,149 ops/s`) |
 
 ## Runtime performance tuning and optimization opportunities (`RUST-OPT-01`)
 

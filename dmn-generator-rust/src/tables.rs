@@ -146,7 +146,10 @@ impl ExpressionEmitter<'_, '_> {
             }
             let cond = if tests.is_empty() {
                 "true".to_string()
+            } else if tests.iter().all(|t| !t.contains('?')) {
+                tests.join(" && ")
             } else {
+                // Bitwise boolean conjunction evaluates all fallible columns like the Java adapter.
                 tests.join(" & ")
             };
             if fast_first {
@@ -274,7 +277,21 @@ impl ExpressionEmitter<'_, '_> {
                     } else {
                         self.cell(Some(endpoint), ty, cells)?
                     };
-                    format!("table_compare(&t{index}, {value}, {op})")
+                    match (op, value.as_str()) {
+                        (6, "Value::Boolean(true)") => {
+                            format!("matches!(t{index}, Value::Boolean(true))")
+                        }
+                        (6, "Value::Boolean(false)") => {
+                            format!("matches!(t{index}, Value::Boolean(false))")
+                        }
+                        (7, "Value::Boolean(true)") => {
+                            format!("!matches!(t{index}, Value::Boolean(true))")
+                        }
+                        (7, "Value::Boolean(false)") => {
+                            format!("!matches!(t{index}, Value::Boolean(false))")
+                        }
+                        _ => format!("table_compare(&t{index}, {value}, {op})"),
+                    }
                 }
                 Test::Range(range) => {
                     let lower = range.lower.as_ref().ok_or("missing range lower")?;
