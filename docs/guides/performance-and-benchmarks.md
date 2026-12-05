@@ -96,9 +96,9 @@ Measured on an **8 logical-CPU (4 physical cores × 2 SMT)** Windows x86_64 host
 
 | Tier | Portable `--release` (`lto="thin"`) | `-C target-cpu=native` (AVX2/BMI2) | vs. Forked JMH Java | vs. Apache KIE `10.2.0` |
 | --- | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`)** | 38,945,936 ops/s (`0.026 µs`) | **42,712,737 ops/s (`0.023 µs`)** | **13.98×** | **813.9×** |
+| **Small (`Traffic Violation`)** | **68,986,546 ops/s (`0.014 µs`)** | 42,712,737 ops/s (`0.023 µs`, pre-L2) | **22.58×** | **1,314.5×** |
 | **Medium (`abigone`, 21 dec)** | 133,855,190 ops/s (`0.007 µs`) | **263,224,394 ops/s (`0.004 µs`)** | **401.26×** | **42,251.1×** |
-| **Big (`OMG Ch. 11`, routing)** | **1,176,741 ops/s (`0.850 µs`)** | 1,078,072 ops/s (`0.928 µs`) | **19.09×** | **1,038.6×** |
+| **Big (`OMG Ch. 11`, full / routing)** | **1,036,519 (full) / 1,176,741 (routing) ops/s (`0.850 µs`)** | 1,078,072 ops/s (`0.928 µs`) | **19.09×** | **1,038.6×** |
 
 ---
 

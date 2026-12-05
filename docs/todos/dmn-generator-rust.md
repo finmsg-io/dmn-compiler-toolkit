@@ -59,14 +59,13 @@ Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT
   3. Generic `evaluate(&BTreeMap<...>)` and `evaluate_into(&[Value], &mut [Value])` remain 100% intact for TCK & dynamic callers.
 - Extract shared FEEL runtime into a pre-compiled `dmn-rust-runtime` library crate to speed up multi-model Rust builds (see [TCK & build-time performance optimization opportunities](index.md#tck-build-time-performance-optimization-opportunities)).
 
-### `RUST-OPT-03` Next-Gen Performance Roadmap (Levers #1, #3, #4 `done`, 2026-12-05)
+### `RUST-OPT-03` Next-Gen Performance Roadmap (All 4 Core Levers `done`, 2026-12-05)
 - **Non-negotiable correctness gate:** **100.00% (`3,437 / 3,437`)** official OMG DMN Rust TCK compliance (`0` failures, `0` build errors, `0` external crate dependencies) + exact IEEE-754 `DECIMAL128` 34-digit parity — **PASSED**.
 - **Delivered Lever #1 (`done`):** Eliminated software 128-bit division (`__udivti3`) in `TYPED_DEC_RUNTIME` using **Möller-Granlund 2-by-1 preinverted integer division** (`div_u128_by_u64_preinv` + `div_u256_by_preinv` + `recip_u64_fast` + native `u64` fast path + 4-iteration 9-digit chunking).
-  - **Sub-microsecond Big `OMG Ch. 11` on 1 core:** **`1,052,048–1,078,015 ops/s` (`0.928–0.951 µs`)** (`typed::evaluate_routing`, **17.1×–17.5× faster** than forked JMH Java) and **`893,019–989,699 ops/s` (`1.01–1.12 µs`)** full 11-decision model (**14.5×–16.1×** vs JMH Java).
-  - **Multi-core Big `OMG Ch. 11`:** **`2,555,936 ops/s`** (4 threads) / **`2,491,050 ops/s`** full & **`2,523,221 ops/s`** routing (8 threads).
-- **Delivered Levers #3 & #4 (`done`):** Generated zero-bounds-check **`evaluate_batch`** & **`evaluate_<decision>_batch`** slice evaluators in `pub mod typed` + `[profile.release] opt-level = 3, lto = "thin", codegen-units = 1` in generated `Cargo.toml`.
-  - **Batch throughput (1 core, portable `--release`):** Big OMG Ch. 11 **`1,176,741 ops/s` (`0.850 µs`, 19.09× vs JMH Java, 1,038× vs Apache KIE `10.2.0`)**, Small **`38.95M ops/s` (`0.026 µs`)**, Medium **`133.9M ops/s` (`0.007 µs`)**.
-  - **Batch throughput (1 core, `-C target-cpu=native` AVX2/BMI2):** Small **`42.71M ops/s` (`0.023 µs`, 13.98× vs JMH Java)**, Medium **`263.22M ops/s` (`0.004 µs` = 4 ns, 401.3× vs JMH Java, 42,251× vs KIE)**, Big OMG Ch. 11 **`1,078,072 ops/s` (`0.928 µs`)**.
-- **Remaining future levers:**
-  2. **Static `i64` / fixed-scale specialization in `typed.rs`:** Lower bounded integer / fixed-scale fields (`Age`, `CreditScore`, `Term`, `Violation Points`) to `Option<i64>` instead of 24-byte `Option<Dec>`.
-  3b. **Apache Arrow C Data Interface FFI wrapper:** Zero-copy batch invocation from Polars/DuckDB/Python/Spark.
+- **Delivered Lever #2 (`done`):** Same-scale `if a.s == b.s` fast paths in `dec_add_opt`/`dec_sub_opt` + static `i64` decision-table specialization for scale-0 numeric columns (with exact `DECIMAL128` fallback).
+  - **Small (`Traffic Violation`, 1 core):** **`61,664,903 ops/s` (`0.016 µs`)** single / **`68,986,546 ops/s` (`0.014 µs`)** batch (**22.58× faster** than forked JMH Java, **1,314.5×** vs Apache KIE `10.2.0`).
+  - **Big (`OMG Ch. 11`, 1 core):** even the **full 11-decision model (`typed::evaluate`)** crossed **sub-microsecond** at **`1,036,519 ops/s` (`0.965 µs`, 16.82× vs JMH Java)**, with `typed::evaluate_routing` batch at **`1,176,741 ops/s` (`0.850 µs`, 19.09× vs JMH Java, 1,038.6× vs KIE)**.
+- **Delivered Levers #3 & #4 (`done`):** Generated zero-bounds-check **`evaluate_batch`** & **`evaluate_<decision>_batch`** slice evaluators + `[profile.release] opt-level = 3, lto = "thin", codegen-units = 1` in generated `Cargo.toml`.
+  - **Medium (`abigone`, 21 dec, 1 core `-C target-cpu=native`):** **`263,224,394 ops/s` (`0.004 µs` = 4 ns, 401.3× vs JMH Java, 42,251× vs KIE)**.
+  - **Multi-core (4 physical cores / 8 logical CPUs):** Small **`139.3M ops/s`**, Medium **`295.1M ops/s`**, Big OMG Ch. 11 **`2.56M ops/s`** (4T routing) / **`2.49M ops/s`** (8T full).
+- **Optional future extension (post-`v1.4`):** Apache Arrow C Data Interface zero-copy FFI wrapper for Polars/DuckDB/Python/Spark.

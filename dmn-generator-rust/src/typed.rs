@@ -577,6 +577,20 @@ impl<'a, 'model> TypedEmitter<'a, 'model> {
             "None".into()
         };
 
+        // Emit static i64 fast-path for numeric columns whose rule tests are all scale-0 i64 literals
+        let mut i64_cols = Vec::new();
+        for (col, &k) in input_kinds.iter().enumerate() {
+            if k == TKind::Num
+                && table
+                    .rules
+                    .iter()
+                    .all(|r| r.input_entries.len() == table.inputs.len() && emit_unary_tests_i64(&r.input_entries[col], col).is_some())
+            {
+                i64_cols.push(col);
+            }
+        }
+
+        let mut general_chain = String::new();
         for (r_idx, rule) in table.rules.iter().enumerate() {
             if rule.input_entries.len() != table.inputs.len() || rule.output_entries.len() != 1 {
                 return None;
@@ -598,12 +612,58 @@ impl<'a, 'model> TypedEmitter<'a, 'model> {
                 return None;
             }
             if r_idx == 0 {
-                write!(src, "if {cond} {{ {} }} ", out_val.code).unwrap();
+                write!(general_chain, "if {cond} {{ {} }} ", out_val.code).unwrap();
             } else {
-                write!(src, "else if {cond} {{ {} }} ", out_val.code).unwrap();
+                write!(general_chain, "else if {cond} {{ {} }} ", out_val.code).unwrap();
             }
         }
-        write!(src, "else {{ {default_code} }} }}").unwrap();
+        write!(general_chain, "else {{ {default_code} }}").unwrap();
+
+        if !i64_cols.is_empty() {
+            let mut fast_chain = String::new();
+            for (r_idx, rule) in table.rules.iter().enumerate() {
+                let mut conds = Vec::new();
+                for (i, group) in rule.input_entries.iter().enumerate() {
+                    let c = if i64_cols.contains(&i) {
+                        emit_unary_tests_i64(group, i)?
+                    } else {
+                        self.emit_unary_tests(group, i, input_kinds[i])?
+                    };
+                    if c != "true" {
+                        conds.push(c);
+                    }
+                }
+                let cond = if conds.is_empty() {
+                    "true".to_string()
+                } else {
+                    conds.join(" && ")
+                };
+                let out_val = self.emit_expr(&rule.output_entries[0], Some(out_kind))?;
+                if r_idx == 0 {
+                    write!(fast_chain, "if {cond} {{ {} }} ", out_val.code).unwrap();
+                } else {
+                    write!(fast_chain, "else if {cond} {{ {} }} ", out_val.code).unwrap();
+                }
+            }
+            write!(fast_chain, "else {{ {default_code} }}").unwrap();
+
+            let mut guards = Vec::with_capacity(i64_cols.len());
+            let mut bindings = String::new();
+            for &col in &i64_cols {
+                guards.push(format!(
+                    "t{col}.is_some_and(|d| d.s == 0 && d.m >= i64::MIN as i128 && d.m <= i64::MAX as i128)"
+                ));
+                write!(bindings, "let i{col} = t{col}.unwrap().m as i64; ").unwrap();
+            }
+            write!(
+                src,
+                "if {} {{ {bindings}{fast_chain} }} else {{ {general_chain} }} }}",
+                guards.join(" && ")
+            )
+            .unwrap();
+        } else {
+            write!(src, "{general_chain} }}").unwrap();
+        }
         Some(TypedExpr {
             kind: out_kind,
             code: src,
@@ -659,6 +719,58 @@ impl<'a, 'model> TypedEmitter<'a, 'model> {
             joined
         })
     }
+}
+
+fn literal_scale0_i64(expr: &DmnIrExpression) -> Option<i64> {
+    if let Some(Node::Literal(lit)) = expr.node.as_ref() {
+        if let Some(dmn_ir_literal::Value::NumberValue(d)) = lit.value.as_ref() {
+            let (m, s) = parse_dec_lit(d)?;
+            if s == 0 {
+                return i64::try_from(m).ok();
+            }
+        }
+    }
+    None
+}
+
+fn emit_unary_tests_i64(group: &DmnIrUnaryTests, col: usize) -> Option<String> {
+    if group.wildcard {
+        return Some("true".into());
+    }
+    if group.tests.is_empty() {
+        return None;
+    }
+    let mut alts = Vec::new();
+    for t in &group.tests {
+        match t.test.as_ref()? {
+            dmn_ir_unary_test::Test::Comparison(comp) => {
+                let k = literal_scale0_i64(comp.endpoint.as_ref()?)?;
+                let expr = match comp.operator {
+                    6 => format!("(i{col} == {k}i64)"),
+                    7 => format!("(i{col} != {k}i64)"),
+                    8 => format!("(i{col} < {k}i64)"),
+                    9 => format!("(i{col} <= {k}i64)"),
+                    10 => format!("(i{col} > {k}i64)"),
+                    11 => format!("(i{col} >= {k}i64)"),
+                    _ => return None,
+                };
+                alts.push(expr);
+            }
+            dmn_ir_unary_test::Test::Range(range) => {
+                let lo = literal_scale0_i64(range.lower.as_ref()?)?;
+                let hi = literal_scale0_i64(range.upper.as_ref()?)?;
+                let lo_op = if range.lower_inclusive { ">=" } else { ">" };
+                let hi_op = if range.upper_inclusive { "<=" } else { "<" };
+                alts.push(format!("(i{col} {lo_op} {lo}i64 && i{col} {hi_op} {hi}i64)"));
+            }
+        }
+    }
+    let joined = format!("({})", alts.join(" || "));
+    Some(if group.negated {
+        format!("!{joined}")
+    } else {
+        joined
+    })
 }
 
 pub(super) fn try_generate<'a>(
@@ -936,6 +1048,9 @@ const TYPED_DEC_RUNTIME: &str = r#"
     #[inline(always)]
     fn dec_add_opt(a: Option<Dec>, b: Option<Dec>) -> Option<Dec> {
         let (a, b) = (a?, b?);
+        if a.s == b.s {
+            return a.m.checked_add(b.m).map(|m| Dec { m, s: a.s });
+        }
         let s = a.s.max(b.s);
         let dl = (s - a.s) as usize;
         let dr = (s - b.s) as usize;
@@ -952,6 +1067,9 @@ const TYPED_DEC_RUNTIME: &str = r#"
     #[inline(always)]
     fn dec_sub_opt(a: Option<Dec>, b: Option<Dec>) -> Option<Dec> {
         let (a, b) = (a?, b?);
+        if a.s == b.s {
+            return a.m.checked_sub(b.m).map(|m| Dec { m, s: a.s });
+        }
         let s = a.s.max(b.s);
         let dl = (s - a.s) as usize;
         let dr = (s - b.s) as usize;

@@ -77,9 +77,9 @@ typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check
 
 | Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java | 4–8 Threads (4 Physical Cores) |
 | --- | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`)** | **39.88M ops/s** (`0.025 µs`) | **42.71M ops/s** (`0.023 µs`*) | **13.98×** | **139.25M ops/s** |
+| **Small (`Traffic Violation`)** | **61.66M ops/s** (`0.016 µs`) | **68.99M ops/s** (`0.014 µs`) | **22.58×** | **139.25M ops/s** |
 | **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **401.26×** | **295.09M ops/s** |
-| **Big (`OMG Ch. 11`, full / routing)** | **989.7k / 1.05M ops/s** (`1.01 / 0.95 µs`) | **1,176,741 ops/s** (`0.850 µs`) | **19.09×** | **2.49M / 2.56M ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **1.04M / 1.08M ops/s** (`0.965 / 0.928 µs`) | **1,176,741 ops/s** (`0.850 µs`) | **19.09×** | **2.49M / 2.56M ops/s** |
 
 *\*Measured with `RUSTFLAGS="-C target-cpu=native"` (AVX2/BMI2).*
 
