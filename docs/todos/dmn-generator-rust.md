@@ -1,6 +1,6 @@
 # `dmn-generator-rust` TODO
 
-Last reviewed: 2026-12-04
+Last reviewed: 2026-12-05
 
 `dmn-generator-rust` is the standalone zero-JVM Rust 2024 crate that verifies `.dmnir` artifacts, computes canonical-wire SHA-256 digests identical to Java, and emits zero-dependency Rust crates. See the [Standalone Rust Generator Guide](../guides/rust-generator-guide.md).
 
@@ -11,7 +11,40 @@ Last reviewed: 2026-12-04
 | 3,437/3,437 (100.00%) pinned official OMG DMN TCK compliance | `done` | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
 | DMNIR `v1.0` + legacy `v0` reader & canonical-wire SHA-256 parity | `done` | `canonical.rs`, `wire.rs`, `GV-01`..`GV-06` |
 | Versioned standalone tarball packaging & clean external verification | `done` | `tools/package_rust_generator.py --verify --offline` |
+| `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `planned` | Planned for `1.4.0`; baseline recorded in `benchmarks/cross-provider/README.md` (`fb71f9d`) |
+
+## Runtime performance tuning and optimization opportunities (`RUST-OPT-01`)
+
+### Observed `1.3.0` benchmark baseline (`R14-02`, 2026-12-05)
+
+On Windows x86_64 (`2,000` warmup + `10,000` measured single-threaded evaluations, `cargo run --release --offline` vs. OpenJDK `25.0.2+10-LTS`):
+
+| Tier | `toolkit-generated-rust` (`1.3.0`) | `toolkit-generated-java` (`1.3.0`) | Gap |
+| --- | ---: | ---: | --- |
+| `small-traffic-violation` | 509,271 ops/s (1.96 µs) | 546,126 ops/s (1.83 µs) | 0.93× (near parity) |
+| `medium-abigone` (10 inputs, 21 decisions) | 78,232 ops/s (12.78 µs) | 276,643 ops/s (3.61 µs) | 0.28× (3.5× slower) |
+| `big-ch11-loan-origination` | 11,317 ops/s (88.36 µs) | 13,430 ops/s (74.46 µs) | 0.84× |
+
+Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT `10.2.0`** and **6.9×–50.2× faster than Apache KIE `10.2.0`** with zero JVM startup/memory overhead. However, it trails `toolkit-generated-java` in warm steady-state throughput — most visibly on `medium-abigone` — due to four concrete codegen/runtime causes:
+
+1. **Per-call `BTreeMap<(&str, &str), Value>` I/O marshaling:** `evaluate(&BTreeMap<...>) -> Result<BTreeMap<...>, _>` performs string-tuple `BTreeMap` lookups for every input and allocates a new output `BTreeMap` for every decision on every call (10 lookups + 21 inserts on `medium-abigone`), whereas `dmn-generator-java` uses flat `int`-indexed `Object[]` slots.
+2. **Heap-allocated `Vec<Vec<Value>>` table hit buffers:** Decision tables collect matched rows into `Vec<Vec<Value>>` and pass them to `table_result(...)` even for `UNIQUE`/`FIRST` single-output tables where an early-return `if/else` chain needs zero heap allocation.
+3. **`String`-backed `Value::Number` arithmetic:** To remain zero-dependency, `Value::Number { coefficient: String, scale: i32 }` stores decimal coefficients as heap-allocated `String`s and re-parses them into base-$10^9$ limbs on every arithmetic or comparison operation (unlike Java `BigDecimal`'s primitive `long intCompact` fast path for ≤18 digits).
+4. **Excessive `.clone()` in hot paths:** `table_compare(...)` calls `equal(candidate.clone(), endpoint.clone())` and `bind(...)` clones values on entry, hitting the OS allocator (`malloc`/`free`) on every call instead of borrowing `&Value`.
+
+### Planned optimization levers for `v1.4` (`R14-02b`)
+
+1. **Typed zero-map entrypoint (`evaluate_typed(&Inputs) -> Result<Outputs, _>`):** Generate model-specific `Inputs` and `Outputs` structs alongside the retained generic `evaluate(&BTreeMap<...>)` API (preserving 100% backward compatibility with the TCK runner and generic callers) so typed callers avoid all `BTreeMap` lookups and output map allocations.
+2. **Direct `if/else` codegen for `FIRST`/`UNIQUE` decision tables:** Emit short-circuiting branches (and unboxed local `bool` variables for boolean decisions) instead of allocating `Vec<Vec<Value>>` buffers.
+3. **Borrow-based comparisons (`equal(&Value, &Value)` / `table_compare(&Value, &Value, i32)`):** Eliminate `.clone()` on candidate and endpoint values during decision table evaluation.
+4. **Compact `i128` decimal fast path:** Represent compact decimals (≤38 digits) inline as `(i128, i32)` inside `Value::Number` (or an internal `Decimal` enum with `Compact(i128, i32)` + `Big(String, i32)` fallback) with zero external crate dependencies, eliminating `String` allocations and reparsing for 99%+ of business arithmetic.
+
+### Acceptance gates for `RUST-OPT-01`
+- Zero regressions across all **3,437/3,437** official OMG DMN TCK Rust cases (`tools/verify_tck_ratchet.py`).
+- Generated Rust crates remain **100% zero-dependency** (`[dependencies]` empty).
+- Re-run `python tools/benchmark_rust_tiers.py` on the same host and record verified before/after throughput & latency across Small, Medium, and Big tiers in `benchmarks/cross-provider/README.md`.
 
 ## Next planned work
 
+- Deliver `RUST-OPT-01` (`R14-02b`) in `1.4.0`.
 - Extract shared FEEL runtime into a pre-compiled `dmn-rust-runtime` library crate to speed up multi-model Rust builds (see [TCK & build-time performance optimization opportunities](index.md#tck-build-time-performance-optimization-opportunities)).
