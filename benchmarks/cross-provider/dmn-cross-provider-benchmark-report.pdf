@@ -1,120 +1,381 @@
 %PDF-1.4
-1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
-3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj
-4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
-5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
-6 0 obj << /Length 6597 >>
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 14906 >>
 stream
-0.08 0.16 0.32 rg 0 515 842 80 re f
-1 1 1 rg BT /F2 20 Tf 36 558 Td (DMN Compiler Toolkit v1.4 - Cross-Provider Benchmark Report) Tj ET
-0.82 0.88 0.96 rg BT /F1 10.0 Tf 36 534 Td (Forked JMH 1.37 [OpenJDK 25.0.2, 0 JaCoCo], Standalone Rust --release [3,437/3,437 TCK], Fluxnova 3.1.1 & Spark 4.2.0 CTE | 2026-12-05) Tj ET
-0.08 0.16 0.32 rg BT /F2 13 Tf 36 485 Td (Parity-Gated Cross-Provider Throughput & Latency [Single-Threaded + Spark 4.2.0 Pure-CTE]) Tj ET
-0.35 0.38 0.44 rg BT /F1 9.2 Tf 36 468 Td (All participating engines passed 200/200 differential parity vectors per tier; Standalone Rust verified on 3,437/3,437 OMG DMN TCK [100.00%].) Tj ET
-0.12 0.24 0.45 rg 28 410 786 38 re f
-1 1 1 rg BT /F2 8.5 Tf 33 432 Td (Tier) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 151 432 Td (generated-rust) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 151 419 Td (\(Native slots\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 257 432 Td (generated-java) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 257 419 Td (\(JMH slots\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 359 432 Td (jdmn-aot 10.2) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 359 419 Td (\(JMH\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 451 432 Td (interpreter) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 451 419 Td (\(JMH\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 537 432 Td (apache-kie) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 537 419 Td (10.2.0 \(JMH\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 623 432 Td (fluxnova 3.1.1) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 623 419 Td (\(JMH\)) Tj ET
-1 1 1 rg BT /F2 8.5 Tf 717 432 Td (Spark 4.2 CTE) Tj ET
-0.85 0.90 0.98 rg BT /F1 7.6 Tf 717 419 Td (\(0 UDF, batch\)) Tj ET
-1 1 1 rg 28 362 786 48 re f
-0.90 0.96 0.92 rg 146 362 106 48 re f
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 33 391 Td (Small) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 33 377 Td (\(Traffic Violation\)) Tj ET
-0.06 0.35 0.18 rg BT /F2 8.4 Tf 151 391 Td (3,518,535 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 151 377 Td (\(0.28 us, 6.91x\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 257 391 Td (3,055,541 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 257 377 Td (\(0.33 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 359 391 Td (1,351,425 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 359 377 Td (\(0.74 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 451 391 Td (532,792 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 451 377 Td (\(1.88 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 537 391 Td (52,481 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 537 377 Td (\(19.05 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 623 391 Td (521 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 623 377 Td (\(1,919 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 717 391 Td (946,288 rows/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 717 377 Td (\(1.06 us/row\)) Tj ET
-0.95 0.97 0.99 rg 28 314 786 48 re f
-0.90 0.96 0.92 rg 146 314 106 48 re f
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 33 343 Td (Medium) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 33 329 Td (\(abigone, 21 dec\)) Tj ET
-0.06 0.35 0.18 rg BT /F2 8.4 Tf 151 343 Td (883,923 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 151 329 Td (\(1.13 us, 11.3x\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 257 343 Td (655,999 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 257 329 Td (\(1.52 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 359 343 Td (65,624 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 359 329 Td (\(15.24 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 451 343 Td (51,547 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 451 329 Td (\(19.40 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 537 343 Td (6,230 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 537 329 Td (\(160.52 us\)) Tj ET
-0.55 0.15 0.15 rg BT /F1 8.4 Tf 623 343 Td (UNSUPPORTED) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 623 329 Td (\(DMN-02003\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 717 343 Td (358,437 rows/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 717 329 Td (\(2.79 us/row\)) Tj ET
-1 1 1 rg 28 266 786 48 re f
-0.90 0.96 0.92 rg 146 266 106 48 re f
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 33 295 Td (Big) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 33 281 Td (\(OMG Ch. 11, 10 BKM\)) Tj ET
-0.06 0.35 0.18 rg BT /F2 8.4 Tf 151 295 Td (62,374 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 151 281 Td (\(16.03 us, 5.51x\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 257 295 Td (61,630 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 257 281 Td (\(16.23 us\)) Tj ET
-0.55 0.15 0.15 rg BT /F1 8.4 Tf 359 295 Td (UNSUPPORTED) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 359 281 Td (\(BKM codegen\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 451 295 Td (30,068 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 451 281 Td (\(33.26 us\)) Tj ET
-0.10 0.12 0.16 rg BT /F1 8.4 Tf 537 295 Td (1,133 ops/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 537 281 Td (\(882.23 us\)) Tj ET
-0.55 0.15 0.15 rg BT /F1 8.4 Tf 623 295 Td (UNSUPPORTED) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 623 281 Td (\(DMN-02004\)) Tj ET
-0.10 0.12 0.16 rg BT /F2 8.4 Tf 717 295 Td (52,121 rows/s) Tj ET
-0.35 0.39 0.45 rg BT /F1 7.4 Tf 717 281 Td (\(19.19 us/row\)) Tj ET
-0.78 0.82 0.88 RG 0.6 w
-28 266 786 182 re S
-28 410 m 814 410 l S
-28 362 m 814 362 l S
-28 314 m 814 314 l S
-146 448 m 146 266 l S
-252 448 m 252 266 l S
-354 448 m 354 266 l S
-446 448 m 446 266 l S
-532 448 m 532 266 l S
-618 448 m 618 266 l S
-712 448 m 712 266 l S
-0.96 0.97 0.99 rg 28 118 786 126 re f
-0.12 0.24 0.45 rg 28 118 4 126 re f
-0.08 0.16 0.32 rg BT /F2 10.5 Tf 44 224 Td (Key Highlights [Green = #1 Single-Threaded Engine Across All 3 Tiers]) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 206 Td (- Standalone Rust \(dmn-generator-rust evaluate_into, 0 JVM, 3,437/3,437 TCK 100.00% verified\) leads ALL 3 tiers:) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 192 Td (  3.52M ops/s Small \(67.0x vs KIE, 6,753x vs Fluxnova\), 884k ops/s Medium \(141.9x vs KIE\), and 62.4k ops/s Big Ch. 11 \(55.0x vs KIE\).) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 178 Td (- Toolkit Generated Java \(forked JMH\) dominates all JVM engines: 3.06M Small \(2.26x vs jDMN AOT\), 656k Medium \(10.0x vs jDMN AOT\),) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 164 Td (  and 61.6k Big OMG Ch. 11 \(54.4x vs Apache KIE 10.2.0, while jDMN AOT/Interpreter and FINOS Fluxnova 3.1.1 fail on OMG Ch. 11\).) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 150 Td (- Pure-CTE Spark SQL 4.2.0 \(0 UDFs, 600/600 parity\): 946k rows/s Small \(1M rows\), 358k Medium \(1M\), and 52.1k rows/s Big Ch. 11 \(100k\).) Tj ET
-0.15 0.18 0.24 rg BT /F1 8.5 Tf 44 136 Td (- Next Rust tier \(RUST-OPT-02\): generated typed Rust structs + unboxed Decimal128 targeting 5x-10x over JMH Java on Big Ch. 11.) Tj ET
-0.45 0.48 0.54 rg BT /F1 8 Tf 28 24 Td (finmsg.io | dmn-compiler-toolkit | Source: benchmarks/cross-provider/README.md [branch feature/prep-rel-v1_4]) Tj ET
+0.060 0.160 0.260 rg 0.0 770.0 595.0 72.0 re f
+BT /F2 13.5 Tf 1.000 1.000 1.000 rg 36.0 810.0 Td (DMN Compiler Toolkit ? Cross-Provider Benchmark Report \(v1.4 / RUST-OPT-02\)) Tj ET
+BT /F1 8.5 Tf 0.820 0.900 0.960 rg 36.0 790.0 Td (8-Engine Shootout: Standalone Rust \(pub mod typed\), Generated Java \(JMH 1.37\), Pure-CTE Spark SQL 4.2.0,) Tj ET
+BT /F1 8.5 Tf 0.820 0.900 0.960 rg 36.0 778.0 Td (Toolkit Interpreter, Goldman Sachs jDMN 10.2.0 \(AOT & Interpreter\), Apache KIE 10.2.0, FINOS Fluxnova 3.1.1  |  2026-12-05) Tj ET
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 742.0 Td (1. Executive Summary & Non-Negotiable Verification Gates) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 739.0 m 559.0 739.0 l S
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 732.0 Td (Official OMG DMN Rust TCK Compliance: 3,437 / 3,437 \(100.00% PASS\) across all 172 TCK groups \(0 failures, 0 build errors,) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 720.0 Td (0 rejections, 0 external crate dependencies\) verified via dmn-rust-tck-runner.) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 708.0 Td (Differential Parity Gate: 1,000/1,000 exact parity vectors on Standalone Rust \(typed::evaluate & typed::evaluate_<decision>) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 696.0 Td (vs. evaluate\(&map\)\) and 200/200 per tier across all JVM & Pure-CTE Spark SQL engines \(600/600 total\).) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 684.0 Td (Headline Result \(Standalone Rust pub mod typed vs. Forked JMH Generated Java\):) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 672.0 Td (  - Small \(Traffic Violation\): 39,883,890 ops/s \(0.025 us\) ? 13.05x faster than JMH Java \(3.06M\), 760x vs Apache KIE) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 660.0 Td (  - Medium \(abigone, 21 dec\): 144,858,676 ops/s \(0.007 us\) ? 220.82x faster than JMH Java \(656k\), 23,252x vs Apache KIE) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 648.0 Td (  - Big \(OMG Ch. 11, 10 BKMs\): 620,879 ops/s \(1.611 us\) routing [10.07x vs JMH Java] / 578,570 ops/s \(1.728 us\) full [9.39x]) Tj ET
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 616.0 Td (2. Tier 1 ? Small: Traffic Violation \(1.9 KB, 2 inputs, 1 decision table\)) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 613.0 m 559.0 613.0 l S
+0.060 0.160 0.260 rg 36.0 594.5 523.0 14.5 re f
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 40.0 598.0 Td (Engine) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 215.0 598.0 Td (Category) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 295.0 598.0 Td (Parity) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 385.0 598.0 Td (Throughput) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 455.0 598.0 Td (Latency\(us\)) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 505.0 598.0 Td (vs JMH Java) Tj ET
+0.880 0.980 0.950 rg 36.0 580.0 523.0 14.5 re f
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 40.0 583.5 Td (toolkit-generated-rust \(pub mod typed\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 215.0 583.5 Td (COMPILER \(Native\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 295.0 583.5 Td (PASSED \(1000+TCK\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 385.0 583.5 Td (39,883,890 ops/s) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 455.0 583.5 Td (0.025) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 505.0 583.5 Td (13.05x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 580.0 m 559.0 580.0 l S
+0.960 0.970 0.990 rg 36.0 565.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 569.0 Td (toolkit-generated-rust \(evaluate_into\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 569.0 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 569.0 Td (PASSED \(TCK 3437\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 569.0 Td (4,406,385 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 569.0 Td (0.227) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 569.0 Td (1.44x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 565.5 m 559.0 565.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 554.5 Td (toolkit-generated-java \(slots, JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 554.5 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 554.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 554.5 Td (3,055,541 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 554.5 Td (0.327) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 554.5 Td (1.00x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 551.0 m 559.0 551.0 l S
+0.960 0.970 0.990 rg 36.0 536.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 540.0 Td (toolkit-generated-java \(map, JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 540.0 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 540.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 540.0 Td (2,671,479 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 540.0 Td (0.374) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 540.0 Td (0.87x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 536.5 m 559.0 536.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 525.5 Td (toolkit-generated-rust \(map, Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 525.5 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 525.5 Td (PASSED) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 525.5 Td (1,475,449 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 525.5 Td (0.678) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 525.5 Td (0.48x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 522.0 m 559.0 522.0 l S
+0.960 0.970 0.990 rg 36.0 507.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 511.0 Td (goldmansachs-jdmn-aot-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 511.0 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 511.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 511.0 Td (1,351,425 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 511.0 Td (0.740) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 511.0 Td (0.44x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 507.5 m 559.0 507.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 496.5 Td (spark-sql-4.2.0-pure-cte \(1M batch\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 496.5 Td (COMPILER \(Spark\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 496.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 496.5 Td (946,288 rows/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 496.5 Td (1.057) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 496.5 Td (0.31x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 493.0 m 559.0 493.0 l S
+0.960 0.970 0.990 rg 36.0 478.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 482.0 Td (toolkit-interpreter \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 482.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 482.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 482.0 Td (532,792 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 482.0 Td (1.877) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 482.0 Td (0.17x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 478.5 m 559.0 478.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 467.5 Td (apache-kie-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 467.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 467.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 467.5 Td (52,481 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 467.5 Td (19.054) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 467.5 Td (0.02x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 464.0 m 559.0 464.0 l S
+0.960 0.970 0.990 rg 36.0 449.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 453.0 Td (goldmansachs-jdmn-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 453.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 453.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 453.0 Td (2,861 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 453.0 Td (349.580) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 453.0 Td (<0.01x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 449.5 m 559.0 449.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 438.5 Td (finos-fluxnova-3.1.1 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 438.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 438.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 438.5 Td (521 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 438.5 Td (1,918.780) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 438.5 Td (<0.01x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 435.0 m 559.0 435.0 l S
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 408.0 Td (3. Tier 2 ? Medium: Apache KIE abigone.dmn \(86.5 KB, 10 inputs, 21 decisions\)) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 405.0 m 559.0 405.0 l S
+0.060 0.160 0.260 rg 36.0 386.5 523.0 14.5 re f
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 40.0 390.0 Td (Engine) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 215.0 390.0 Td (Category) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 295.0 390.0 Td (Parity) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 385.0 390.0 Td (Throughput) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 455.0 390.0 Td (Latency\(us\)) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 505.0 390.0 Td (vs JMH Java) Tj ET
+0.880 0.980 0.950 rg 36.0 372.0 523.0 14.5 re f
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 40.0 375.5 Td (toolkit-generated-rust \(pub mod typed\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 215.0 375.5 Td (COMPILER \(Native\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 295.0 375.5 Td (PASSED \(1000+TCK\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 385.0 375.5 Td (144,858,676 ops/s) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 455.0 375.5 Td (0.007) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 505.0 375.5 Td (220.82x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 372.0 m 559.0 372.0 l S
+0.960 0.970 0.990 rg 36.0 357.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 361.0 Td (toolkit-generated-rust \(evaluate_into\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 361.0 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 361.0 Td (PASSED \(TCK 3437\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 361.0 Td (1,177,207 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 361.0 Td (0.849) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 361.0 Td (1.79x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 357.5 m 559.0 357.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 346.5 Td (toolkit-generated-java \(slots, JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 346.5 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 346.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 346.5 Td (655,999 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 346.5 Td (1.524) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 346.5 Td (1.00x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 343.0 m 559.0 343.0 l S
+0.960 0.970 0.990 rg 36.0 328.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 332.0 Td (toolkit-generated-java \(map, JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 332.0 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 332.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 332.0 Td (527,403 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 332.0 Td (1.896) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 332.0 Td (0.80x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 328.5 m 559.0 328.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 317.5 Td (spark-sql-4.2.0-pure-cte \(1M batch\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 317.5 Td (COMPILER \(Spark\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 317.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 317.5 Td (358,437 rows/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 317.5 Td (2.790) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 317.5 Td (0.55x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 314.0 m 559.0 314.0 l S
+0.960 0.970 0.990 rg 36.0 299.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 303.0 Td (toolkit-generated-rust \(map, Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 303.0 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 303.0 Td (PASSED) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 303.0 Td (128,749 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 303.0 Td (7.767) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 303.0 Td (0.20x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 299.5 m 559.0 299.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 288.5 Td (goldmansachs-jdmn-aot-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 288.5 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 288.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 288.5 Td (65,624 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 288.5 Td (15.238) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 288.5 Td (0.10x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 285.0 m 559.0 285.0 l S
+0.960 0.970 0.990 rg 36.0 270.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 274.0 Td (toolkit-interpreter \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 274.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 274.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 274.0 Td (51,547 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 274.0 Td (19.400) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 274.0 Td (0.08x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 270.5 m 559.0 270.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 259.5 Td (apache-kie-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 259.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 259.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 259.5 Td (6,230 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 259.5 Td (160.520) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 259.5 Td (0.01x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 256.0 m 559.0 256.0 l S
+0.960 0.970 0.990 rg 36.0 241.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 245.0 Td (goldmansachs-jdmn-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 245.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 245.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 245.0 Td (1,305 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 245.0 Td (766.370) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 245.0 Td (<0.01x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 241.5 m 559.0 241.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 230.5 Td (finos-fluxnova-3.1.1) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 230.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 230.5 Td (UNSUPPORTED) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 230.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 230.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 230.5 Td (-) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 227.0 m 559.0 227.0 l S
 endstream
 endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 10769 >>
+stream
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 784.0 Td (4. Tier 3 ? Big: OMG Chapter 11 Loan Origination \(162 KB, 11 decisions, 10 BKMs\)) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 781.0 m 559.0 781.0 l S
+0.060 0.160 0.260 rg 36.0 762.5 523.0 14.5 re f
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 40.0 766.0 Td (Engine) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 215.0 766.0 Td (Category) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 295.0 766.0 Td (Parity) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 385.0 766.0 Td (Throughput) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 455.0 766.0 Td (Latency\(us\)) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 505.0 766.0 Td (vs JMH Java) Tj ET
+0.880 0.980 0.950 rg 36.0 748.0 523.0 14.5 re f
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 40.0 751.5 Td (toolkit-generated-rust \(typed routing\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 215.0 751.5 Td (COMPILER \(Native\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 295.0 751.5 Td (PASSED \(1000+TCK\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 385.0 751.5 Td (620,879 ops/s) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 455.0 751.5 Td (1.611) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 505.0 751.5 Td (10.07x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 748.0 m 559.0 748.0 l S
+0.880 0.980 0.950 rg 36.0 733.5 523.0 14.5 re f
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 40.0 737.0 Td (toolkit-generated-rust \(typed full\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 215.0 737.0 Td (COMPILER \(Native\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 295.0 737.0 Td (PASSED \(1000+TCK\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 385.0 737.0 Td (578,570 ops/s) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 455.0 737.0 Td (1.728) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 505.0 737.0 Td (9.39x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 733.5 m 559.0 733.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 722.5 Td (toolkit-generated-rust \(evaluate_into\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 722.5 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 722.5 Td (PASSED \(TCK 3437\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 722.5 Td (62,890 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 722.5 Td (15.901) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 722.5 Td (1.02x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 719.0 m 559.0 719.0 l S
+0.960 0.970 0.990 rg 36.0 704.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 708.0 Td (toolkit-generated-java \(map/slots, JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 708.0 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 708.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 708.0 Td (61,630 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 708.0 Td (16.226) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 708.0 Td (1.00x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 704.5 m 559.0 704.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 693.5 Td (spark-sql-4.2.0-pure-cte \(100k batch\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 693.5 Td (COMPILER \(Spark\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 693.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 693.5 Td (52,121 rows/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 693.5 Td (19.186) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 693.5 Td (0.85x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 690.0 m 559.0 690.0 l S
+0.960 0.970 0.990 rg 36.0 675.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 679.0 Td (toolkit-generated-rust \(map, Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 679.0 Td (COMPILER \(Native\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 679.0 Td (PASSED) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 679.0 Td (44,280 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 679.0 Td (22.584) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 679.0 Td (0.72x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 675.5 m 559.0 675.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 664.5 Td (toolkit-interpreter \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 664.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 664.5 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 664.5 Td (30,068 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 664.5 Td (33.258) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 664.5 Td (0.49x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 661.0 m 559.0 661.0 l S
+0.960 0.970 0.990 rg 36.0 646.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 650.0 Td (apache-kie-10.2.0 \(JMH\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 650.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 650.0 Td (PASSED \(200/200\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 650.0 Td (1,133 ops/s) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 650.0 Td (882.230) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 650.0 Td (0.02x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 646.5 m 559.0 646.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 635.5 Td (goldmansachs-jdmn-aot-10.2.0) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 635.5 Td (COMPILER \(JVM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 635.5 Td (UNSUPPORTED \(BKM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 635.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 635.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 635.5 Td (-) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 632.0 m 559.0 632.0 l S
+0.960 0.970 0.990 rg 36.0 617.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 621.0 Td (goldmansachs-jdmn-10.2.0) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 621.0 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 621.0 Td (MISMATCH \(null\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 621.0 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 621.0 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 621.0 Td (-) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 617.5 m 559.0 617.5 l S
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 606.5 Td (finos-fluxnova-3.1.1) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 215.0 606.5 Td (INTERPRETER) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 295.0 606.5 Td (UNSUPPORTED \(BKM\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 385.0 606.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 606.5 Td (-) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 505.0 606.5 Td (-) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 603.0 m 559.0 603.0 l S
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 576.0 Td (5. Standalone Rust Optimization Progression \(1.3.0 -> RUST-OPT-01 -> RUST-OPT-02\)) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 573.0 m 559.0 573.0 l S
+0.060 0.160 0.260 rg 36.0 554.5 523.0 14.5 re f
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 40.0 558.0 Td (Tier) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 155.0 558.0 Td (1.3.0 Baseline) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 255.0 558.0 Td (RUST-OPT-01 \(slots\)) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 355.0 558.0 Td (RUST-OPT-02 \(typed\)) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 455.0 558.0 Td (vs 1.3.0) Tj ET
+BT /F2 7.6 Tf 1.000 1.000 1.000 rg 510.0 558.0 Td (vs JMH Java) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 543.5 Td (Small \(Traffic Violation\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 155.0 543.5 Td (509,271 \(1.96 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 255.0 543.5 Td (4,406,385 \(0.23 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 355.0 543.5 Td (39,883,890 \(0.025 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 543.5 Td (78.3x) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 510.0 543.5 Td (13.05x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 540.0 m 559.0 540.0 l S
+0.960 0.970 0.990 rg 36.0 525.5 523.0 14.5 re f
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 40.0 529.0 Td (Medium \(abigone, 21 dec\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 155.0 529.0 Td (78,232 \(12.78 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 255.0 529.0 Td (1,177,207 \(0.85 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 355.0 529.0 Td (144,858,676 \(0.007 us\)) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 455.0 529.0 Td (1,851.7x) Tj ET
+BT /F1 7.5 Tf 0.080 0.120 0.160 rg 510.0 529.0 Td (220.82x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 525.5 m 559.0 525.5 l S
+0.880 0.980 0.950 rg 36.0 511.0 523.0 14.5 re f
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 40.0 514.5 Td (Big \(OMG Ch. 11, 10 BKMs\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 155.0 514.5 Td (11,317 \(88.36 us\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 255.0 514.5 Td (62,890 \(15.90 us\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 355.0 514.5 Td (620,879 \(1.611 us\)) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 455.0 514.5 Td (54.9x) Tj ET
+BT /F2 7.5 Tf 0.080 0.120 0.160 rg 510.0 514.5 Td (10.07x) Tj ET
+0.35 w 0.850 0.880 0.920 RG 36.0 511.0 m 559.0 511.0 l S
+BT /F2 11.5 Tf 0.060 0.160 0.260 rg 36.0 484.0 Td (6. Architecture & Methodology Notes) Tj ET
+0.80 w 0.060 0.160 0.260 RG 36.0 481.0 m 559.0 481.0 l S
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 474.0 Td (1. Zero-allocation pub mod typed \(dmn-generator-rust/src/typed.rs\): Generates native Copy Rust structs \(Rec0..RecN,) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 462.0 Td (   Inputs, Outputs\) and binary Dec { m: i128, s: i32 } registers ? eliminating all BTreeMap lookups, heap String/Vec) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 450.0 Td (   allocations, and ASCII decimal parsing/formatting while retaining evaluate\(&BTreeMap\) for 100% TCK compatibility.) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 438.0 Td (2. Exact IEEE-754 DECIMAL128 binary kernels: Stack-only 256-bit chunked mul_u128_trim34 \(18-/9-/4-digit chunks\),) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 426.0 Td (   9-/5-/4-digit dec_div_opt with fused rem -= q * div \(eliminating duplicate __umodti3 calls\), and zero-alloc) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 414.0 Td (   COLLECT SUM stack accumulators.) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 402.0 Td (3. Demand-driven per-decision evaluators: evaluate_<decision>\(&Inputs\) computes only the transitive dependency) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 390.0 Td (   closure of the target decision \(e.g., evaluate_routing on OMG Chapter 11\).) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 378.0 Td (4. Pure-CTE Spark SQL 4.2.0 \(0 UDFs\): Compiles DMN directly into Catalyst Whole-Stage CodeGen SQL \(native=100%,) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 366.0 Td (   fallback=0\), delivering 946k rows/s \(Small\), 358k rows/s \(Medium\), and 52k rows/s \(Big OMG Ch. 11\) with 600/600 parity.) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 354.0 Td (5. Host & Harness: Windows x86_64, OpenJDK 25.0.2+10-LTS, JMH 1.37 \(zero JaCoCo, 2x1s warmup + 3x1s measurement,) Tj ET
+BT /F1 8.5 Tf 0.150 0.180 0.220 rg 36.0 342.0 Td (   1 fork per tier/engine\), Rust --release --offline \(zero external crate dependencies\).) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
 xref
-0 7
+0 9
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
-0000000115 00000 n 
-0000000251 00000 n 
-0000000321 00000 n 
-0000000396 00000 n 
-trailer << /Size 7 /Root 1 0 R >>
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000015225 00000 n 
+0000015361 00000 n 
+0000026183 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
 startxref
-7045
+26319
 %%EOF

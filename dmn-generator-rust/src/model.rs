@@ -6,6 +6,8 @@ mod closures;
 mod constraints;
 #[path = "tables.rs"]
 mod tables;
+#[path = "typed.rs"]
+mod typed;
 use crate::bounds::{MAX_DIVISION_LIMB_VISITS, MAX_LIMB_PRODUCTS, NumericBounds};
 use crate::decimal;
 use crate::proto::*;
@@ -1551,6 +1553,9 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         }
     }
     source.push_str("        _ => {\n            let _ = (inputs, named_inputs);\n            Err(\"unknown invocable\")\n        }\n    }\n}\n");
+    if let Some(typed_src) = typed::try_generate(artifact, &types, &declarations, &bkm_declarations, &slots) {
+        source.push_str(&typed_src);
+    }
     Ok(source)
 }
 

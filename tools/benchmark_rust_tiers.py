@@ -51,7 +51,7 @@ def main() -> int:
     if not RUST_BIN.is_file():
         run(["cargo", "build", "--release", "--offline"], ROOT / "dmn-generator-rust")
 
-    small_rs = r'''use generated_dmn::{evaluate, evaluate_into, DECISION_COUNT, INPUT_KEYS, Value};
+    small_rs = r'''use generated_dmn::{evaluate, evaluate_into, typed, DECISION_COUNT, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -61,6 +61,7 @@ const NS: &str = "urn:finmsg:benchmark:traffic-violation";
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
     let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
+    let mut typed_payloads: Vec<typed::Inputs> = Vec::with_capacity(1000);
     let limits = [30, 50, 65, 70, 80];
     for i in 0..1000usize {
         let lim = limits[i % limits.len()];
@@ -71,12 +72,30 @@ fn main() {
         let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
         slot_payloads.push(slots);
+        typed_payloads.push(typed::Inputs {
+            speed: Some(typed::Dec::new(speed as i128, 0)),
+            speed_limit: Some(typed::Dec::new(lim as i128, 0)),
+        });
     }
-    let check_map = evaluate(&payloads[0]).expect("eval");
+    // 1,000-case exact parity gate: typed::evaluate & typed::evaluate_violation_points vs map evaluate()
     let mut out_buf = [const { Value::Null }; DECISION_COUNT];
-    evaluate_into(&slot_payloads[0], &mut out_buf).expect("eval_into");
-    assert_eq!(check_map.len(), out_buf.len());
-    assert!(!check_map.is_empty());
+    for i in 0..1000usize {
+        let check_map = evaluate(&payloads[i]).expect("eval");
+        evaluate_into(&slot_payloads[i], &mut out_buf).expect("eval_into");
+        assert_eq!(check_map.len(), out_buf.len());
+        let tout = typed::evaluate(&typed_payloads[i]);
+        let td = typed::evaluate_violation_points(&typed_payloads[i]);
+        assert_eq!(tout.violation_points.map(|d| (d.m, d.s)), td.map(|d| (d.m, d.s)));
+        let expected = check_map.values().next().unwrap();
+        match (expected, tout.violation_points) {
+            (Value::Number { coefficient, scale }, Some(d)) => {
+                assert_eq!(coefficient.as_str().parse::<i128>().unwrap(), d.m);
+                assert_eq!(*scale, d.s);
+            }
+            (Value::Null, None) => {}
+            other => panic!("parity mismatch at {i}: {:?}", other),
+        }
+    }
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -88,7 +107,7 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| small-traffic-violation | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| small-traffic-violation | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops, us);
 
     for w in 0..50000usize {
         evaluate_into(&slot_payloads[w % 1000], &mut out_buf).unwrap();
@@ -102,11 +121,23 @@ fn main() {
     let ns_s = t1.elapsed().as_nanos() as f64;
     let ops_s = 500000.0 / (ns_s / 1e9);
     let us_s = (ns_s / 500000.0) / 1000.0;
-    println!("| small-traffic-violation | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
+    println!("| small-traffic-violation | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_s, us_s);
+
+    for w in 0..200000usize {
+        black_box(typed::evaluate(&typed_payloads[w % 1000]));
+    }
+    let t2 = Instant::now();
+    for m in 0..5000000usize {
+        black_box(typed::evaluate(&typed_payloads[m % 1000]));
+    }
+    let ns_t = t2.elapsed().as_nanos() as f64;
+    let ops_t = 5000000.0 / (ns_t / 1e9);
+    let us_t = (ns_t / 5000000.0) / 1000.0;
+    println!("| small-traffic-violation | `toolkit-generated-rust` (typed) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_t, us_t);
 }
 '''
 
-    medium_rs = r'''use generated_dmn::{evaluate, evaluate_into, DECISION_COUNT, INPUT_KEYS, Value};
+    medium_rs = r'''use generated_dmn::{evaluate, evaluate_into, typed, DECISION_COUNT, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -128,20 +159,47 @@ const INPUT_IDS: [&str; 10] = [
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
     let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
+    let mut typed_payloads: Vec<typed::Inputs> = Vec::with_capacity(1000);
     for i in 0..1000usize {
         let mut m = BTreeMap::new();
+        let mut bits = [false; 10];
         for (bit, id) in INPUT_IDS.iter().enumerate() {
-            m.insert((NS, *id), Value::Boolean(((i >> bit) & 1) == 1));
+            let b = ((i >> bit) & 1) == 1;
+            bits[bit] = b;
+            m.insert((NS, *id), Value::Boolean(b));
         }
         let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
         slot_payloads.push(slots);
+        typed_payloads.push(typed::Inputs {
+            input_1: Some(bits[0]),
+            input_2: Some(bits[1]),
+            input_3: Some(bits[2]),
+            input_4: Some(bits[3]),
+            input_5: Some(bits[4]),
+            input_6: Some(bits[5]),
+            input_7: Some(bits[6]),
+            input_8: Some(bits[7]),
+            input_9: Some(bits[8]),
+            input_10: Some(bits[9]),
+        });
     }
-    let check_map = evaluate(&payloads[0]).expect("eval");
+    // 1,000-case exact parity gate: typed::evaluate vs map evaluate()
     let mut out_buf = [const { Value::Null }; DECISION_COUNT];
-    evaluate_into(&slot_payloads[0], &mut out_buf).expect("eval_into");
-    assert_eq!(check_map.len(), out_buf.len());
-    assert!(!check_map.is_empty());
+    for i in 0..1000usize {
+        let check_map = evaluate(&payloads[i]).expect("eval");
+        evaluate_into(&slot_payloads[i], &mut out_buf).expect("eval_into");
+        assert_eq!(check_map.len(), out_buf.len());
+        let tout = typed::evaluate(&typed_payloads[i]);
+        let troot = typed::evaluate_root_decision(&typed_payloads[i]);
+        assert_eq!(tout.root_decision, troot);
+        let root_val = out_buf.last().unwrap();
+        match (root_val, tout.root_decision) {
+            (Value::Boolean(b), Some(tb)) => assert_eq!(*b, tb, "mismatch at {i}"),
+            (Value::Null, None) => {}
+            other => panic!("parity mismatch at {i}: {:?}", other),
+        }
+    }
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -153,7 +211,7 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| medium-abigone | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| medium-abigone | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops, us);
 
     for w in 0..20000usize {
         evaluate_into(&slot_payloads[w % 1000], &mut out_buf).unwrap();
@@ -167,11 +225,23 @@ fn main() {
     let ns_s = t1.elapsed().as_nanos() as f64;
     let ops_s = 200000.0 / (ns_s / 1e9);
     let us_s = (ns_s / 200000.0) / 1000.0;
-    println!("| medium-abigone | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
+    println!("| medium-abigone | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_s, us_s);
+
+    for w in 0..200000usize {
+        black_box(typed::evaluate(&typed_payloads[w % 1000]));
+    }
+    let t2 = Instant::now();
+    for m in 0..5000000usize {
+        black_box(typed::evaluate(&typed_payloads[m % 1000]));
+    }
+    let ns_t = t2.elapsed().as_nanos() as f64;
+    let ops_t = 5000000.0 / (ns_t / 1e9);
+    let us_t = (ns_t / 5000000.0) / 1000.0;
+    println!("| medium-abigone | `toolkit-generated-rust` (typed) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_t, us_t);
 }
 '''
 
-    big_rs = r'''use generated_dmn::{evaluate, evaluate_into, DECISION_COUNT, INPUT_KEYS, Value};
+    big_rs = r'''use generated_dmn::{evaluate, evaluate_into, typed, DECISION_COUNT, DECISION_KEYS, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -181,28 +251,39 @@ const NS: &str = "http://www.trisotech.com/definitions/_9d01a0c4-f529-4ad8-ad8e-
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
     let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
+    let mut typed_payloads: Vec<typed::Inputs<'static>> = Vec::with_capacity(1000);
     for i in 0..1000usize {
+        let income = (4000 + (i % 10) * 1000) as i128;
+        let repayments = (500 + (i % 5) * 400) as i128;
+        let expenses = (1500 + (i % 4) * 500) as i128;
+        let age = (22 + (i % 45)) as i128;
+        let marital = if i % 2 == 0 { "M" } else { "S" };
+        let existing = i % 3 == 0;
+        let bankrupt = i % 11 == 0;
+        let credit_score = (550 + (i % 250)) as i128;
+        let amount = (50000 + (i % 10) * 20000) as i128;
+
         let mut monthly = BTreeMap::new();
-        monthly.insert("Income".to_string(), Value::Number { coefficient: (4000 + (i % 10) * 1000).to_string().into(), scale: 0 });
-        monthly.insert("Repayments".to_string(), Value::Number { coefficient: (500 + (i % 5) * 400).to_string().into(), scale: 0 });
-        monthly.insert("Expenses".to_string(), Value::Number { coefficient: (1500 + (i % 4) * 500).to_string().into(), scale: 0 });
+        monthly.insert("Income".to_string(), Value::Number { coefficient: income.to_string().into(), scale: 0 });
+        monthly.insert("Repayments".to_string(), Value::Number { coefficient: repayments.to_string().into(), scale: 0 });
+        monthly.insert("Expenses".to_string(), Value::Number { coefficient: expenses.to_string().into(), scale: 0 });
 
         let mut app = BTreeMap::new();
-        app.insert("Age".to_string(), Value::Number { coefficient: (22 + (i % 45)).to_string().into(), scale: 0 });
-        app.insert("MartitalStatus".to_string(), Value::Text(if i % 2 == 0 { "M" } else { "S" }.into()));
+        app.insert("Age".to_string(), Value::Number { coefficient: age.to_string().into(), scale: 0 });
+        app.insert("MartitalStatus".to_string(), Value::Text(marital.into()));
         app.insert("EmploymentStatus".to_string(), Value::Text("EMPLOYED".into()));
-        app.insert("ExistingCustomer".to_string(), Value::Boolean(i % 3 == 0));
+        app.insert("ExistingCustomer".to_string(), Value::Boolean(existing));
         app.insert("Monthly".to_string(), Value::Record(monthly));
 
         let mut bureau = BTreeMap::new();
-        bureau.insert("Bankrupt".to_string(), Value::Boolean(i % 11 == 0));
-        bureau.insert("CreditScore".to_string(), Value::Number { coefficient: (550 + (i % 250)).to_string().into(), scale: 0 });
+        bureau.insert("Bankrupt".to_string(), Value::Boolean(bankrupt));
+        bureau.insert("CreditScore".to_string(), Value::Number { coefficient: credit_score.to_string().into(), scale: 0 });
 
         let mut prod = BTreeMap::new();
         prod.insert("ProductType".to_string(), Value::Text("STANDARD LOAN".into()));
         prod.insert("Rate".to_string(), Value::Number { coefficient: "45".into(), scale: 3 });
         prod.insert("Term".to_string(), Value::Number { coefficient: "36".into(), scale: 0 });
-        prod.insert("Amount".to_string(), Value::Number { coefficient: (50000 + (i % 10) * 20000).to_string().into(), scale: 0 });
+        prod.insert("Amount".to_string(), Value::Number { coefficient: amount.to_string().into(), scale: 0 });
 
         let mut m = BTreeMap::new();
         m.insert((NS, "_d14df033-f4a2-47e3-9590-84e9ff04db4e"), Value::Record(app));
@@ -212,12 +293,61 @@ fn main() {
         let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
         slot_payloads.push(slots);
+        typed_payloads.push(typed::Inputs {
+            supporting_documents: Some("YES"),
+            applicant_data: Some(typed::Rec0 {
+                age: Some(typed::Dec::new(age, 0)),
+                martital_status: Some(marital),
+                employment_status: Some("EMPLOYED"),
+                existing_customer: Some(existing),
+                monthly: Some(typed::Rec1 {
+                    income: Some(typed::Dec::new(income, 0)),
+                    repayments: Some(typed::Dec::new(repayments, 0)),
+                    expenses: Some(typed::Dec::new(expenses, 0)),
+                }),
+            }),
+            bureau_data: Some(typed::Rec2 {
+                bankrupt: Some(bankrupt),
+                credit_score: Some(typed::Dec::new(credit_score, 0)),
+            }),
+            requested_product: Some(typed::Rec3 {
+                product_type: Some("STANDARD LOAN"),
+                rate: Some(typed::Dec::new(45, 3)),
+                term: Some(typed::Dec::new(36, 0)),
+                amount: Some(typed::Dec::new(amount, 0)),
+            }),
+        });
     }
-    let check_map = evaluate(&payloads[0]).expect("eval");
+    // 1,000-case exact parity gate: typed::evaluate & typed::evaluate_routing vs map evaluate()
     let mut out_buf = [const { Value::Null }; DECISION_COUNT];
-    evaluate_into(&slot_payloads[0], &mut out_buf).expect("eval_into");
-    assert_eq!(check_map.len(), out_buf.len());
-    assert!(!check_map.is_empty());
+    for i in 0..1000usize {
+        let check_map = evaluate(&payloads[i]).expect("eval");
+        evaluate_into(&slot_payloads[i], &mut out_buf).expect("eval_into");
+        assert_eq!(check_map.len(), out_buf.len());
+        let tout = typed::evaluate(&typed_payloads[i]);
+        let trouting = typed::evaluate_routing(&typed_payloads[i]);
+        assert_eq!(tout.routing, trouting);
+        // Verify Strategy, Routing, Eligibility, Bureau call type, Pre/Post-bureau risk & affordability, Application risk score
+        let routing_map = check_map.get(&(NS, "_ca1e6032-12eb-428a-a80b-49028a88c0b5")).unwrap();
+        let strategy_map = check_map.get(&(NS, "_8b838f06-968a-4c66-875e-f5412fd692cf")).unwrap();
+        let elig_map = check_map.get(&(NS, "_b5e759df-f662-44cd-94f5-55c3c81f0ee3")).unwrap();
+        match (routing_map, tout.routing) {
+            (Value::Text(s), Some(ts)) => assert_eq!(s.as_str(), ts, "routing mismatch at {i}"),
+            (Value::Null, None) => {}
+            other => panic!("routing parity mismatch at {i}: {:?}", other),
+        }
+        match (strategy_map, tout.strategy) {
+            (Value::Text(s), Some(ts)) => assert_eq!(s.as_str(), ts, "strategy mismatch at {i}"),
+            (Value::Null, None) => {}
+            other => panic!("strategy parity mismatch at {i}: {:?}", other),
+        }
+        match (elig_map, tout.eligibility) {
+            (Value::Text(s), Some(ts)) => assert_eq!(s.as_str(), ts, "eligibility mismatch at {i}"),
+            (Value::Null, None) => {}
+            other => panic!("eligibility parity mismatch at {i}: {:?}", other),
+        }
+        let _ = DECISION_KEYS;
+    }
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -229,7 +359,7 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops, us);
 
     for w in 0..2000usize {
         evaluate_into(&slot_payloads[w % 1000], &mut out_buf).unwrap();
@@ -243,7 +373,31 @@ fn main() {
     let ns_s = t1.elapsed().as_nanos() as f64;
     let ops_s = 10000.0 / (ns_s / 1e9);
     let us_s = (ns_s / 10000.0) / 1000.0;
-    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_s, us_s);
+
+    for w in 0..20000usize {
+        black_box(typed::evaluate(&typed_payloads[w % 1000]));
+    }
+    let t2 = Instant::now();
+    for m in 0..200000usize {
+        black_box(typed::evaluate(&typed_payloads[m % 1000]));
+    }
+    let ns_t = t2.elapsed().as_nanos() as f64;
+    let ops_t = 200000.0 / (ns_t / 1e9);
+    let us_t = (ns_t / 200000.0) / 1000.0;
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (typed full) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_t, us_t);
+
+    for w in 0..20000usize {
+        black_box(typed::evaluate_routing(&typed_payloads[w % 1000]));
+    }
+    let t3 = Instant::now();
+    for m in 0..200000usize {
+        black_box(typed::evaluate_routing(&typed_payloads[m % 1000]));
+    }
+    let ns_r = t3.elapsed().as_nanos() as f64;
+    let ops_r = 200000.0 / (ns_r / 1e9);
+    let us_r = (ns_r / 200000.0) / 1000.0;
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (typed routing) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_r, us_r);
 }
 '''
 

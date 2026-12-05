@@ -52,6 +52,10 @@ pub struct Types<'a> {
 }
 
 impl<'a> Types<'a> {
+    pub fn record_index_by_key(&self, key: (&str, &str)) -> Option<usize> {
+        self.indices.get(&key).copied()
+    }
+
     pub fn new(
         models: &'a [DmnIrModel],
         enabled: bool,

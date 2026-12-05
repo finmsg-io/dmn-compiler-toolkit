@@ -103,6 +103,11 @@ fn divide(left: Value, right: Value) -> Value {
                     dlen += 1;
                 }
             }
+            if rem == 0 {
+                while dlen > 1 && digits[dlen - 1] == 0 {
+                    dlen -= 1;
+                }
+            }
             let mut scale = preferred_scale + dlen.min(PRECISION) as i32 - 1 - exponent;
             let mut final_len = dlen.min(PRECISION);
             if dlen > PRECISION {
