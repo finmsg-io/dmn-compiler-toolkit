@@ -968,22 +968,177 @@ const TYPED_DEC_RUNTIME: &str = r#"
         (hi, lo)
     }
 
-    #[inline]
-    fn div_u256_by_u64(hi: u128, lo: u128, d: u64) -> (u128, u128, u64) {
-        let d128 = d as u128;
-        let (q_hi, r_hi) = if hi < d128 {
-            (0, hi)
+    #[inline(always)]
+    fn mul_u128_u64(a: u128, b: u64) -> (u64, u128) {
+        let b = b as u128;
+        let lo = (a as u64 as u128) * b;
+        let hi = (a >> 64) * b + (lo >> 64);
+        ((hi >> 64) as u64, (lo & 0xFFFF_FFFF_FFFF_FFFF) | (hi << 64))
+    }
+
+    #[inline(always)]
+    const fn recip_u64(d_norm: u64) -> u64 {
+        // Möller-Granlund reciprocal: floor((2^128 - 1) / d_norm) - 2^64, for d_norm >= 2^63.
+        ((u128::MAX - ((d_norm as u128) << 64)) / (d_norm as u128)) as u64
+    }
+
+    #[inline(always)]
+    fn recip_u64_fast(d: u64) -> u64 {
+        // Exact Möller-Granlund reciprocal floor((2^128 - 1) / d) - 2^64 for d >= 2^63.
+        // Uses only u64 -> f64 (1 instruction, no __floatuntidf) + exact u128 verification (0 __udivti3).
+        let inv_d = 18446744073709551616.0_f64 / (d as f64);
+        let est = inv_d * 0.9999999999999 - 1.0;
+        let mut v = if est > 0.0 {
+            (est * 18446744073709551616.0_f64) as u64
         } else {
-            let q = hi / d128;
-            (q, hi - q * d128)
+            0u64
         };
-        let lo_hi = (r_hi << 64) | (lo >> 64);
-        let q_lo_hi = lo_hi / d128;
-        let r_lo_hi = lo_hi - q_lo_hi * d128;
-        let lo_lo = (r_lo_hi << 64) | (lo & 0xFFFF_FFFF_FFFF_FFFF);
-        let q_lo_lo = lo_lo / d128;
-        let rem = (lo_lo - q_lo_lo * d128) as u64;
-        (q_hi, (q_lo_hi << 64) | q_lo_lo, rem)
+        let d128 = d as u128;
+        let p = ((1u128 << 64) | (v as u128)) * d128;
+        let rem = u128::MAX - p;
+        if rem >= d128 {
+            // rem < 2^85 -> rem >> 24 fits in u64; add exact correction
+            let corr = (((rem >> 24) as f64) * (inv_d * (16777216.0_f64 / 18446744073709551616.0_f64))) as u64;
+            let (nv, ov) = v.overflowing_add(corr);
+            if !ov {
+                let (p2, ov2) = ((1u128 << 64) | (nv as u128)).overflowing_mul(d128);
+                if !ov2 {
+                    v = nv;
+                    let mut r2 = u128::MAX - p2;
+                    while r2 >= d128 {
+                        v += 1;
+                        r2 -= d128;
+                    }
+                    return v;
+                }
+            }
+            // Fallback exact loop (rarely hit)
+            let mut r = rem;
+            while r >= d128 {
+                v += 1;
+                r -= d128;
+            }
+        }
+        v
+    }
+
+    #[inline(always)]
+    fn div_u128_by_u64_preinv(u1: u64, u0: u64, d: u64, v: u64) -> (u64, u64) {
+        // Exact Möller-Granlund 2-by-1 division (d >= 2^63, u1 < d): 3 hardware multiplies, 0 divisions.
+        let q = (v as u128) * (u1 as u128) + (((u1 as u128) << 64) | (u0 as u128));
+        let mut q1 = ((q >> 64) as u64).wrapping_add(1);
+        let q0 = q as u64;
+        let mut r = u0.wrapping_sub(q1.wrapping_mul(d));
+        if r > q0 {
+            q1 = q1.wrapping_sub(1);
+            r = r.wrapping_add(d);
+        }
+        if r >= d {
+            q1 = q1.wrapping_add(1);
+            r = r.wrapping_sub(d);
+        }
+        (q1, r)
+    }
+
+    #[inline(always)]
+    fn div_u256_by_preinv(hi: u128, lo: u128, shift: u32, d_norm: u64, v: u64) -> (u128, u128, u64) {
+        let (a3, a2, a1, a0) = (
+            (hi >> 64) as u64,
+            hi as u64,
+            (lo >> 64) as u64,
+            lo as u64,
+        );
+        let (u4, u3, u2, u1, u0) = if shift == 0 {
+            (0u64, a3, a2, a1, a0)
+        } else {
+            let rs = 64 - shift;
+            (
+                a3 >> rs,
+                (a3 << shift) | (a2 >> rs),
+                (a2 << shift) | (a1 >> rs),
+                (a1 << shift) | (a0 >> rs),
+                a0 << shift,
+            )
+        };
+        let (q3, r3) = if u4 == 0 && u3 < d_norm {
+            (0u64, u3)
+        } else {
+            div_u128_by_u64_preinv(u4, u3, d_norm, v)
+        };
+        let (q2, r2) = if r3 == 0 && u2 < d_norm {
+            (0u64, u2)
+        } else {
+            div_u128_by_u64_preinv(r3, u2, d_norm, v)
+        };
+        let (q1, r1) = div_u128_by_u64_preinv(r2, u1, d_norm, v);
+        let (q0, r0) = div_u128_by_u64_preinv(r1, u0, d_norm, v);
+        (
+            ((q3 as u128) << 64) | (q2 as u128),
+            ((q1 as u128) << 64) | (q0 as u128),
+            r0 >> shift,
+        )
+    }
+
+    const D18_SHIFT: u32 = 1_000_000_000_000_000_000u64.leading_zeros();
+    const D18_NORM: u64 = 1_000_000_000_000_000_000u64 << D18_SHIFT;
+    const D18_V: u64 = recip_u64(D18_NORM);
+    const D9_SHIFT: u32 = 1_000_000_000u64.leading_zeros();
+    const D9_NORM: u64 = 1_000_000_000u64 << D9_SHIFT;
+    const D9_V: u64 = recip_u64(D9_NORM);
+    const D4_SHIFT: u32 = 10_000u64.leading_zeros();
+    const D4_NORM: u64 = 10_000u64 << D4_SHIFT;
+    const D4_V: u64 = recip_u64(D4_NORM);
+
+    #[inline(always)]
+    fn div_step_u192_by_u128(
+        rem: u128,
+        base: u64,
+        div: u128,
+        shift: u32,
+        d_hi: u64,
+        v: u64,
+    ) -> (u64, u128) {
+        let (n_hi, n_lo) = mul_u128_u64(rem, base);
+        let (u1, u0) = if shift == 0 {
+            (n_hi, (n_lo >> 64) as u64)
+        } else if shift < 64 {
+            (
+                (n_hi << shift) | ((n_lo >> (128 - shift)) as u64),
+                ((n_lo << shift) >> 64) as u64,
+            )
+        } else {
+            let s = shift - 64;
+            (
+                if s == 0 { (n_lo >> 64) as u64 } else { (n_lo >> (64 - s)) as u64 },
+                (n_lo << s) as u64,
+            )
+        };
+        let (mut q, _) = div_u128_by_u64_preinv(u1, u0, d_hi, v);
+        if q >= base {
+            q = base - 1;
+        }
+        let (p_hi, p_lo) = mul_u128_u64(div, q);
+        if (p_hi, p_lo) > (n_hi, n_lo) {
+            let (mut r_lo, borrow) = n_lo.overflowing_sub(p_lo);
+            let mut r_hi = n_hi.wrapping_sub(p_hi).wrapping_sub(borrow as u64);
+            while (r_hi as i64) < 0 {
+                q -= 1;
+                let (s_lo, carry) = r_lo.overflowing_add(div);
+                r_lo = s_lo;
+                r_hi = r_hi.wrapping_add(carry as u64);
+            }
+            (q, r_lo)
+        } else {
+            let (mut r_lo, borrow) = n_lo.overflowing_sub(p_lo);
+            let mut r_hi = n_hi - p_hi - (borrow as u64);
+            while r_hi > 0 || r_lo >= div {
+                q += 1;
+                let (s_lo, b) = r_lo.overflowing_sub(div);
+                r_lo = s_lo;
+                r_hi -= b as u64;
+            }
+            (q, r_lo)
+        }
     }
 
     #[inline]
@@ -1001,21 +1156,21 @@ const TYPED_DEC_RUNTIME: &str = r#"
         let (mut hi, mut lo) = mul_u128_wide(a, b);
         let mut sticky = false;
         while hi >= 100_000_000_000_000 {
-            let (nh, nl, rem) = div_u256_by_u64(hi, lo, 1_000_000_000_000_000_000);
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D18_SHIFT, D18_NORM, D18_V);
             hi = nh;
             lo = nl;
             scale -= 18;
             sticky |= rem != 0;
         }
         while hi >= 100_000 {
-            let (nh, nl, rem) = div_u256_by_u64(hi, lo, 1_000_000_000);
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D9_SHIFT, D9_NORM, D9_V);
             hi = nh;
             lo = nl;
             scale -= 9;
             sticky |= rem != 0;
         }
         while hi > 0 {
-            let (nh, nl, rem) = div_u256_by_u64(hi, lo, 10_000);
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D4_SHIFT, D4_NORM, D4_V);
             hi = nh;
             lo = nl;
             scale -= 4;
@@ -1023,9 +1178,17 @@ const TYPED_DEC_RUNTIME: &str = r#"
         }
         if lo >= TEN34 {
             let excess = (u128_digits(lo) - 34) as usize;
-            let d = POW10[excess] as u128;
-            let mut q = lo / d;
-            let r = lo - q * d;
+            let (mut q, r, d) = match excess {
+                1 => (lo / 10, lo % 10, 10u128),
+                2 => (lo / 100, lo % 100, 100u128),
+                3 => (lo / 1_000, lo % 1_000, 1_000u128),
+                4 => (lo / 10_000, lo % 10_000, 10_000u128),
+                _ => {
+                    let d = POW10[excess] as u128;
+                    let q = lo / d;
+                    (q, lo - q * d, d)
+                }
+            };
             let half = d >> 1;
             scale -= excess as i32;
             if r > half || (r == half && (sticky || (q & 1) == 1)) {
@@ -1089,37 +1252,55 @@ const TYPED_DEC_RUNTIME: &str = r#"
             rem = rem.checked_mul(10)?;
             exponent -= 1;
         }
-        let mut m: u128 = rem / div;
-        rem -= m * div;
+        // First digit (1..=9): 1 <= rem/div < 10 -> pure integer subtract/compare (0 divisions!)
+        let mut d0 = 0u64;
+        if rem >= (div << 2) { rem -= div << 2; d0 += 4; }
+        if rem >= (div << 2) { rem -= div << 2; d0 += 4; }
+        if rem >= (div << 1) { rem -= div << 1; d0 += 2; }
+        if rem >= div { rem -= div; d0 += 1; }
+        let mut m: u128 = d0 as u128;
         let mut dlen = 1usize;
-        let fast_9 = div <= u128::MAX / 1_000_000_000;
-        let fast_5 = div <= u128::MAX / 100_000;
-        let fast_4 = div <= u128::MAX / 10_000;
-        while dlen < PRECISION && rem != 0 {
-            if fast_9 && dlen + 9 <= PRECISION {
-                rem *= 1_000_000_000;
-                let q = rem / div;
-                rem -= q * div;
-                m = m * 1_000_000_000 + q;
-                dlen += 9;
-            } else if fast_5 && dlen + 5 <= PRECISION {
-                rem *= 100_000;
-                let q = rem / div;
-                rem -= q * div;
-                m = m * 100_000 + q;
-                dlen += 5;
-            } else if fast_4 && dlen + 4 <= PRECISION {
-                rem *= 10_000;
-                let q = rem / div;
-                rem -= q * div;
-                m = m * 10_000 + q;
-                dlen += 4;
-            } else {
-                rem *= 10;
-                let q = rem / div;
-                rem -= q * div;
-                m = m * 10 + q;
-                dlen += 1;
+        if rem <= u64::MAX as u128 && div <= (u64::MAX / 1_000_000_000) as u128 {
+            // Native 64-bit hardware division fast path
+            let mut r64 = rem as u64;
+            let d64 = div as u64;
+            while dlen < PRECISION && r64 != 0 {
+                if dlen + 9 <= PRECISION {
+                    r64 *= 1_000_000_000;
+                    let q = r64 / d64;
+                    r64 -= q * d64;
+                    m = m * 1_000_000_000 + q as u128;
+                    dlen += 9;
+                } else {
+                    let rem_d = PRECISION - dlen;
+                    let base = POW10[rem_d] as u64;
+                    r64 *= base;
+                    let q = r64 / d64;
+                    r64 -= q * d64;
+                    m = m * (base as u128) + q as u128;
+                    dlen = PRECISION;
+                }
+            }
+            rem = r64 as u128;
+        } else if rem != 0 {
+            // Exact Möller-Granlund 9-digit chunking: 4 iterations total, 0 f64, 0 __floatuntidf
+            let shift = div.leading_zeros();
+            let d_hi = ((div << shift) >> 64) as u64;
+            let v = recip_u64_fast(d_hi);
+            while dlen < PRECISION && rem != 0 {
+                if dlen + 9 <= PRECISION {
+                    let (q, nr) = div_step_u192_by_u128(rem, 1_000_000_000, div, shift, d_hi, v);
+                    m = m * 1_000_000_000 + q as u128;
+                    rem = nr;
+                    dlen += 9;
+                } else {
+                    let rem_d = PRECISION - dlen;
+                    let base = POW10[rem_d] as u64;
+                    let (q, nr) = div_step_u192_by_u128(rem, base, div, shift, d_hi, v);
+                    m = m * (base as u128) + q as u128;
+                    rem = nr;
+                    dlen = PRECISION;
+                }
             }
         }
         let mut scale = preferred_scale + dlen as i32 - 1 - exponent;

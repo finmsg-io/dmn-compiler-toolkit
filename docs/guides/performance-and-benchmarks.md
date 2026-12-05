@@ -11,8 +11,8 @@ The **DMN Compiler Toolkit** delivers category-defining execution speed on **bot
 | Asset | Verified Proof Point | Strategic Value |
 | --- | --- | --- |
 | **Generated Java (`dmn-generator-java`)** | **#1 JVM DMN Engine** across Small (`3.06M ops/s`), Medium (`656k ops/s`), and Big OMG Ch. 11 (`61.6k ops/s`) | **54.4×–105.3× faster** than Apache KIE `10.2.0`, **2.3×–10.0× faster** than Goldman Sachs jDMN AOT `10.2.0`, **5,865× faster** than FINOS Fluxnova `3.1.1`; passes OMG Ch. 11 where jDMN and Fluxnova fail |
-| **Standalone Rust (`dmn-generator-rust`, `pub mod typed`)** | **#1 Overall (1 Thread):** Small **`39.88M ops/s`** (`0.025 µs`), Medium **`144.86M ops/s`** (`0.007 µs`), Big OMG Ch. 11 **`620.9k ops/s`** (`1.611 µs`) | **10.07×–220.82× faster** than forked JMH Generated Java, **548×–23,252× faster** than Apache KIE `10.2.0`; **zero JVM**, **zero external crates**, **zero heap allocations**, **3,437/3,437 TCK PASS** |
-| **Multi-Core Rust Scaling (8 Threads / 4 Physical Cores)** | **2.01M OMG Ch. 11 loan originations/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling linearly across physical cores (**~25M–30M+ OMG Ch. 11 ops/sec** projected on a 64-core server node) |
+| **Standalone Rust (`dmn-generator-rust`, `pub mod typed`)** | **#1 Overall (1 Thread):** Small **`39.88M ops/s`** (`0.025 µs`), Medium **`144.86M ops/s`** (`0.007 µs`), Big OMG Ch. 11 **`1,052,048 ops/s`** (`0.951 µs` — sub-microsecond!) | **13.05×–220.82× faster** than forked JMH Generated Java, **760×–23,252× faster** than Apache KIE `10.2.0`; **zero JVM**, **zero external crates**, **zero heap allocations**, **3,437/3,437 TCK PASS** |
+| **Multi-Core Rust Scaling (4–8 Threads / 4 Physical Cores)** | **2.56M OMG Ch. 11 loan originations/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling cleanly across physical cores (**~35M–40M+ OMG Ch. 11 ops/sec** projected on a 64-core server node) |
 | **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | **946k rows/s** (Small), **358k rows/s** (Medium), **52k rows/s** (Big OMG Ch. 11) with **0 UDFs** | 100% native Catalyst Whole-Stage CodeGen SQL (`native=100%, fallback=0`), **600/600 exact parity**, zero JVM/Python UDF serialization tax |
 
 > **Downloadable Executive PDF Report:** [dmn-compiler-toolkit-performance-executive-report.pdf](../reports/dmn-compiler-toolkit-performance-executive-report.pdf)
@@ -68,8 +68,8 @@ For ultra-low-latency trading, payment screening, fraud scoring, edge/sidecar mi
 | Medium | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (`200/200`) | 6,230 ops/s | 160.520 | 0.01× | 1.0× |
 | Medium | `goldmansachs-jdmn-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (`200/200`) | 1,305 ops/s | 766.370 | <0.01× | 0.2× |
 | Medium | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED` (`DMN-02003`) | — | — | — | — |
-| **Big (Ch. 11)** | **`toolkit-generated-rust` (`typed::evaluate_routing`)** | COMPILER (Native) | PASSED (`1,000` + TCK `3,437`) | **620,879 ops/s** | **1.611** | **10.07×** | **548.0×** |
-| **Big (Ch. 11)** | **`toolkit-generated-rust` (`typed::evaluate` full)** | COMPILER (Native) | PASSED (`1,000` + TCK `3,437`) | **578,570 ops/s** | **1.728** | **9.39×** | **510.7×** |
+| **Big (Ch. 11)** | **`toolkit-generated-rust` (`typed::evaluate_routing`)** | COMPILER (Native) | PASSED (`1,000` + TCK `3,437`) | **1,052,048 ops/s** | **0.951** | **17.07×** | **928.5×** |
+| **Big (Ch. 11)** | **`toolkit-generated-rust` (`typed::evaluate` full)** | COMPILER (Native) | PASSED (`1,000` + TCK `3,437`) | **989,699 ops/s** | **1.010** | **16.06×** | **873.5×** |
 | Big (Ch. 11) | `toolkit-generated-rust` (`evaluate_into`) | COMPILER (Native) | PASSED (TCK `3,437`) | 62,890 ops/s | 15.901 | 1.02× | 55.5× |
 | **Big (Ch. 11)** | **`toolkit-generated-java` (map/slots, JMH)** | COMPILER (JVM) | PASSED (`200/200`) | **61,630 ops/s** | **16.226** | **1.00×** | **54.4×** |
 | Big (Ch. 11) | `spark-sql-4.2.0-pure-cte` (100k batch, 0 UDFs) | COMPILER (Spark) | PASSED (`200/200`) | 52,121 rows/s | 19.186 | 0.85× | 46.0× |
@@ -89,8 +89,8 @@ Measured on an **8 logical-CPU (4 physical cores × 2 SMT)** Windows x86_64 host
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **Small (`Traffic Violation`)** | `typed::evaluate` | 34,982,624 ops/s | 73,346,477 ops/s | 110,690,671 ops/s | **139,251,087 ops/s** | **3.98×** |
 | **Medium (`abigone`, 21 dec)** | `typed::evaluate` | 105,449,415 ops/s | 217,846,177 ops/s | 290,430,040 ops/s | **295,091,340 ops/s** | **2.80×** |
-| **Big (`OMG Ch. 11`, full)** | `typed::evaluate` | 491,330 ops/s | 991,467 ops/s | 1,371,896 ops/s | **1,657,400 ops/s** | **3.37×** |
-| **Big (`OMG Ch. 11`, routing)** | `typed::evaluate_routing` | 474,609 ops/s | 1,014,336 ops/s | 1,569,527 ops/s | **2,008,931 ops/s** | **4.23×** |
+| **Big (`OMG Ch. 11`, full)** | `typed::evaluate` | 836,466 ops/s | 1,593,868 ops/s | 1,977,894 ops/s | **2,491,050 ops/s** | **2.98×** |
+| **Big (`OMG Ch. 11`, routing)** | `typed::evaluate_routing` | 1,078,015 ops/s | 1,480,310 ops/s | **2,555,936 ops/s** | 2,523,221 ops/s | **2.37×** |
 
 ---
 

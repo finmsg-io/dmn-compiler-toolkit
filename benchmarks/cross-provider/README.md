@@ -65,8 +65,8 @@ python tools/benchmark_rust_tiers.py
 | `medium-abigone` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 6,230 | 160.520 | 0.01× | 1.0× |
 | `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,305 | 766.370 | <0.01× | 0.2× |
 | `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — | — | — |
-| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`typed::evaluate_routing`, Native)** | COMPILER (Native) | PASSED (1,000/1,000 + TCK 3,437/3,437) | **620,879** | **1.611** | **10.07×** | **548.0×** |
-| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`typed::evaluate` full, Native)** | COMPILER (Native) | PASSED (1,000/1,000 + TCK 3,437/3,437) | **578,570** | **1.728** | **9.39×** | **510.7×** |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`typed::evaluate_routing`, Native)** | COMPILER (Native) | PASSED (1,000/1,000 + TCK 3,437/3,437) | **1,052,048** | **0.951** | **17.07×** | **928.5×** |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`typed::evaluate` full, Native)** | COMPILER (Native) | PASSED (1,000/1,000 + TCK 3,437/3,437) | **989,699** | **1.010** | **16.06×** | **873.5×** |
 | `big-ch11-loan-origination` | `toolkit-generated-rust` (`evaluate_into`, Native) | COMPILER (Native) | PASSED (TCK 3,437/3,437) | 62,890 | 15.901 | 1.02× | 55.5× |
 | `big-ch11-loan-origination` | **`toolkit-generated-java` (map/slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **61,630** | **16.226** | **1.00×** | **54.4×** |
 | `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 44,280 | 22.584 | 0.72× | 39.1× |
@@ -107,7 +107,7 @@ Command: `mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTe
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `small-traffic-violation` | `typed::evaluate` | 34,982,624 ops/s | 73,346,477 ops/s | 110,690,671 ops/s | **139,251,087 ops/s** | **3.98×** |
 | `medium-abigone` | `typed::evaluate` | 105,449,415 ops/s | 217,846,177 ops/s | 290,430,040 ops/s | **295,091,340 ops/s** | **2.80×** |
-| `big-ch11-loan-origination` | `typed::evaluate` (full) | 491,330 ops/s | 991,467 ops/s | 1,371,896 ops/s | **1,657,400 ops/s** | **3.37×** |
-| `big-ch11-loan-origination` | `typed::evaluate_routing` | 474,609 ops/s | 1,014,336 ops/s | 1,569,527 ops/s | **2,008,931 ops/s** | **4.23×** |
+| `big-ch11-loan-origination` | `typed::evaluate` (full) | 836,466 ops/s | 1,593,868 ops/s | 1,977,894 ops/s | **2,491,050 ops/s** | **2.98×** |
+| `big-ch11-loan-origination` | `typed::evaluate_routing` | 1,078,015 ops/s | 1,480,310 ops/s | **2,555,936 ops/s** | 2,523,221 ops/s | **2.37×** |
 
 See the full executive showcase in [docs/guides/performance-and-benchmarks.md](../../docs/guides/performance-and-benchmarks.md) and the downloadable [Executive Performance PDF Report](../../docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf).

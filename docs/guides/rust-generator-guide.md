@@ -78,7 +78,7 @@ let pts = typed::evaluate_violation_points(&inputs);        // demand-driven sin
 | --- | ---: | ---: | ---: |
 | **Small (`Traffic Violation`)** | **39,883,890 ops/s** (`0.025 µs`) | **13.05×** | **139,251,087 ops/s** |
 | **Medium (`abigone`, 21 dec)** | **144,858,676 ops/s** (`0.007 µs`) | **220.82×** | **295,091,340 ops/s** |
-| **Big (`OMG Ch. 11`, full / routing)** | **578,570 / 620,879 ops/s** (`1.73 / 1.61 µs`) | **9.39× / 10.07×** | **1,657,400 / 2,008,931 ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **989,699 / 1,052,048 ops/s** (`1.01 / 0.95 µs`) | **16.06× / 17.07×** | **2,491,050 / 2,555,936 ops/s** |
 
 See the full [Performance & Cross-Provider Benchmarks Guide](performance-and-benchmarks.md) for the complete 8-engine comparison.
 
