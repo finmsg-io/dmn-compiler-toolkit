@@ -101,19 +101,21 @@ Measured on an **8 logical-CPU (4 physical cores × 2 SMT)** Windows x86_64 host
 
 To rule out L2-cache residency, branch-predictor warming, or terminating-rate effects (`0.045 / 12 = 0.00375`, `Term = 36` in the shared cross-provider pool), Standalone Rust was also measured on a **single pass over 100,000 completely unique, never-repeated random payloads** (random repeating `Rate / 12` across `2.50%–9.99%`, random `Term` across `12–360` months, and all enum fields randomized):
 
-| Workload (`big-ch11-loan-origination`, 1 Thread) | Throughput | Mean Latency | Notes |
+| Workload (100,000 UNIQUE Random Payloads, Zero Reuse, 1 Thread) | Throughput | Mean Latency | Notes |
 | --- | ---: | ---: | --- |
-| Shared cross-provider pool (`1,000` rows, `Rate=0.045`, `Term=36`) | **1,211,640 (full) / 1,384,766 (routing) ops/s** | **0.825 / 0.722 µs** | Exact apples-to-apples pool used by JMH Java (`160.3k ops/s`), KIE, jDMN, Spark |
-| **100,000 UNIQUE worst-case random payloads** (`Rate=2.50%–9.99%`, `Term=12–360m`, all enums random, zero reuse) | **495,385 (full) / 491,995 (routing) ops/s** | **2.019 / 2.033 µs** | Zero payload reuse, spills L2 cache, 34-digit repeating `Rate/12`, ~2× more `pow` steps (`Term` up to 360) |
+| **Small (`Traffic Violation`)** — random limits `20–130`, speeds `10–200` | **49,741,345 ops/s** | **0.020 µs** | Single pass, zero reuse (vs `69.0M` shared pool) |
+| **Medium (`abigone`, 21 dec)** — random 10-bit boolean vectors | **92,644,062 ops/s** | **0.011 µs** | Single pass, zero reuse (vs `144.9M` portable pool) |
+| **Big (`OMG Ch. 11`)** — random `Rate=2.50%–9.99%`, `Term=12–360m`, all enums random | **495,385 (full) / 491,995 (routing) ops/s** | **2.019 / 2.033 µs** | Zero payload reuse, spills L2 cache, 34-digit repeating `Rate/12`, ~2× more `pow` steps |
 
 ### Zero-Copy Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`, 0 External Crates)
 
 Generated Rust crates emit a zero-dependency **`pub mod arrow_ffi`** implementing the official Apache Arrow C Data Interface (`ArrowSchema` + `ArrowArray` with spec-compliant `release` callbacks). Callers from **Python (PyArrow), Polars, DuckDB, Spark, or Java Panama FFM** pass columnar Arrow buffers directly into Rust without JSON/Protobuf serialization or row-by-row marshaling:
 
-| Tier (`10,000`-row Arrow `Struct` batch, 1 Thread) | Parity Gate | Throughput | Latency | vs. JMH Java (`JAVA-OPT-01`) | vs. Spark SQL |
+| Tier (`10,000`-row Arrow `Struct` batch, 1 Thread) | Parity Gate | Throughput | Latency | vs. JMH Java (`JAVA-OPT-02`) | vs. Spark SQL |
 | --- | --- | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`)** | `10,000 / 10,000` PASSED | **31,066,369 rows/s** | **0.032 µs/row** | **5.8×** | **32.8×** |
-| **Big (`OMG Ch. 11`, 4 nested `Struct`s, 11 output cols)** | `10,000 / 10,000` PASSED | **756,788 rows/s** | **1.321 µs/row** | **4.7×** | **14.5×** |
+| **Small (`Traffic Violation`)** | `10,000 / 10,000` PASSED | **31,066,369 rows/s** | **0.032 µs/row** | **2.27×** | **32.8×** |
+| **Medium (`abigone`, 10 bool in → 21 bool out)** | `10,000 / 10,000` PASSED | **8,482,016 rows/s** | **0.118 µs/row** | **2.47×** | **23.7×** |
+| **Big (`OMG Ch. 11`, 4 nested `Struct`s, 11 output cols)** | `10,000 / 10,000` PASSED | **756,788 rows/s** | **1.321 µs/row** | **3.61×** | **14.5×** |
 
 ---
 
