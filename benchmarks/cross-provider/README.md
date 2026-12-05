@@ -75,3 +75,14 @@ python tools/benchmark_rust_tiers.py
    - Why `dmn-compiler-toolkit` is 8×–90× faster (and why the ratio varies across Small, Medium, and Big tiers): see [docs/todos/dmn-benchmarks.md](../../docs/todos/dmn-benchmarks.md#contents-section-3).
    - Java codegen tuning opportunities (`JAVA-OPT-01`): see [docs/todos/dmn-generator-java.md](../../docs/todos/dmn-generator-java.md#contents-section-3).
    - Standalone Rust runtime & codegen tuning (`RUST-OPT-01` / `R14-02b`): see [docs/todos/dmn-generator-rust.md](../../docs/todos/dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01).
+
+## Pure-CTE Spark SQL 4.2.0 Batch Throughput (2026-12-05, `local[*]`, `noop` sink, 0 UDFs)
+
+Command: `mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTest test` (cached in-memory DataFrames, 2 warmup + 3 measured batches, Catalyst Whole-Stage CodeGen, `native=24 (100.00%), fallback=0`).
+
+| Workload | Rows | Mean Batch | Throughput | Per-Row Cost |
+| --- | ---: | ---: | ---: | ---: |
+| `small-traffic-violation` (2-decision DRG) | 100,000 | 589.02 ms | 169,773 rows/s | 5,890 ns/row |
+| `small-traffic-violation` (2-decision DRG) | **1,000,000** | **993.32 ms** | **1,006,724 rows/s** | **993 ns/row** |
+| `medium-abigone` (Apache KIE 21-decision DRG) | 100,000 | 1,357.20 ms | 73,681 rows/s | 13,572 ns/row |
+| `medium-abigone` (Apache KIE 21-decision DRG) | **1,000,000** | **2,642.75 ms** | **378,393 rows/s** | **2,643 ns/row** |
