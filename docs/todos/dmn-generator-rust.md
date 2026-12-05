@@ -46,5 +46,11 @@ Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT
 
 ## Next planned work
 
-- **`RUST-OPT-02` (targeting `1.5.0`):** Statically typed Rust codegen (`struct` projections replacing `BTreeMap<String, Value>` records + stack-only `[u64; 4]` fixed-width `DECIMAL128` division/power replacing heap `Vec<u64>` limbs) so Standalone Rust achieves **2×–10×** over JMH Generated Java even on heavy `DECIMAL128` / BKM workloads like OMG Ch. 11.
+### `RUST-OPT-02` Target Contract (Active)
+- **Non-negotiable correctness gate:** **100.00% (3,437/3,437)** official OMG DMN TCK compliance (`dmn-rust-tck-runner`, zero fake passes, zero skipped cases, zero external crate dependencies).
+- **Performance target:** **~10× faster than forked JMH `toolkit-generated-java` across Small, Medium, AND Big (`OMG Ch. 11`) models** (target: `big-ch11-loan-origination` from `24.5k ops/s` / `40.7 µs` toward `~300k–600k ops/s` / `~1.6–3.3 µs` vs. JMH Java's `61.6k ops/s` / `16.2 µs`).
+- **Implementation architecture:**
+  1. Stack-only fixed-width `u128` / `[u64; 8]` `DECIMAL128` arithmetic (`divide()`, `multiply()`, `power()` with 36-byte inline `Coeff` — zero `Vec<u64>`, zero `String` heap allocations).
+  2. `Cow<'static, str>` for `Value::Text` (zero heap allocations for all DMN string literals & decision-table string outputs).
+  3. Generated statically typed Rust `struct`s + unboxed `evaluate_typed` engine (replacing `BTreeMap<String, Value>` record lookups and 40-byte `Value` boxing with native Rust `struct` fields, unboxed `bool`s, and native `Decimal128(i128, i32)` registers) while keeping `evaluate(&BTreeMap<...>)` 100% intact for TCK & generic callers.
 - Extract shared FEEL runtime into a pre-compiled `dmn-rust-runtime` library crate to speed up multi-model Rust builds (see [TCK & build-time performance optimization opportunities](index.md#tck-build-time-performance-optimization-opportunities)).

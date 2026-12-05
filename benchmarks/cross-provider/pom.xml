@@ -138,5 +138,20 @@
         </dependency>
       </dependencies>
     </profile>
+    <profile>
+      <id>sparksql</id>
+      <dependencies>
+        <dependency>
+          <groupId>io.finmsg.dmn</groupId>
+          <artifactId>dmn-generator-sparksql</artifactId>
+          <version>${dmn.toolkit.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.apache.spark</groupId>
+          <artifactId>spark-sql_2.13</artifactId>
+          <version>4.2.0</version>
+        </dependency>
+      </dependencies>
+    </profile>
   </profiles>
 </project>
