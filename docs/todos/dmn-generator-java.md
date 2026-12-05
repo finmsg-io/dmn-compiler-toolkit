@@ -24,7 +24,8 @@ The `dmn-generator-java` module compiles Runtime IR directly into standalone, hi
 | P6.1 | Full OMG DMN 1.5/1.6 TCK conformance | `done` | 100.00% strict self-verified conformance (**3,437 / 3,437** test cases, **6,874 / 6,874** Java backend outcomes across `optimized-generated-java` and `optimized-interpreter`) |
 | P6.2 | Dual-engine value parity with `DmnRuntime` | `done` | Identical evaluation results verified across all official TCK fixtures |
 | P14.3 | Package and class naming policy | `done` | Follows ADR-0016 naming specifications (`io.finmsg.dmn.gen`) |
-| JAVA-OPT-01 | Generated Java & `DmnRuntime` performance tuning (hoisted `static final RuntimeType` constants, demand-driven `evaluateDecision` sub-DAG entrypoints, inline scalar `coerce`/`equal`, zero-alloc `checkFieldConstraints` & single-lookup `coerce`) | `done` | Forked JMH `1.37`: Small **5.36M ops/s** (`+75%`, `102×` vs KIE), Medium **2.30M ops/s** (`3.51×`, `370×` vs KIE), Big OMG Ch. 11 **160.3k ops/s** (`2.60×`, `141.5×` vs KIE); **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS |
+| JAVA-OPT-01 | Generated Java & `DmnRuntime` Phase 1 tuning (hoisted `static final RuntimeType` constants, demand-driven `evaluateDecision` sub-DAG entrypoints, inline scalar `coerce`/`equal`, zero-alloc `checkFieldConstraints` & single-lookup `coerce`) | `done` | Forked JMH `1.37`: Small **5.36M ops/s**, Medium **2.30M ops/s**, Big OMG Ch. 11 **160.3k ops/s**; **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS |
+| JAVA-OPT-02 | Generated Java & `DmnRuntime` Phase 2 tuning (hoisted `static final BigDecimal` constant pool, zero-allocation `COLLECT SUM/COUNT/MIN/MAX` decision tables, constraint-free `bind` elision, unboxed `BigDecimal`/`String` arithmetic & comparisons, pre-sized `createContext`) | `done` | Forked JMH `1.37`: Small **13.70M ops/s** (`73 ns`, `4.48×` vs baseline, `261×` vs KIE), Medium **3.44M ops/s** (`291 ns`, `5.24×` vs baseline, `552×` vs KIE), Big OMG Ch. 11 **209.5k ops/s** (`4.77 µs`, `3.40×` vs baseline, `185×` vs KIE); **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS on both Java engines |
 
 <a id="contents-section-2"></a>
 ## Next planned work
@@ -32,7 +33,7 @@ The `dmn-generator-java` module compiles Runtime IR directly into standalone, hi
 | Priority | Work item | Status | Target / Evidence |
 | --- | --- | --- | --- |
 | P20 | Java-generator dependency of cross-language generation | `proposed` | Single proposal owner: [compiler P20](dmn-compiler.md) |
-| JAVA-OPT-02 | Optional follow-up: BKM static inlining, generated Java `record` projections for `ItemDefinition` structs, and `DECIMAL128` binary-exponentiation fast path | `planned` | Further headroom beyond `160.3k ops/s` on Big OMG Ch. 11 |
+| JAVA-OPT-03 | Optional future headroom: generated Java `record` projections for `ItemDefinition` structs & BKM static inlining | `proposed` | Further headroom beyond `209.5k ops/s` on Big OMG Ch. 11 |
 
 <a id="contents-section-3"></a>
 ## Runtime performance tuning and optimization opportunities (`JAVA-OPT-01`)

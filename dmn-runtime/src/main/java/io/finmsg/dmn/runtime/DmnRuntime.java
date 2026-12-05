@@ -85,13 +85,29 @@ public final class DmnRuntime {
 		return bound;
 	}
 
+	private static boolean hasAnyFieldConstraint(RuntimeType type) {
+		if (type == null)
+			return false;
+		if (type.kind() == RuntimeTypeKind.LIST)
+			return hasAnyFieldConstraint(type.elementType());
+		if (type.kind() == RuntimeTypeKind.CONTEXT) {
+			List<RuntimeField> layout = type.fieldLayout();
+			for (int i = 0; i < layout.size(); i++) {
+				RuntimeField f = layout.get(i);
+				if (f.constraint().isPresent() || hasAnyFieldConstraint(f.type()))
+					return true;
+			}
+		}
+		return false;
+	}
+
 	private static void checkFieldConstraints(Object value, RuntimeType type, String path) {
 		if (!(value instanceof Map<?, ?> fields) || type == null || type.kind() != RuntimeTypeKind.CONTEXT)
 			return;
 		List<RuntimeField> layout = type.fieldLayout();
 		for (int i = 0; i < layout.size(); i++) {
 			RuntimeField field = layout.get(i);
-			boolean nested = field.type().kind() == RuntimeTypeKind.CONTEXT;
+			boolean nested = field.type().kind() == RuntimeTypeKind.CONTEXT && hasAnyFieldConstraint(field.type());
 			boolean hasConstraint = field.constraint().isPresent();
 			if (!nested && !hasConstraint)
 				continue;

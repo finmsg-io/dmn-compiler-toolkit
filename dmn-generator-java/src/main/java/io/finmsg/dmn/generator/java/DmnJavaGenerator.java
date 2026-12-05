@@ -60,9 +60,10 @@ public final class DmnJavaGenerator {
 		bodySb.append("      System.arraycopy(inputSlots, 0, slots, 0, Math.min(inputSlots.length, SLOT_COUNT));\n");
 		bodySb.append("    }\n\n");
 		for (RuntimeInput in : model.inputs()) {
-			bodySb.append("    slots[").append(in.valueSlot())
-					.append("] = io.finmsg.dmn.runtime.DmnRuntime.bind(slots[").append(in.valueSlot()).append("], ")
-					.append(internType(typePool, in.type())).append(");\n");
+			if (in.type() != null && in.type().kind() != RuntimeTypeKind.ANY) {
+				bodySb.append("    slots[").append(in.valueSlot()).append("] = ")
+						.append(emitBind("slots[" + in.valueSlot() + "]", in.type(), typePool)).append(";\n");
+			}
 		}
 		bodySb.append("\n");
 
@@ -108,10 +109,9 @@ public final class DmnJavaGenerator {
 			}
 			bodySb.append("      case ").append(target.resultSlot()).append(": {\n");
 			for (RuntimeInput in : model.inputs()) {
-				if (neededNodes.contains(in.id())) {
-					bodySb.append("        slots[").append(in.valueSlot())
-							.append("] = io.finmsg.dmn.runtime.DmnRuntime.bind(slots[").append(in.valueSlot())
-							.append("], ").append(internType(typePool, in.type())).append(");\n");
+				if (neededNodes.contains(in.id()) && in.type() != null && in.type().kind() != RuntimeTypeKind.ANY) {
+					bodySb.append("        slots[").append(in.valueSlot()).append("] = ")
+							.append(emitBind("slots[" + in.valueSlot() + "]", in.type(), typePool)).append(";\n");
 				}
 			}
 			for (int nodeId : model.evaluationOrder()) {
@@ -165,8 +165,23 @@ public final class DmnJavaGenerator {
 			generateDecisionMethod(bodySb, decision, bkmBySlot, typePool);
 		}
 
+		// Hoist all `new BigDecimal("...")` literals in generated methods to static
+		// final constants
+		Map<String, String> decimalPool = new LinkedHashMap<>();
+		String hoistedBody = hoistBigDecimalLiterals(bodySb.toString(), decimalPool);
+
 		// Generate runtime helper methods
-		generateHelperMethods(bodySb);
+		StringBuilder helperSb = new StringBuilder();
+		generateHelperMethods(helperSb);
+
+		// Emit static final BigDecimal constant pool
+		for (Map.Entry<String, String> entry : decimalPool.entrySet()) {
+			sb.append("  private static final BigDecimal ").append(entry.getValue()).append(" = new BigDecimal(\"")
+					.append(entry.getKey()).append("\");\n");
+		}
+		if (!decimalPool.isEmpty()) {
+			sb.append("\n");
+		}
 
 		// Emit static final RuntimeType constant pool before methods
 		for (Map.Entry<String, String> entry : typePool.entrySet()) {
@@ -176,10 +191,53 @@ public final class DmnJavaGenerator {
 		if (!typePool.isEmpty()) {
 			sb.append("\n");
 		}
-		sb.append(bodySb);
+		sb.append(hoistedBody);
+		sb.append(helperSb);
 		sb.append("}\n");
 
 		return new DmnJavaGeneratorResult(fqcn, Map.of(fqcn, sb.toString()));
+	}
+
+	private static final java.util.regex.Pattern BIG_DECIMAL_LITERAL = java.util.regex.Pattern
+			.compile("new BigDecimal\\(\"([^\"]+)\"\\)");
+
+	private static String hoistBigDecimalLiterals(String code, Map<String, String> decimalPool) {
+		java.util.regex.Matcher m = BIG_DECIMAL_LITERAL.matcher(code);
+		StringBuilder out = new StringBuilder(code.length());
+		while (m.find()) {
+			String lit = m.group(1);
+			String name = decimalPool.computeIfAbsent(lit, k -> "DEC_" + decimalPool.size());
+			m.appendReplacement(out, name);
+		}
+		m.appendTail(out);
+		return out.toString();
+	}
+
+	private static boolean hasAnyFieldConstraint(RuntimeType type) {
+		if (type == null) {
+			return false;
+		}
+		if (type.kind() == RuntimeTypeKind.LIST) {
+			return hasAnyFieldConstraint(type.elementType());
+		}
+		if (type.kind() == RuntimeTypeKind.CONTEXT) {
+			for (RuntimeField f : type.fieldLayout()) {
+				if (f.constraint().isPresent() || hasAnyFieldConstraint(f.type())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static String emitBind(String expr, RuntimeType type, Map<String, String> typePool) {
+		if (type == null || type.kind() == RuntimeTypeKind.ANY) {
+			return expr;
+		}
+		if (!hasAnyFieldConstraint(type)) {
+			return "coerce(" + expr + ", " + internType(typePool, type) + ")";
+		}
+		return "io.finmsg.dmn.runtime.DmnRuntime.bind(" + expr + ", " + internType(typePool, type) + ")";
 	}
 
 	private static String internType(Map<String, String> typePool, RuntimeType type) {
@@ -269,26 +327,25 @@ public final class DmnJavaGenerator {
 
 	private static void generateDecisionMethod(StringBuilder sb, RuntimeDecision decision,
 			Map<Integer, RuntimeBkm> bkmBySlot, Map<String, String> typePool) {
-		String typeRef = internType(typePool, decision.type());
 		sb.append("  private Object evaluate_").append(decision.resultSlot()).append("(Object[] slots) {\n");
 		if (decision.decisionTable().isPresent() || decision.expression().isPresent()) {
-			sb.append("    if (slots[").append(decision.resultSlot())
-					.append("] != null) return io.finmsg.dmn.runtime.DmnRuntime.bind(slots[")
-					.append(decision.resultSlot()).append("], ").append(typeRef).append(");\n");
+			sb.append("    if (slots[").append(decision.resultSlot()).append("] != null) return ")
+					.append(emitBind("slots[" + decision.resultSlot() + "]", decision.type(), typePool)).append(";\n");
 		}
 
 		if (decision.decisionTable().isPresent()) {
 			RuntimeDecisionTable table = decision.decisionTable().get();
-			sb.append("    return io.finmsg.dmn.runtime.DmnRuntime.bind(evaluate_table_").append(decision.resultSlot())
-					.append("(slots), ").append(typeRef).append(");\n");
+			sb.append("    return ")
+					.append(emitBind("evaluate_table_" + decision.resultSlot() + "(slots)", decision.type(), typePool))
+					.append(";\n");
 			sb.append("  }\n\n");
 			sb.append("  private Object evaluate_table_").append(decision.resultSlot()).append("(Object[] slots) {\n");
 			generateDecisionTableBody(sb, table, bkmBySlot);
 		} else if (decision.expression().isPresent()) {
 			RuntimeExpression expr = decision.expression().get();
-			sb.append("    return io.finmsg.dmn.runtime.DmnRuntime.bind(")
-					.append(JavaExpressionEmitter.emitWithBkms(expr, bkmBySlot)).append(", ").append(typeRef)
-					.append(");\n");
+			sb.append("    return ")
+					.append(emitBind(JavaExpressionEmitter.emitWithBkms(expr, bkmBySlot), decision.type(), typePool))
+					.append(";\n");
 		} else {
 			sb.append("    return slots[").append(decision.resultSlot()).append("];\n");
 		}
@@ -308,7 +365,16 @@ public final class DmnJavaGenerator {
 		boolean isMultiMatch = table.hitPolicy() == RuntimeHitPolicy.COLLECT
 				|| table.hitPolicy() == RuntimeHitPolicy.RULE_ORDER
 				|| table.hitPolicy() == RuntimeHitPolicy.OUTPUT_ORDER || table.hitPolicy() == RuntimeHitPolicy.PRIORITY;
-		if (isMultiMatch) {
+		String scalarAgg = (table.hitPolicy() == RuntimeHitPolicy.COLLECT && table.outputs().size() == 1
+				&& table.aggregation().isPresent()) ? table.aggregation().get().name() : null;
+		if (scalarAgg != null) {
+			sb.append("    int matchCount = 0;\n");
+			if ("SUM".equalsIgnoreCase(scalarAgg)) {
+				sb.append("    BigDecimal aggVal = BigDecimal.ZERO;\n");
+			} else if ("MIN".equalsIgnoreCase(scalarAgg) || "MAX".equalsIgnoreCase(scalarAgg)) {
+				sb.append("    BigDecimal aggVal = null;\n");
+			}
+		} else if (isMultiMatch) {
 			sb.append("    List<Object> matches = new ArrayList<>();\n");
 		}
 
@@ -353,7 +419,19 @@ public final class DmnJavaGenerator {
 			} else {
 				outExpr = JavaExpressionEmitter.emitWithBkms(rule.outputEntries().get(0), bkmBySlot);
 			}
-			if (isMultiMatch) {
+			if (scalarAgg != null) {
+				sb.append("      matchCount++;\n");
+				if ("SUM".equalsIgnoreCase(scalarAgg)) {
+					sb.append("      BigDecimal _d = toBigDecimal(").append(outExpr).append(");\n");
+					sb.append("      if (_d != null) aggVal = aggVal.add(_d);\n");
+				} else if ("MIN".equalsIgnoreCase(scalarAgg)) {
+					sb.append("      BigDecimal _d = toBigDecimal(").append(outExpr).append(");\n");
+					sb.append("      if (_d != null && (aggVal == null || _d.compareTo(aggVal) < 0)) aggVal = _d;\n");
+				} else if ("MAX".equalsIgnoreCase(scalarAgg)) {
+					sb.append("      BigDecimal _d = toBigDecimal(").append(outExpr).append(");\n");
+					sb.append("      if (_d != null && (aggVal == null || _d.compareTo(aggVal) > 0)) aggVal = _d;\n");
+				}
+			} else if (isMultiMatch) {
 				sb.append("      matches.add(").append(outExpr).append(");\n");
 			} else if (unique || any) {
 				sb.append("      Object result = ").append(outExpr).append(";\n");
@@ -385,7 +463,17 @@ public final class DmnJavaGenerator {
 			defaultExpr = ctxSb.toString();
 		}
 
-		if (isMultiMatch) {
+		if (scalarAgg != null) {
+			if (defaultExpr != null) {
+				sb.append("    if (matchCount == 0) return ").append(defaultExpr).append(";\n");
+			}
+			if ("COUNT".equalsIgnoreCase(scalarAgg)) {
+				sb.append("    return BigDecimal.valueOf(matchCount);\n");
+			} else {
+				sb.append("    if (matchCount == 0) return null;\n");
+				sb.append("    return aggVal;\n");
+			}
+		} else if (isMultiMatch) {
 			if (defaultExpr != null) {
 				sb.append("    if (matches.isEmpty()) return ").append(defaultExpr).append(";\n");
 			}
@@ -535,6 +623,7 @@ public final class DmnJavaGenerator {
 						  }
 						  private static Object add(Object a, Object b) {
 						    if (a == null || b == null) return null;
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.add(db);
 						    if (a instanceof String sl && b instanceof String sr) return sl + sr;
 						    if (a instanceof Number && b instanceof Number) return toBigDecimal(a).add(toBigDecimal(b));
 						    if (a instanceof java.time.LocalDate d && b instanceof java.time.Period p) return d.plus(p);
@@ -566,6 +655,7 @@ public final class DmnJavaGenerator {
 						  }
 						  private static Object subtract(Object a, Object b) {
 						    if (a == null || b == null) return null;
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.subtract(db);
 						    if (a instanceof Number && b instanceof Number) return toBigDecimal(a).subtract(toBigDecimal(b));
 						    if (a instanceof java.time.LocalDate d1 && b instanceof java.time.LocalDate d2) return java.time.Duration.ofDays(java.time.temporal.ChronoUnit.DAYS.between(d2, d1));
 						    if (a instanceof java.time.LocalDate d && b instanceof java.time.Period p) return d.minus(p);
@@ -597,6 +687,7 @@ public final class DmnJavaGenerator {
 						  }
 						  private static Object multiply(Object a, Object b) {
 						    if (a == null || b == null) return null;
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.multiply(db);
 						    if (a instanceof Number && b instanceof Number) return toBigDecimal(a).multiply(toBigDecimal(b));
 						    if (a instanceof java.time.Duration dur && b instanceof Number n) return java.time.Duration.ofNanos((long) (dur.toNanos() * n.doubleValue()));
 						    if (a instanceof Number n && b instanceof java.time.Duration dur) return java.time.Duration.ofNanos((long) (dur.toNanos() * n.doubleValue()));
@@ -607,6 +698,9 @@ public final class DmnJavaGenerator {
 						  }
 						  private static Object divide(Object a, Object b) {
 						    if (a == null || b == null) return null;
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) {
+						      return db.signum() == 0 ? null : da.divide(db, java.math.MathContext.DECIMAL128);
+						    }
 						    if (a instanceof Number && b instanceof Number) {
 						      BigDecimal da = toBigDecimal(a), db = toBigDecimal(b);
 						      return (da == null || db == null || db.signum() == 0) ? null : da.divide(db, java.math.MathContext.DECIMAL128);
@@ -666,25 +760,38 @@ public final class DmnJavaGenerator {
 						    return eq == null ? null : !eq;
 						  }
 						  private static Integer compare(Object a, Object b) {
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db);
+						    if (a instanceof String sa && b instanceof String sb) return sa.compareTo(sb);
 						    return io.finmsg.dmn.runtime.DmnRuntime.compare(a, b);
 						  }
 						  private static Boolean less(Object a, Object b) {
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db) < 0;
 						    Integer c = compare(a, b);
 						    return c == null ? null : c < 0;
 						  }
 						  private static Boolean lessEqual(Object a, Object b) {
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db) <= 0;
 						    Integer c = compare(a, b);
 						    return c == null ? null : c <= 0;
 						  }
 						  private static Boolean greater(Object a, Object b) {
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db) > 0;
 						    Integer c = compare(a, b);
 						    return c == null ? null : c > 0;
 						  }
 						  private static Boolean greaterEqual(Object a, Object b) {
+						    if (a instanceof BigDecimal da && b instanceof BigDecimal db) return da.compareTo(db) >= 0;
 						    Integer c = compare(a, b);
 						    return c == null ? null : c >= 0;
 						  }
 						  private static boolean testEqualsOrContains(Object input, Object expected) {
+						    if (expected instanceof String es) {
+						      return input instanceof String is && es.equals(is);
+						    }
+						    if (expected instanceof BigDecimal ed) {
+						      if (input instanceof BigDecimal id) return id.compareTo(ed) == 0;
+						      return Boolean.TRUE.equals(equal(input, expected));
+						    }
 						    if (expected instanceof java.util.Collection<?> col) {
 						      for (Object elem : col) {
 						        if (elem instanceof io.finmsg.dmn.runtime.RuntimeRangeValue range) {
@@ -878,7 +985,7 @@ public final class DmnJavaGenerator {
 						    return null;
 						  }
 						  private static Map<String, Object> createContext(Object[][] entries) {
-						    Map<String, Object> map = new LinkedHashMap<>();
+						    Map<String, Object> map = LinkedHashMap.newLinkedHashMap(entries.length);
 						    for (Object[] entry : entries) map.put((String) entry[0], entry[1]);
 						    return map;
 						  }
