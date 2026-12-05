@@ -119,6 +119,10 @@ class SparkSqlPureCteBatchThroughputTest {
 
 	@Test
 	void pureCteBatchThroughputTrafficAndAbigone() throws Exception {
+		boolean fullScale = Boolean.getBoolean("spark.bench.full");
+		long[] rowCounts = fullScale ? new long[]{100_000L, 1_000_000L} : new long[]{10_000L};
+		int warmup = fullScale ? 2 : 1;
+		int measured = fullScale ? 3 : 1;
 		System.out.println("=== R14-02 Pure-CTE Spark 4.2.0 Batch Throughput (local[*], noop sink, 0 UDFs) ===");
 		System.out.println("| Workload | Rows | Mean Batch | Throughput | Per-Row Cost |");
 		System.out.println("| --- | ---: | ---: | ---: | ---: |");
@@ -140,14 +144,14 @@ class SparkSqlPureCteBatchThroughputTest {
 		String trafficSql = trafficGen.sqlFiles().get("Decision_" + actionSlot + ".sql");
 		assertThat(trafficSql).contains("WITH _base_input AS").doesNotContain("dmn_eval_udf");
 
-		for (long n : new long[]{100_000L, 1_000_000L}) {
+		for (long n : rowCounts) {
 			Dataset<Row> df = spark.range(0, n, 1, 8)
 					.selectExpr("CAST(30 + (id % 5) * 10 + ((id * 17) % 55) - 10 AS DOUBLE) AS driver_speed",
 							"CAST(30 + (id % 5) * 10 AS DOUBLE) AS speed_limit")
 					.persist(StorageLevel.MEMORY_ONLY());
 			df.count(); // materialize cache before timing
 			df.createOrReplaceTempView("traffic_batch_input");
-			measurePureCte("small-traffic-violation (2-dec)", trafficSql, n, 2, 3);
+			measurePureCte("small-traffic-violation (2-dec)", trafficSql, n, warmup, measured);
 			df.unpersist();
 		}
 
@@ -177,12 +181,58 @@ class SparkSqlPureCteBatchThroughputTest {
 			String abigoneSql = abigoneGen.sqlFiles().get("Decision_" + rootSlot + ".sql");
 			assertThat(abigoneSql).contains("WITH _base_input AS").doesNotContain("dmn_eval_udf");
 
-			for (long n : new long[]{100_000L, 1_000_000L}) {
+			for (long n : rowCounts) {
 				Dataset<Row> df = spark.range(0, n, 1, 8).selectExpr(selectExprs.toArray(String[]::new))
 						.persist(StorageLevel.MEMORY_ONLY());
 				df.count();
 				df.createOrReplaceTempView("abigone_batch_input");
-				measurePureCte("medium-abigone (21-dec DRG)", abigoneSql, n, 2, 3);
+				measurePureCte("medium-abigone (21-dec DRG)", abigoneSql, n, warmup, measured);
+				df.unpersist();
+			}
+		}
+
+		// 3. Big: OMG Ch. 11 Loan Origination (11 decisions, 10 BKMs, 4 nested STRUCT
+		// inputs, 100k & 1M rows)
+		Path ch11Path = Path
+				.of("../dmn-benchmarks/src/main/resources/models/cross-provider/big-ch11-loan-origination.dmn");
+		if (Files.exists(ch11Path)) {
+			DmnSource ch11Source = new DmnSource(DmnSourceId.of(ch11Path.toUri().toString()),
+					Files.readAllBytes(ch11Path));
+			DmnCompilationResult ch11Comp = compiler.compile(ch11Source, new InMemoryDmnModelResolver(List.of()),
+					DmnCompilerOptions.optimized());
+			assertThat(ch11Comp.isSuccess()).isTrue();
+			var ch11Model = ch11Comp.compiledModel().orElseThrow();
+			RuntimeOptimizedModel ch11Opt = ch11Comp.optimizedRuntimeModel().orElseThrow();
+
+			Map<Integer, String> ch11ColMap = new LinkedHashMap<>();
+			ch11ColMap.put(ch11Model.inputSlots().get("Applicant data"), "applicant_data");
+			ch11ColMap.put(ch11Model.inputSlots().get("Bureau data"), "bureau_data");
+			ch11ColMap.put(ch11Model.inputSlots().get("Requested product"), "requested_product");
+			ch11ColMap.put(ch11Model.inputSlots().get("Supporting documents"), "supporting_documents");
+			int routingSlot = ch11Model.decisionSlots().get("Routing");
+
+			DmnSparkSqlGeneratorResult ch11Gen = generator.generate(ch11Opt,
+					DmnSparkSqlGeneratorOptions.of("ch11_batch_input", false, ch11ColMap));
+			String ch11Sql = ch11Gen.sqlFiles().get("Decision_" + routingSlot + ".sql");
+			assertThat(ch11Sql).contains("WITH _base_input AS").doesNotContain("dmn_eval_udf");
+
+			for (long n : rowCounts) {
+				Dataset<Row> df = spark.range(0, n, 1, 8).selectExpr(
+						"named_struct(" + "'Age', CAST(22 + (id % 45) AS DOUBLE), "
+								+ "'MartitalStatus', CASE WHEN (id % 2) = 0 THEN 'M' ELSE 'S' END, "
+								+ "'EmploymentStatus', 'EMPLOYED', " + "'ExistingCustomer', (id % 3) = 0, "
+								+ "'Monthly', named_struct(" + "'Income', CAST(4000 + (id % 10) * 1000 AS DOUBLE), "
+								+ "'Repayments', CAST(500 + (id % 5) * 400 AS DOUBLE), "
+								+ "'Expenses', CAST(1500 + (id % 4) * 500 AS DOUBLE))" + ") AS applicant_data",
+						"named_struct(" + "'Bankrupt', (id % 11) = 0, "
+								+ "'CreditScore', CAST(550 + (id % 250) AS DOUBLE)" + ") AS bureau_data",
+						"named_struct(" + "'ProductType', 'STANDARD LOAN', " + "'Rate', CAST(0.045 AS DOUBLE), "
+								+ "'Term', CAST(36 AS DOUBLE), " + "'Amount', CAST(50000 + (id % 10) * 20000 AS DOUBLE)"
+								+ ") AS requested_product",
+						"'YES' AS supporting_documents").persist(StorageLevel.MEMORY_ONLY());
+				df.count();
+				df.createOrReplaceTempView("ch11_batch_input");
+				measurePureCte("big-ch11-loan-origination", ch11Sql, n, warmup, measured);
 				df.unpersist();
 			}
 		}

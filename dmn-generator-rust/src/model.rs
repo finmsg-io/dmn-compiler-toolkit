@@ -1139,7 +1139,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         }
         source.push_str("_ => unreachable!(\"verified record index\"), } }\n");
     } else {
-        source.push_str("fn bind_record(_: &Value, _: usize) -> Result<Value, &'static str> { Err(\"unsupported record type\") }\nfn record_fields(_: usize) -> &'static [(&'static str, Type)] { &[] }\n");
+        source.push_str("fn can_borrow_record(_: &Value, _: usize) -> bool { false }\nfn bind_record(_: &Value, _: usize) -> Result<Value, &'static str> { Err(\"unsupported record type\") }\nfn record_fields(_: usize) -> &'static [(&'static str, Type)] { &[] }\n");
     }
     if structured {
         source.push_str(include_str!("generated_expressions.rs.txt"));
@@ -1291,7 +1291,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             if extended {
                 writeln!(
                     source,
-                    "    let v{} = bind(slot_inputs.get({input_idx}).unwrap_or(&Value::Null), {})?;",
+                    "    let v{} = bind_cow(slot_inputs.get({input_idx}).unwrap_or(&Value::Null), {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
@@ -1299,7 +1299,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             } else {
                 writeln!(
                     source,
-                    "    let v{} = bind(slot_inputs.get({input_idx}).ok_or(\"missing input\")?, {})?;",
+                    "    let v{} = bind_cow(slot_inputs.get({input_idx}).ok_or(\"missing input\")?, {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
@@ -2202,7 +2202,11 @@ impl ExpressionEmitter<'_, '_> {
                 }
                 depth = self.arithmetic_depths.get(&target).copied().unwrap_or(0);
                 bounds = self.numeric_bounds.get(&target).copied();
-                format!("v{}.clone()", self.slots[&target])
+                if self.declarations[&target].decision.is_none() {
+                    format!("v{}.as_ref().clone()", self.slots[&target])
+                } else {
+                    format!("v{}.clone()", self.slots[&target])
+                }
             }
             Node::LocalReference(reference) if self.locals_enabled => {
                 if let Some(unused) = &mut self.unused_captures {
@@ -2340,7 +2344,9 @@ impl ExpressionEmitter<'_, '_> {
                 {
                     bounds = Some(NumericBounds::INPUT);
                 }
-                if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
+                    format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
+                } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
                     format!("field_ref(&{borrowed}, {:?})", access.field_name)
                 } else {
                     format!("field({}, {:?})", source.value, access.field_name)
@@ -2642,7 +2648,11 @@ impl ExpressionEmitter<'_, '_> {
         let mut global_cap_map: BTreeMap<Key<'_>, usize> = BTreeMap::new();
         for &dep in &self.dependencies {
             if let Some(&slot) = self.slots.get(&dep) {
-                capture_exprs.push(format!("v{slot}.clone()"));
+                if self.declarations[&dep].decision.is_none() {
+                    capture_exprs.push(format!("v{slot}.as_ref().clone()"));
+                } else {
+                    capture_exprs.push(format!("v{slot}.clone()"));
+                }
                 global_cap_map.insert(dep, cap_idx);
                 cap_idx += 1;
             }
@@ -2684,9 +2694,17 @@ impl ExpressionEmitter<'_, '_> {
         let mut body_src = body_emitted.value;
         for (dep, c_idx) in global_cap_map {
             let slot = self.slots[&dep];
-            let needle = format!("v{slot}.clone()");
-            let replacement = format!("captures[{c_idx}].clone()");
-            body_src = body_src.replace(&needle, &replacement);
+            body_src = body_src
+                .replace(
+                    &format!("v{slot}.as_ref().clone()"),
+                    &format!("captures[{c_idx}].clone()"),
+                )
+                .replace(&format!("v{slot}.as_ref()"), &format!("&captures[{c_idx}]"))
+                .replace(&format!("&v{slot}"), &format!("&captures[{c_idx}]"))
+                .replace(
+                    &format!("v{slot}.clone()"),
+                    &format!("captures[{c_idx}].clone()"),
+                );
         }
 
         let fn_id = self.functions.len();

@@ -1,4 +1,5 @@
 // Generated from verified DMNIR. This crate has no dependencies.
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub type Key<'a> = (&'a str, &'a str);
@@ -163,6 +164,46 @@ enum Type {
     Scalar(i32),
     Record(usize),
     Collection(usize),
+}
+
+fn can_borrow_bound(value: &Value, expected: Type) -> bool {
+    if matches!(value, Value::Null) {
+        return true;
+    }
+    if DYNAMIC_ANY && matches!(expected, Type::Scalar(1)) {
+        return true;
+    }
+    if let Type::Record(index) = expected {
+        return can_borrow_record(value, index);
+    }
+    if let Type::Collection(index) = expected {
+        let elem_ty = collection_element(index);
+        if let Value::List(elements) = value {
+            return elements.iter().all(|e| can_borrow_bound(e, elem_ty));
+        }
+        return false;
+    }
+    match (value, expected) {
+        (Value::Boolean(_), Type::Scalar(2))
+        | (Value::Text(_), Type::Scalar(4))
+        | (Value::Time(_), Type::Scalar(6))
+        | (Value::DateTime(_), Type::Scalar(7))
+        | (Value::Duration(_), Type::Scalar(8)) => true,
+        (Value::Number { coefficient, scale }, Type::Scalar(3)) => {
+            valid_decimal(coefficient, *scale)
+        }
+        (Value::Date { year, month, day }, Type::Scalar(5)) => valid_date(*year, *month, *day),
+        _ => false,
+    }
+}
+
+#[inline]
+fn bind_cow<'a>(value: &'a Value, expected: Type) -> Result<Cow<'a, Value>, &'static str> {
+    if can_borrow_bound(value, expected) {
+        Ok(Cow::Borrowed(value))
+    } else {
+        bind(value, expected).map(Cow::Owned)
+    }
 }
 
 fn bind(value: &Value, expected: Type) -> Result<Value, &'static str> {

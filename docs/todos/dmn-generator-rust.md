@@ -46,5 +46,5 @@ Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT
 
 ## Next planned work
 
-- Deliver `RUST-OPT-01` (`R14-02b`) in `1.4.0`.
+- **`RUST-OPT-02` (targeting `1.5.0`):** Statically typed Rust codegen (`struct` projections replacing `BTreeMap<String, Value>` records + stack-only `[u64; 4]` fixed-width `DECIMAL128` division/power replacing heap `Vec<u64>` limbs) so Standalone Rust achieves **2×–10×** over JMH Generated Java even on heavy `DECIMAL128` / BKM workloads like OMG Ch. 11.
 - Extract shared FEEL runtime into a pre-compiled `dmn-rust-runtime` library crate to speed up multi-model Rust builds (see [TCK & build-time performance optimization opportunities](index.md#tck-build-time-performance-optimization-opportunities)).

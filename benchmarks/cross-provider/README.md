@@ -65,8 +65,8 @@ python tools/benchmark_rust_tiers.py
 | `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — | — |
 | `big-ch11-loan-origination` | **`toolkit-generated-java` (map/slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **61,630** | **16.23** | **54.4×** |
 | `big-ch11-loan-origination` | `toolkit-interpreter` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 30,068 | 33.26 | 26.5× |
-| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **22,149** | **45.15** | **19.5×** |
-| `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 17,626 | 56.73 | 15.6× |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **24,545** | **40.74** | **21.7×** |
+| `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 19,509 | 51.26 | 17.2× |
 | `big-ch11-loan-origination` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 1,133 | 882.23 | 1.0× |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | `UNSUPPORTED_CONSTRUCT` (`Affordability calculation` BKM codegen failure) | — | — | — |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — | — |
@@ -83,11 +83,13 @@ python tools/benchmark_rust_tiers.py
 
 ## Pure-CTE Spark SQL 4.2.0 Batch Throughput (2026-12-05, `local[*]`, `noop` sink, 0 UDFs)
 
-Command: `mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTest test` (cached in-memory DataFrames, 2 warmup + 3 measured batches, Catalyst Whole-Stage CodeGen, `native=24 (100.00%), fallback=0`).
+Command: `mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTest -Dspark.bench.full=true test` (cached in-memory DataFrames, 2 warmup + 3 measured batches, Catalyst Whole-Stage CodeGen, `native=36 (100.00%), fallback=0`).
 
 | Workload | Rows | Mean Batch | Throughput | Per-Row Cost |
 | --- | ---: | ---: | ---: | ---: |
-| `small-traffic-violation` (2-decision DRG) | 100,000 | 589.02 ms | 169,773 rows/s | 5,890 ns/row |
-| `small-traffic-violation` (2-decision DRG) | **1,000,000** | **993.32 ms** | **1,006,724 rows/s** | **993 ns/row** |
-| `medium-abigone` (Apache KIE 21-decision DRG) | 100,000 | 1,357.20 ms | 73,681 rows/s | 13,572 ns/row |
-| `medium-abigone` (Apache KIE 21-decision DRG) | **1,000,000** | **2,642.75 ms** | **378,393 rows/s** | **2,643 ns/row** |
+| `small-traffic-violation` (2-decision DRG) | 100,000 | 660.86 ms | 151,319 rows/s | 6,609 ns/row |
+| `small-traffic-violation` (2-decision DRG) | **1,000,000** | **1,056.76 ms** | **946,288 rows/s** | **1,057 ns/row** |
+| `medium-abigone` (Apache KIE 21-decision DRG) | 100,000 | 1,593.32 ms | 62,762 rows/s | 15,933 ns/row |
+| `medium-abigone` (Apache KIE 21-decision DRG) | **1,000,000** | **2,789.89 ms** | **358,437 rows/s** | **2,790 ns/row** |
+| `big-ch11-loan-origination` (11 dec, 10 BKMs, 4 nested `STRUCT`s) | 100,000 | 4,600.28 ms | 21,738 rows/s | 46,003 ns/row |
+| `big-ch11-loan-origination` (11 dec, 10 BKMs, 4 nested `STRUCT`s) | **1,000,000** | **40,459.55 ms** | **24,716 rows/s** | **40,460 ns/row** |

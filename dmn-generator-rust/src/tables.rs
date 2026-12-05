@@ -277,20 +277,33 @@ impl ExpressionEmitter<'_, '_> {
                     } else {
                         self.cell(Some(endpoint), ty, cells)?
                     };
-                    match (op, value.as_str()) {
-                        (6, "Value::Boolean(true)") => {
-                            format!("matches!(t{index}, Value::Boolean(true))")
+                    if let Some(lit) = value
+                        .strip_prefix("Value::Text(")
+                        .and_then(|s| s.strip_suffix(".into())"))
+                    {
+                        if op == 6 {
+                            format!("matches!(&t{index}, Value::Text(s) if s == {lit})")
+                        } else if op == 7 {
+                            format!("!matches!(&t{index}, Value::Text(s) if s == {lit})")
+                        } else {
+                            format!("table_compare(&t{index}, {value}, {op})")
                         }
-                        (6, "Value::Boolean(false)") => {
-                            format!("matches!(t{index}, Value::Boolean(false))")
+                    } else {
+                        match (op, value.as_str()) {
+                            (6, "Value::Boolean(true)") => {
+                                format!("matches!(t{index}, Value::Boolean(true))")
+                            }
+                            (6, "Value::Boolean(false)") => {
+                                format!("matches!(t{index}, Value::Boolean(false))")
+                            }
+                            (7, "Value::Boolean(true)") => {
+                                format!("!matches!(t{index}, Value::Boolean(true))")
+                            }
+                            (7, "Value::Boolean(false)") => {
+                                format!("!matches!(t{index}, Value::Boolean(false))")
+                            }
+                            _ => format!("table_compare(&t{index}, {value}, {op})"),
                         }
-                        (7, "Value::Boolean(true)") => {
-                            format!("!matches!(t{index}, Value::Boolean(true))")
-                        }
-                        (7, "Value::Boolean(false)") => {
-                            format!("!matches!(t{index}, Value::Boolean(false))")
-                        }
-                        _ => format!("table_compare(&t{index}, {value}, {op})"),
                     }
                 }
                 Test::Range(range) => {

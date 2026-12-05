@@ -1,3 +1,20 @@
+fn can_borrow_record(value: &Value, index: usize) -> bool {
+    let Value::Record(fields) = value else {
+        return false;
+    };
+    for &(name, ty) in record_fields(index) {
+        match fields.get(name) {
+            Some(v) => {
+                if !can_borrow_bound(v, ty) {
+                    return false;
+                }
+            }
+            None => return false,
+        }
+    }
+    true
+}
+
 fn bind_record(value: &Value, index: usize) -> Result<Value, &'static str> {
     let Value::Record(fields) = value else {
         if DYNAMIC_ANY {
