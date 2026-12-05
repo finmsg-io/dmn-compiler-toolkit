@@ -796,6 +796,13 @@ pub(super) fn try_generate<'a>(
     }
     out.push_str("        }\n    }\n");
 
+    // Emit zero-bounds-check batch evaluator evaluate_batch()
+    writeln!(
+        out,
+        "    #[inline]\n    pub fn evaluate_batch{fn_lt}(inputs: &[Inputs{in_lt}], outputs: &mut [Outputs{out_lt}]) {{\n        for (inp, out) in inputs.iter().zip(outputs.iter_mut()) {{\n            *out = evaluate(inp);\n        }}\n    }}"
+    )
+    .unwrap();
+
     // Emit demand-driven per-decision evaluators evaluate_<decision>()
     let dep_map: BTreeMap<Key<'a>, usize> = decision_entries
         .iter()
@@ -828,6 +835,12 @@ pub(super) fn try_generate<'a>(
             }
         }
         writeln!(out, "        v{target_slot}\n    }}").unwrap();
+        writeln!(
+            out,
+            "    #[inline]\n    pub fn evaluate_{target_name}_batch{dfn_lt}(inputs: &[Inputs{in_lt}], outputs: &mut [{}]) {{\n        for (inp, out) in inputs.iter().zip(outputs.iter_mut()) {{\n            *out = evaluate_{target_name}(inp);\n        }}\n    }}",
+            rust_type(*target_kind, &rec_lt)
+        )
+        .unwrap();
     }
 
     out.push_str("}\n");

@@ -70,15 +70,18 @@ let inputs = typed::Inputs {
 };
 let out = typed::evaluate(&inputs);                         // full model (0 heap allocations)
 let pts = typed::evaluate_violation_points(&inputs);        // demand-driven single decision
+typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check batch slice
 ```
 
 **Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity vs. `evaluate(&map)` + `3,437/3,437` official OMG DMN TCK PASS):**
 
-| Tier | 1 Thread (`pub mod typed`) | vs. Forked JMH Java | 8 Threads (4 Physical Cores) |
-| --- | ---: | ---: | ---: |
-| **Small (`Traffic Violation`)** | **39,883,890 ops/s** (`0.025 µs`) | **13.05×** | **139,251,087 ops/s** |
-| **Medium (`abigone`, 21 dec)** | **144,858,676 ops/s** (`0.007 µs`) | **220.82×** | **295,091,340 ops/s** |
-| **Big (`OMG Ch. 11`, full / routing)** | **989,699 / 1,052,048 ops/s** (`1.01 / 0.95 µs`) | **16.06× / 17.07×** | **2,491,050 / 2,555,936 ops/s** |
+| Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java | 4–8 Threads (4 Physical Cores) |
+| --- | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`)** | **39.88M ops/s** (`0.025 µs`) | **42.71M ops/s** (`0.023 µs`*) | **13.98×** | **139.25M ops/s** |
+| **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **401.26×** | **295.09M ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **989.7k / 1.05M ops/s** (`1.01 / 0.95 µs`) | **1,176,741 ops/s** (`0.850 µs`) | **19.09×** | **2.49M / 2.56M ops/s** |
+
+*\*Measured with `RUSTFLAGS="-C target-cpu=native"` (AVX2/BMI2).*
 
 See the full [Performance & Cross-Provider Benchmarks Guide](performance-and-benchmarks.md) for the complete 8-engine comparison.
 

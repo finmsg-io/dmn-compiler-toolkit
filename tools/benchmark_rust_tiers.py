@@ -134,6 +134,23 @@ fn main() {
     let ops_t = 5000000.0 / (ns_t / 1e9);
     let us_t = (ns_t / 5000000.0) / 1000.0;
     println!("| small-traffic-violation | `toolkit-generated-rust` (typed) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_t, us_t);
+
+    let mut batch_out = vec![typed::Outputs::default(); 1000];
+    typed::evaluate_batch(&typed_payloads, &mut batch_out);
+    assert_eq!(batch_out[0].violation_points.map(|d| (d.m, d.s)), typed::evaluate(&typed_payloads[0]).violation_points.map(|d| (d.m, d.s)));
+    for _ in 0..200usize {
+        typed::evaluate_batch(&typed_payloads, &mut batch_out);
+        black_box(&batch_out);
+    }
+    let t3 = Instant::now();
+    for _ in 0..5000usize {
+        typed::evaluate_batch(&typed_payloads, &mut batch_out);
+        black_box(&batch_out);
+    }
+    let ns_b = t3.elapsed().as_nanos() as f64;
+    let ops_b = 5000000.0 / (ns_b / 1e9);
+    let us_b = (ns_b / 5000000.0) / 1000.0;
+    println!("| small-traffic-violation | `toolkit-generated-rust` (typed batch) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_b, us_b);
 }
 '''
 
@@ -238,6 +255,23 @@ fn main() {
     let ops_t = 5000000.0 / (ns_t / 1e9);
     let us_t = (ns_t / 5000000.0) / 1000.0;
     println!("| medium-abigone | `toolkit-generated-rust` (typed) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_t, us_t);
+
+    let mut batch_out = vec![typed::Outputs::default(); 1000];
+    typed::evaluate_batch(&typed_payloads, &mut batch_out);
+    assert_eq!(batch_out[0].root_decision, typed::evaluate(&typed_payloads[0]).root_decision);
+    for _ in 0..200usize {
+        typed::evaluate_batch(&typed_payloads, &mut batch_out);
+        black_box(&batch_out);
+    }
+    let t3 = Instant::now();
+    for _ in 0..5000usize {
+        typed::evaluate_batch(&typed_payloads, &mut batch_out);
+        black_box(&batch_out);
+    }
+    let ns_b = t3.elapsed().as_nanos() as f64;
+    let ops_b = 5000000.0 / (ns_b / 1e9);
+    let us_b = (ns_b / 5000000.0) / 1000.0;
+    println!("| medium-abigone | `toolkit-generated-rust` (typed batch) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_b, us_b);
 }
 '''
 
@@ -398,6 +432,23 @@ fn main() {
     let ops_r = 200000.0 / (ns_r / 1e9);
     let us_r = (ns_r / 200000.0) / 1000.0;
     println!("| big-ch11-loan-origination | `toolkit-generated-rust` (typed routing) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_r, us_r);
+
+    let mut batch_routing: Vec<Option<&'static str>> = vec![None; 1000];
+    typed::evaluate_routing_batch(&typed_payloads, &mut batch_routing);
+    assert_eq!(batch_routing[0], typed::evaluate_routing(&typed_payloads[0]));
+    for _ in 0..20usize {
+        typed::evaluate_routing_batch(&typed_payloads, &mut batch_routing);
+        black_box(&batch_routing);
+    }
+    let t4 = Instant::now();
+    for _ in 0..200usize {
+        typed::evaluate_routing_batch(&typed_payloads, &mut batch_routing);
+        black_box(&batch_routing);
+    }
+    let ns_b = t4.elapsed().as_nanos() as f64;
+    let ops_b = 200000.0 / (ns_b / 1e9);
+    let us_b = (ns_b / 200000.0) / 1000.0;
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (typed routing batch) | COMPILER | PASSED | {:12.0} | {:8.3} |", ops_b, us_b);
 }
 '''
 
