@@ -79,7 +79,7 @@ typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check
 | --- | ---: | ---: | ---: | ---: |
 | **Small (`Traffic Violation`)** | **61.66M ops/s** (`0.016 µs`) | **68.99M ops/s** (`0.014 µs`) | **22.58×** | **139.25M ops/s** |
 | **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **401.26×** | **295.09M ops/s** |
-| **Big (`OMG Ch. 11`, full / routing)** | **1.04M / 1.08M ops/s** (`0.965 / 0.928 µs`) | **1,176,741 ops/s** (`0.850 µs`) | **19.09×** | **2.49M / 2.56M ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **1.21M / 1.24M ops/s** (`0.825 / 0.808 µs`) | **1,384,766 ops/s** (`0.722 µs`) | **22.47×** | **2.49M / 2.56M+ ops/s** |
 
 *\*Measured with `RUSTFLAGS="-C target-cpu=native"` (AVX2/BMI2).*
 

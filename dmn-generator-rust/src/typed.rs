@@ -1210,12 +1210,18 @@ const TYPED_DEC_RUNTIME: &str = r#"
         )
     }
 
-    const D18_SHIFT: u32 = 1_000_000_000_000_000_000u64.leading_zeros();
-    const D18_NORM: u64 = 1_000_000_000_000_000_000u64 << D18_SHIFT;
-    const D18_V: u64 = recip_u64(D18_NORM);
-    const D9_SHIFT: u32 = 1_000_000_000u64.leading_zeros();
-    const D9_NORM: u64 = 1_000_000_000u64 << D9_SHIFT;
-    const D9_V: u64 = recip_u64(D9_NORM);
+    const D19_SHIFT: u32 = 10_000_000_000_000_000_000u64.leading_zeros();
+    const D19_NORM: u64 = 10_000_000_000_000_000_000u64 << D19_SHIFT;
+    const D19_V: u64 = recip_u64(D19_NORM);
+    const D15_SHIFT: u32 = 1_000_000_000_000_000u64.leading_zeros();
+    const D15_NORM: u64 = 1_000_000_000_000_000u64 << D15_SHIFT;
+    const D15_V: u64 = recip_u64(D15_NORM);
+    const D11_SHIFT: u32 = 100_000_000_000u64.leading_zeros();
+    const D11_NORM: u64 = 100_000_000_000u64 << D11_SHIFT;
+    const D11_V: u64 = recip_u64(D11_NORM);
+    const D7_SHIFT: u32 = 10_000_000u64.leading_zeros();
+    const D7_NORM: u64 = 10_000_000u64 << D7_SHIFT;
+    const D7_V: u64 = recip_u64(D7_NORM);
     const D4_SHIFT: u32 = 10_000u64.leading_zeros();
     const D4_NORM: u64 = 10_000u64 << D4_SHIFT;
     const D4_V: u64 = recip_u64(D4_NORM);
@@ -1286,18 +1292,32 @@ const TYPED_DEC_RUNTIME: &str = r#"
         }
         let (mut hi, mut lo) = mul_u128_wide(a, b);
         let mut sticky = false;
-        while hi >= 100_000_000_000_000 {
-            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D18_SHIFT, D18_NORM, D18_V);
+        while hi >= 1_000_000_000_000_000 {
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D19_SHIFT, D19_NORM, D19_V);
             hi = nh;
             lo = nl;
-            scale -= 18;
+            scale -= 19;
             sticky |= rem != 0;
         }
-        while hi >= 100_000 {
-            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D9_SHIFT, D9_NORM, D9_V);
+        if hi >= 100_000_000_000 {
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D15_SHIFT, D15_NORM, D15_V);
             hi = nh;
             lo = nl;
-            scale -= 9;
+            scale -= 15;
+            sticky |= rem != 0;
+        }
+        if hi >= 10_000_000 {
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D11_SHIFT, D11_NORM, D11_V);
+            hi = nh;
+            lo = nl;
+            scale -= 11;
+            sticky |= rem != 0;
+        }
+        if hi >= 1_000 {
+            let (nh, nl, rem) = div_u256_by_preinv(hi, lo, D7_SHIFT, D7_NORM, D7_V);
+            hi = nh;
+            lo = nl;
+            scale -= 7;
             sticky |= rem != 0;
         }
         while hi > 0 {
@@ -1346,16 +1366,18 @@ const TYPED_DEC_RUNTIME: &str = r#"
         Some(Dec { m: if neg && u != 0 { -(u as i128) } else { u as i128 }, s })
     }
 
-    #[inline]
+    #[inline(always)]
     fn u128_digits(v: u128) -> i32 {
-        if v == 0 { return 1; }
-        let mut lo = 0usize;
-        let mut hi = POW10.len();
-        while lo + 1 < hi {
-            let mid = (lo + hi) / 2;
-            if v >= POW10[mid] as u128 { lo = mid; } else { hi = mid; }
+        if v == 0 {
+            return 1;
         }
-        (lo + 1) as i32
+        let bits = 128 - v.leading_zeros();
+        let est = ((bits * 1233) >> 12) as usize;
+        if est < POW10.len() && v >= POW10[est] as u128 {
+            (est + 1) as i32
+        } else {
+            est as i32
+        }
     }
 
     #[inline]
@@ -1414,27 +1436,30 @@ const TYPED_DEC_RUNTIME: &str = r#"
             }
             rem = r64 as u128;
         } else if rem != 0 {
-            // Exact Möller-Granlund 9-digit chunking: 4 iterations total, 0 f64, 0 __floatuntidf
+            // Exact Möller-Granlund 17-digit chunking: ONLY 2 ITERATIONS for all 34 digits!
             let shift = div.leading_zeros();
             let d_hi = ((div << shift) >> 64) as u64;
             let v = recip_u64_fast(d_hi);
-            while dlen < PRECISION && rem != 0 {
-                if dlen + 9 <= PRECISION {
-                    let (q, nr) = div_step_u192_by_u128(rem, 1_000_000_000, div, shift, d_hi, v);
-                    m = m * 1_000_000_000 + q as u128;
-                    rem = nr;
-                    dlen += 9;
-                } else {
-                    let rem_d = PRECISION - dlen;
-                    let base = POW10[rem_d] as u64;
-                    let (q, nr) = div_step_u192_by_u128(rem, base, div, shift, d_hi, v);
-                    m = m * (base as u128) + q as u128;
-                    rem = nr;
-                    dlen = PRECISION;
-                }
+            // Chunk 1: 17 digits (dlen: 1 -> 18)
+            let (q1, nr1) = div_step_u192_by_u128(rem, 100_000_000_000_000_000, div, shift, d_hi, v);
+            m = m * 100_000_000_000_000_000 + q1 as u128;
+            rem = nr1;
+            dlen = 18;
+            if rem != 0 {
+                // Chunk 2: 16 digits (dlen: 18 -> 34)
+                let (q2, nr2) = div_step_u192_by_u128(rem, 10_000_000_000_000_000, div, shift, d_hi, v);
+                m = m * 10_000_000_000_000_000 + q2 as u128;
+                rem = nr2;
+                dlen = 34;
             }
         }
         let mut scale = preferred_scale + dlen as i32 - 1 - exponent;
+        if rem == 0 {
+            while m >= 10 && scale > preferred_scale && m % 10 == 0 {
+                m /= 10;
+                scale -= 1;
+            }
+        }
         if rem != 0 {
             // Round half-to-even at 34 digits using exact remainder comparison
             let rem2 = rem.checked_mul(2);
