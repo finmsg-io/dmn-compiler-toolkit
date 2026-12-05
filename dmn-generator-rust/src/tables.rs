@@ -118,8 +118,14 @@ impl ExpressionEmitter<'_, '_> {
                 "Value::Null".into()
             });
         }
-        source.push_str("let mut rows: Vec<Vec<Value>> = Vec::new(); ");
-        for rule in &table.rules {
+        let fast_first = table.hit_policy == 2 && fields.is_empty();
+        let fast_unique = table.hit_policy == 1 && fields.is_empty();
+        if fast_unique {
+            source.push_str("let mut hit: Option<Value> = None; ");
+        } else if !fast_first {
+            source.push_str("let mut rows: Vec<Vec<Value>> = Vec::new(); ");
+        }
+        for (rule_idx, rule) in table.rules.iter().enumerate() {
             self.table_id(&rule.id)?;
             if rule.input_entries.len() != table.inputs.len()
                 || rule.output_entries.len() != table.outputs.len()
@@ -143,27 +149,53 @@ impl ExpressionEmitter<'_, '_> {
             } else {
                 tests.join(" & ")
             };
-            // Bitwise boolean conjunction evaluates all columns like the Java adapter.
+            if fast_first {
+                if rule_idx == 0 {
+                    write!(source, "if {cond} {{ {} }} ", values[0]).unwrap();
+                } else {
+                    write!(source, "else if {cond} {{ {} }} ", values[0]).unwrap();
+                }
+            } else if fast_unique {
+                write!(
+                    source,
+                    "if {cond} {{ if hit.is_some() {{ return Err(\"UNIQUE table matched multiple rules\"); }} hit = Some({}); }} ",
+                    values[0]
+                )
+                .unwrap();
+            } else {
+                // Bitwise boolean conjunction evaluates all columns like the Java adapter.
+                write!(
+                    source,
+                    "if {cond} {{ rows.push(vec![{}]); }} ",
+                    values.join(",")
+                )
+                .unwrap();
+            }
+        }
+        if fast_first {
+            write!(source, "else {{ {} }} }}", defaults[0]).unwrap();
+        } else if fast_unique {
             write!(
                 source,
-                "if {cond} {{ rows.push(vec![{}]); }} ",
-                values.join(",")
+                "match hit {{ Some(v) => v, None => {} }} }}",
+                defaults[0]
+            )
+            .unwrap();
+        } else {
+            let names = table
+                .outputs
+                .iter()
+                .map(|o| format!("{:?}", o.name.as_deref().unwrap_or("")))
+                .collect::<Vec<_>>()
+                .join(",");
+            write!(
+                source,
+                "table_result(rows, {}, &[{names}], || Ok(vec![{}]))? }}",
+                table.hit_policy,
+                defaults.join(",")
             )
             .unwrap();
         }
-        let names = table
-            .outputs
-            .iter()
-            .map(|o| format!("{:?}", o.name.as_deref().unwrap_or("")))
-            .collect::<Vec<_>>()
-            .join(",");
-        write!(
-            source,
-            "table_result(rows, {}, &[{names}], || Ok(vec![{}]))? }}",
-            table.hit_policy,
-            defaults.join(",")
-        )
-        .unwrap();
         self.table_cell = false;
         cells.extend(output_cells.iter().cloned());
         let depth = cells.iter().map(|c| c.depth).max().unwrap_or(0);

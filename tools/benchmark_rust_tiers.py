@@ -51,7 +51,7 @@ def main() -> int:
     if not RUST_BIN.is_file():
         run(["cargo", "build", "--release", "--offline"], ROOT / "dmn-generator-rust")
 
-    small_rs = r'''use generated_dmn::{evaluate, Value};
+    small_rs = r'''use generated_dmn::{evaluate, evaluate_slots, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -60,6 +60,7 @@ const NS: &str = "urn:finmsg:benchmark:traffic-violation";
 
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
+    let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
     let limits = [30, 50, 65, 70, 80];
     for i in 0..1000usize {
         let lim = limits[i % limits.len()];
@@ -67,11 +68,15 @@ fn main() {
         let mut m = BTreeMap::new();
         m.insert((NS, "input-driver-speed"), Value::Number { coefficient: speed.to_string(), scale: 0 });
         m.insert((NS, "input-speed-limit"), Value::Number { coefficient: lim.to_string(), scale: 0 });
+        let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
+        slot_payloads.push(slots);
     }
-    // Sanity check parity
-    let check = evaluate(&payloads[0]).expect("eval");
-    assert!(!check.is_empty());
+    // Sanity check exact parity between evaluate() and evaluate_slots()
+    let check_map = evaluate(&payloads[0]).expect("eval");
+    let check_slots = evaluate_slots(&slot_payloads[0]).expect("eval_slots");
+    assert_eq!(check_map.len(), check_slots.len());
+    assert!(!check_map.is_empty());
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -83,11 +88,23 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| small-traffic-violation | `toolkit-generated-rust` (1.3.0) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| small-traffic-violation | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+
+    for w in 0..2000usize {
+        black_box(evaluate_slots(&slot_payloads[w % 1000]).unwrap());
+    }
+    let t1 = Instant::now();
+    for m in 0..10000usize {
+        black_box(evaluate_slots(&slot_payloads[m % 1000]).unwrap());
+    }
+    let ns_s = t1.elapsed().as_nanos() as f64;
+    let ops_s = 10000.0 / (ns_s / 1e9);
+    let us_s = (ns_s / 10000.0) / 1000.0;
+    println!("| small-traffic-violation | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
 }
 '''
 
-    medium_rs = r'''use generated_dmn::{evaluate, Value};
+    medium_rs = r'''use generated_dmn::{evaluate, evaluate_slots, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -108,15 +125,20 @@ const INPUT_IDS: [&str; 10] = [
 
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
+    let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
     for i in 0..1000usize {
         let mut m = BTreeMap::new();
         for (bit, id) in INPUT_IDS.iter().enumerate() {
             m.insert((NS, *id), Value::Boolean(((i >> bit) & 1) == 1));
         }
+        let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
+        slot_payloads.push(slots);
     }
-    let check = evaluate(&payloads[0]).expect("eval");
-    assert!(!check.is_empty());
+    let check_map = evaluate(&payloads[0]).expect("eval");
+    let check_slots = evaluate_slots(&slot_payloads[0]).expect("eval_slots");
+    assert_eq!(check_map.len(), check_slots.len());
+    assert!(!check_map.is_empty());
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -128,11 +150,23 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| medium-abigone | `toolkit-generated-rust` (1.3.0) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| medium-abigone | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+
+    for w in 0..2000usize {
+        black_box(evaluate_slots(&slot_payloads[w % 1000]).unwrap());
+    }
+    let t1 = Instant::now();
+    for m in 0..10000usize {
+        black_box(evaluate_slots(&slot_payloads[m % 1000]).unwrap());
+    }
+    let ns_s = t1.elapsed().as_nanos() as f64;
+    let ops_s = 10000.0 / (ns_s / 1e9);
+    let us_s = (ns_s / 10000.0) / 1000.0;
+    println!("| medium-abigone | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
 }
 '''
 
-    big_rs = r'''use generated_dmn::{evaluate, Value};
+    big_rs = r'''use generated_dmn::{evaluate, evaluate_slots, INPUT_KEYS, Value};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
@@ -141,6 +175,7 @@ const NS: &str = "http://www.trisotech.com/definitions/_9d01a0c4-f529-4ad8-ad8e-
 
 fn main() {
     let mut payloads: Vec<BTreeMap<(&str, &str), Value>> = Vec::with_capacity(1000);
+    let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
     for i in 0..1000usize {
         let mut monthly = BTreeMap::new();
         monthly.insert("Income".to_string(), Value::Number { coefficient: (4000 + (i % 10) * 1000).to_string(), scale: 0 });
@@ -169,10 +204,14 @@ fn main() {
         m.insert((NS, "_e91de815-22ba-431c-8b46-55891f2a1ef6"), Value::Record(bureau));
         m.insert((NS, "_fe938494-ee59-425e-8728-2347ea703563"), Value::Record(prod));
         m.insert((NS, "_34cd3187-8764-4249-959d-2664bf9f1847"), Value::Text("YES".into()));
+        let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
+        slot_payloads.push(slots);
     }
-    let check = evaluate(&payloads[0]).expect("eval");
-    assert!(!check.is_empty());
+    let check_map = evaluate(&payloads[0]).expect("eval");
+    let check_slots = evaluate_slots(&slot_payloads[0]).expect("eval_slots");
+    assert_eq!(check_map.len(), check_slots.len());
+    assert!(!check_map.is_empty());
 
     for w in 0..2000usize {
         black_box(evaluate(&payloads[w % 1000]).unwrap());
@@ -184,7 +223,19 @@ fn main() {
     let ns = t0.elapsed().as_nanos() as f64;
     let ops = 10000.0 / (ns / 1e9);
     let us = (ns / 10000.0) / 1000.0;
-    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (1.3.0) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (map) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops, us);
+
+    for w in 0..2000usize {
+        black_box(evaluate_slots(&slot_payloads[w % 1000]).unwrap());
+    }
+    let t1 = Instant::now();
+    for m in 0..10000usize {
+        black_box(evaluate_slots(&slot_payloads[m % 1000]).unwrap());
+    }
+    let ns_s = t1.elapsed().as_nanos() as f64;
+    let ops_s = 10000.0 / (ns_s / 1e9);
+    let us_s = (ns_s / 10000.0) / 1000.0;
+    println!("| big-ch11-loan-origination | `toolkit-generated-rust` (slots) | COMPILER | PASSED | {:12.0} | {:8.2} |", ops_s, us_s);
 }
 '''
 

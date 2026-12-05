@@ -1163,7 +1163,33 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     source.push_str(&constraint_source);
     let mut generated_functions: Vec<(usize, Vec<String>, bool, String)> = Vec::new();
     let functions_position = source.len();
-    source.push_str("pub fn evaluate(inputs: &BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str> {\n");
+    let input_keys: Vec<Key<'_>> = declarations
+        .iter()
+        .filter(|(_, d)| d.decision.is_none())
+        .map(|(&k, _)| k)
+        .collect();
+    let decision_keys: Vec<Key<'_>> = artifact.evaluation_order.iter().map(key).collect();
+    writeln!(
+        source,
+        "pub const INPUT_KEYS: &[Key<'static>] = &[{}];",
+        input_keys
+            .iter()
+            .map(|k| format!("{k:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+    .unwrap();
+    writeln!(
+        source,
+        "pub const DECISION_KEYS: &[Key<'static>] = &[{}];",
+        decision_keys
+            .iter()
+            .map(|k| format!("{k:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+    .unwrap();
+    source.push_str("#[inline(always)]\nfn evaluate_core(slot_inputs: &[Value], overrides: Option<&BTreeMap<Key<'_>, Value>>) -> Result<Vec<Value>, &'static str> {\n");
     let filter_budget_position = source.len();
     let mut ready = BTreeSet::new();
     let mut numeric_bounds = BTreeMap::new();
@@ -1251,6 +1277,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             ));
         }
     }
+    let mut input_idx = 0usize;
     for (&key, declaration) in &declarations {
         if declaration.decision.is_none() {
             ready.insert(key);
@@ -1262,7 +1289,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             if extended {
                 writeln!(
                     source,
-                    "    let v{} = bind(inputs.get(&{key:?}).unwrap_or(&Value::Null), {})?;",
+                    "    let v{} = bind(slot_inputs.get({input_idx}).unwrap_or(&Value::Null), {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
@@ -1270,12 +1297,13 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             } else {
                 writeln!(
                     source,
-                    "    let v{} = bind(inputs.get(&{key:?}).ok_or(\"missing input\")?, {})?;",
+                    "    let v{} = bind(slot_inputs.get({input_idx}).ok_or(\"missing input\")?, {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
                 .unwrap();
             }
+            input_idx += 1;
             if effective_minor >= 6 {
                 writeln!(
                     source,
@@ -1287,16 +1315,12 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             }
         }
     }
-    if !extended {
-        let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
-        writeln!(
-            source,
-            "    if !inputs.keys().all(|k| matches!(k, {})) {{ return Err(\"unexpected input\"); }}",
-            allowed_keys.join(" | ")
-        )
-        .unwrap();
-    }
-    source.push_str("    let mut results = BTreeMap::new();\n");
+    writeln!(
+        source,
+        "    let mut results = Vec::with_capacity({});",
+        decision_keys.len()
+    )
+    .unwrap();
     for reference in &artifact.evaluation_order {
         let key = key(reference);
         let declaration = declarations.get(&key).ok_or("unresolved schedule entry")?;
@@ -1383,7 +1407,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         if extended {
             writeln!(
                 source,
-                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ coerce_output({value}, {}) }};",
+                "    let v{} = if let Some(ov) = overrides.and_then(|m| m.get(&{key:?})) {{ bind(ov, {})? }} else {{ coerce_output({value}, {}) }};",
                 slots[&key],
                 declaration.ty.source(),
                 declaration.ty.source()
@@ -1392,7 +1416,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         } else {
             writeln!(
                 source,
-                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ {value} }};",
+                "    let v{} = if let Some(ov) = overrides.and_then(|m| m.get(&{key:?})) {{ bind(ov, {})? }} else {{ {value} }};",
                 slots[&key],
                 declaration.ty.source()
             )
@@ -1407,12 +1431,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             )
             .unwrap();
         }
-        writeln!(
-            source,
-            "    results.insert({key:?}, v{}.clone());",
-            slots[&key]
-        )
-        .unwrap();
+        writeln!(source, "    results.push(v{}.clone());", slots[&key]).unwrap();
     }
     if ready.len() != declarations.len() {
         return Err("evaluation order omits a decision");
@@ -1420,6 +1439,27 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     if structured {
         source.insert_str(filter_budget_position, &format!("let mut filter_budget = FilterBudget {{ visits: 0, products: {limb_products}, divisions: {division_limb_visits} }};\n"));
     }
+    source.push_str("    Ok(results)\n}\n");
+    source.push_str("pub fn evaluate_slots(inputs: &[Value]) -> Result<Vec<Value>, &'static str> {\n    evaluate_core(inputs, None)\n}\n");
+    source.push_str("pub fn evaluate(inputs: &BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str> {\n");
+    if !extended {
+        let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
+        writeln!(
+            source,
+            "    if !inputs.keys().all(|k| matches!(k, {})) {{ return Err(\"unexpected input\"); }}",
+            allowed_keys.join(" | ")
+        )
+        .unwrap();
+    }
+    source.push_str("    let mut slot_inputs = Vec::with_capacity(INPUT_KEYS.len());\n");
+    if extended {
+        source.push_str("    for k in INPUT_KEYS { slot_inputs.push(inputs.get(k).cloned().unwrap_or(Value::Null)); }\n");
+    } else {
+        source.push_str("    for k in INPUT_KEYS { slot_inputs.push(inputs.get(k).ok_or(\"missing input\")?.clone()); }\n");
+    }
+    source.push_str("    let vals = evaluate_core(&slot_inputs, Some(inputs))?;\n");
+    source.push_str("    let mut results = BTreeMap::new();\n");
+    source.push_str("    for (&k, v) in DECISION_KEYS.iter().zip(vals) { results.insert(k, v); }\n");
     source.push_str("    Ok(results)\n}\n");
 
     // Emit call_function dispatcher for first-class closures (Node::Closure / DynamicInvocation)

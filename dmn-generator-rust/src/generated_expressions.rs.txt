@@ -2,6 +2,70 @@ use std::cmp::Ordering;
 
 const DECIMAL_LIMB_BASE: u64 = 1_000_000_000;
 
+const POW10_I128: [i128; 19] = [
+    1,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    100_000_000,
+    1_000_000_000,
+    10_000_000_000,
+    100_000_000_000,
+    1_000_000_000_000,
+    10_000_000_000_000,
+    100_000_000_000_000,
+    1_000_000_000_000_000,
+    10_000_000_000_000_000,
+    100_000_000_000_000_000,
+    1_000_000_000_000_000_000,
+];
+
+#[inline]
+fn parse_i128_coeff(s: &str) -> Option<i128> {
+    let bytes = s.as_bytes();
+    if bytes.is_empty() {
+        return None;
+    }
+    let (neg, digits) = if bytes[0] == b'-' {
+        (true, &bytes[1..])
+    } else {
+        (false, bytes)
+    };
+    if digits.is_empty() || digits.len() > 18 {
+        return None;
+    }
+    let mut acc: i128 = 0;
+    for &b in digits {
+        acc = acc * 10 + (b - b'0') as i128;
+    }
+    Some(if neg { -acc } else { acc })
+}
+
+#[inline]
+fn format_i128_coeff(n: i128) -> String {
+    if n == 0 {
+        return String::from("0");
+    }
+    let mut buf = [0u8; 40];
+    let mut idx = buf.len();
+    let neg = n < 0;
+    let mut v = n.unsigned_abs();
+    while v > 0 {
+        idx -= 1;
+        buf[idx] = b'0' + (v % 10) as u8;
+        v /= 10;
+    }
+    if neg {
+        idx -= 1;
+        buf[idx] = b'-';
+    }
+    String::from_utf8(buf[idx..].to_vec()).expect("ASCII digits")
+}
+
 fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
     let (
         Value::Number {
@@ -17,6 +81,28 @@ fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
         return Value::Null;
     };
     let scale = left_scale.max(right_scale);
+    let diff_l = (scale - left_scale) as usize;
+    let diff_r = (scale - right_scale) as usize;
+    if diff_l < POW10_I128.len() && diff_r < POW10_I128.len() {
+        if let (Some(lv), Some(rv)) = (parse_i128_coeff(&left), parse_i128_coeff(&right)) {
+            if let (Some(ls), Some(rs)) = (
+                lv.checked_mul(POW10_I128[diff_l]),
+                rv.checked_mul(POW10_I128[diff_r]),
+            ) {
+                let res = if subtract {
+                    ls.checked_sub(rs)
+                } else {
+                    ls.checked_add(rs)
+                };
+                if let Some(sum) = res {
+                    return Value::Number {
+                        coefficient: format_i128_coeff(sum),
+                        scale,
+                    };
+                }
+            }
+        }
+    }
     let left_negative = left.starts_with('-');
     let right_negative = right.starts_with('-') ^ subtract;
     let left_digits = left.trim_start_matches('-');
@@ -96,6 +182,14 @@ fn multiply(left: Value, right: Value) -> Value {
             coefficient: "0".into(),
             scale,
         };
+    }
+    if let (Some(lv), Some(rv)) = (parse_i128_coeff(&left), parse_i128_coeff(&right)) {
+        if let Some(prod) = lv.checked_mul(rv) {
+            return Value::Number {
+                coefficient: format_i128_coeff(prod),
+                scale,
+            };
+        }
     }
     let negative = left.starts_with('-') ^ right.starts_with('-');
     let left = decimal_limbs(&left);
@@ -197,7 +291,11 @@ fn logical_value(value: Value) -> Value {
 }
 
 fn equal(left: Value, right: Value) -> Value {
-    match (&left, &right) {
+    equal_ref(&left, &right)
+}
+
+fn equal_ref(left: &Value, right: &Value) -> Value {
+    match (left, right) {
         (Value::Null, Value::Null) => Value::Boolean(true),
         (Value::Null, _) | (_, Value::Null) => Value::Boolean(false),
         (Value::Boolean(a), Value::Boolean(b)) => Value::Boolean(a == b),
@@ -206,7 +304,7 @@ fn equal(left: Value, right: Value) -> Value {
                 return Value::Boolean(false);
             }
             for (x, y) in a.iter().zip(b.iter()) {
-                if !matches!(equal(x.clone(), y.clone()), Value::Boolean(true)) {
+                if !matches!(equal_ref(x, y), Value::Boolean(true)) {
                     return Value::Boolean(false);
                 }
             }
@@ -220,7 +318,7 @@ fn equal(left: Value, right: Value) -> Value {
                 let Some(v2) = b.get(k) else {
                     return Value::Boolean(false);
                 };
-                if !matches!(equal(v1.clone(), v2.clone()), Value::Boolean(true)) {
+                if !matches!(equal_ref(v1, v2), Value::Boolean(true)) {
                     return Value::Boolean(false);
                 }
             }
@@ -247,17 +345,17 @@ fn equal(left: Value, right: Value) -> Value {
             Value::Boolean(
                 eff_li1 == eff_li2
                     && eff_ui1 == eff_ui2
-                    && matches!(equal((**l1).clone(), (**l2).clone()), Value::Boolean(true))
-                    && matches!(equal((**u1).clone(), (**u2).clone()), Value::Boolean(true)),
+                    && matches!(equal_ref(l1, l2), Value::Boolean(true))
+                    && matches!(equal_ref(u1, u2), Value::Boolean(true)),
             )
         }
         (Value::Time(_), Value::Time(_)) | (Value::DateTime(_), Value::DateTime(_)) => {
-            match compare(&left, &right) {
+            match compare(left, right) {
                 Some(order) => Value::Boolean(order.is_eq()),
                 None => Value::Boolean(false),
             }
         }
-        _ => match compare(&left, &right) {
+        _ => match compare(left, right) {
             Some(order) => Value::Boolean(order.is_eq()),
             None => Value::Null,
         },

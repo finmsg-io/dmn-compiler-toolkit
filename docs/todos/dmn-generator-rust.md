@@ -11,7 +11,7 @@ Last reviewed: 2026-12-05
 | 3,437/3,437 (100.00%) pinned official OMG DMN TCK compliance | `done` | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
 | DMNIR `v1.0` + legacy `v0` reader & canonical-wire SHA-256 parity | `done` | `canonical.rs`, `wire.rs`, `GV-01`..`GV-06` |
 | Versioned standalone tarball packaging & clean external verification | `done` | `tools/package_rust_generator.py --verify --offline` |
-| `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `planned` | Planned for `1.4.0`; baseline recorded in `benchmarks/cross-provider/README.md` (`fb71f9d`) |
+| `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `done` | Delivered in `R14-02b`: `evaluate_slots`, zero-alloc `FIRST`/`UNIQUE` tables, borrow-based `equal_ref`, `i128` compact decimal fast path (`66/66` Rust tests passing; **6.04×** speedup on `medium-abigone` to `472,889 ops/s`, **1.73×** on `small-traffic-violation` to `883,213 ops/s`) |
 
 ## Runtime performance tuning and optimization opportunities (`RUST-OPT-01`)
 
