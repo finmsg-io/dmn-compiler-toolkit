@@ -728,8 +728,8 @@ final class DmnIrRecordProducer {
 		}
 		for (int i = 0; i < sortedRules.size(); i++) {
 			var sourceRule = sortedRules.get(i);
-			if (sourceRule.getAnnotationEntriesCount() != 0)
-				throw unsupported();
+			// DMN rule annotations are non-semantic documentation metadata and do not
+			// affect evaluation.
 			var rule = DmnIrTableRule.newBuilder();
 			if (!sourceRule.getNode().getId().isBlank())
 				rule.setId(sourceRule.getNode().getId());

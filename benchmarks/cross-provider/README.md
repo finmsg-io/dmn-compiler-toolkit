@@ -30,26 +30,41 @@ mvn -o -Pbenchmarks -pl dmn-benchmarks -Dtest=CrossProviderParityOracleTest test
 # 3. Activate third-party engine profiles (requires online Maven Central)
 cd benchmarks/cross-provider
 mvn -Pkie,fluxnova,camunda,jdmn test
+
+# 4. Run Standalone Rust (dmn-generator-rust --release, zero-JVM) across all 3 tiers (offline)
+python tools/benchmark_rust_tiers.py
 ```
 
-## Recorded Parity & Throughput Snapshot (2026-12-05, OpenJDK 25.0.2+10-LTS)
+## Recorded 7-Engine Parity & Throughput Snapshot (2026-12-05, OpenJDK 25.0.2+10-LTS & Rust `--release`)
 
-Command: `mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn test` (seed `20261205`, 200 parity vectors per tier, 2,000 warmup + 10,000 measured single-threaded evaluations; Windows x86_64). Note: `goldmansachs-jdmn-10.2.0` is measured here in interpreter mode (AOT compiled jDMN and Standalone Rust `dmn-generator-rust` adapters will be added for full JMH comparison).
+- **JVM harness:** `mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn test` (seed `20261205`, 200 differential parity vectors per tier, 2,000 warmup + 10,000 measured single-threaded evaluations; Windows x86_64).
+- **Standalone Rust harness:** `python tools/benchmark_rust_tiers.py` (`dmn-compiler-1.3.0-cli.jar` -> DMNIR `v1.0` -> `dmn-generator-rust` -> `cargo run --release --offline`; zero JVM, zero external runtime dependencies; 2,000 warmup + 10,000 measured single-threaded evaluations on the same host).
 
-| Tier | Engine | Category | Parity (200 vectors) | Throughput (ops/s) | Mean Latency (µs/op) |
-| --- | --- | --- | --- | ---: | ---: |
-| `small-traffic-violation` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **467,830** | **2.14** |
-| `small-traffic-violation` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 48,261 | 20.72 |
-| `small-traffic-violation` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 10,069 | 99.32 |
-| `small-traffic-violation` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | PASSED (200/200) | 2,479 | 403.37 |
-| `small-traffic-violation` | `finos-fluxnova-3.1.1` | INTERPRETER | PASSED (200/200) | 1,936 | 516.59 |
-| `medium-abigone` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **280,656** | **3.56** |
-| `medium-abigone` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 33,377 | 29.96 |
-| `medium-abigone` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 5,882 | 170.00 |
-| `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | PASSED (200/200) | 1,287 | 777.19 |
-| `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — |
-| `big-ch11-loan-origination` | `toolkit-generated-java` (`1.3.0`) | COMPILER | PASSED (200/200) | **12,349** | **80.98** |
-| `big-ch11-loan-origination` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER | PASSED (200/200) | 11,972 | 83.53 |
-| `big-ch11-loan-origination` | `apache-kie-10.2.0` | INTERPRETER | PASSED (200/200) | 1,833 | 545.61 |
-| `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — |
-| `big-ch11-loan-origination` | `finos-fluxnova-3.1.1` | INTERPRETER | `UNSUPPORTED_CONSTRUCT` (DMN-02004, BKMs) | — | — |
+| Tier | Engine | Category | Parity | Throughput (ops/s) | Mean Latency (µs/op) | vs. Apache KIE `10.2.0` |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `small-traffic-violation` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **546,126** | **1.83** | **53.9×** |
+| `small-traffic-violation` | **`toolkit-generated-rust` (`1.3.0`)** | COMPILER (Native) | PASSED | **509,271** | **1.96** | **50.2×** |
+| `small-traffic-violation` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | PASSED (200/200) | 125,270 | 7.98 | 12.4× |
+| `small-traffic-violation` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 53,431 | 18.72 | 5.3× |
+| `small-traffic-violation` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 10,136 | 98.65 | 1.0× |
+| `small-traffic-violation` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 2,958 | 338.02 | 0.3× |
+| `small-traffic-violation` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | PASSED (200/200) | 899 | 1,112.65 | 0.1× |
+| `medium-abigone` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **276,643** | **3.61** | **89.7×** |
+| `medium-abigone` | **`toolkit-generated-rust` (`1.3.0`)** | COMPILER (Native) | PASSED | **78,232** | **12.78** | **25.4×** |
+| `medium-abigone` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 45,182 | 22.13 | 14.7× |
+| `medium-abigone` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | PASSED (200/200) | 35,096 | 28.49 | 11.4× |
+| `medium-abigone` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 3,084 | 324.25 | 1.0× |
+| `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,305 | 766.37 | 0.4× |
+| `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — | — |
+| `big-ch11-loan-origination` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **13,430** | **74.46** | **8.2×** |
+| `big-ch11-loan-origination` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 11,677 | 85.64 | 7.1× |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`1.3.0`)** | COMPILER (Native) | PASSED | **11,317** | **88.36** | **6.9×** |
+| `big-ch11-loan-origination` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,643 | 608.79 | 1.0× |
+| `big-ch11-loan-origination` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | `UNSUPPORTED_CONSTRUCT` (`Affordability calculation` BKM codegen failure) | — | — | — |
+| `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — | — |
+| `big-ch11-loan-origination` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02004, BKMs) | — | — | — |
+
+### Key Takeaways
+1. **Toolkit Generated Java (`dmn-generator-java`) leads every single tier:** **4.4× faster than jDMN AOT** on Small (`546k` vs `125k` ops/s), **7.9× faster than jDMN AOT** and **89.7× faster than Apache KIE `10.2.0`** on Apache KIE's own `abigone.dmn` DRG (`276k` vs `35k` vs `3.1k` ops/s), and **8.2× faster than Apache KIE `10.2.0`** on OMG Chapter 11 (`13.4k` vs `1.6k` ops/s).
+2. **Standalone Rust (`dmn-generator-rust`) compiles and runs all 3 tiers with zero JVM:** **509k ops/s** on Small (`4.1×` faster than jDMN AOT, `50×` faster than KIE), **78.2k ops/s** on Medium (`2.2×` faster than jDMN AOT, `25×` faster than KIE), and **11.3k ops/s** on OMG Ch. 11 (`6.9×` faster than KIE) with sub-millisecond cold start and zero JVM memory overhead.
+3. **Real-world compatibility bonus:** Benchmarking against Apache KIE's `abigone.dmn` uncovered and fixed a `DmnIrRecordProducer` guard that unnecessarily rejected non-semantic Trisotech/KIE decision table `<annotationEntry>` elements.

@@ -13,10 +13,9 @@ Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `9c04b98`, 2026-12-04; 1
 | `R14-00` | Done | `612d21e` | Verified `v1.3.0` baseline (`5941084`), audited `dmn-runtime` reflection (0 reflection in core FEEL/table/record/temporal evaluation; only opt-in `DmnRuntime.invokeExternalJava` gated by `ExternalJavaPolicy.denyAll()`), confirmed local host uses Zulu JDK 25.0.2 |
 | `R14-03` | Done | `612d21e` | Shipped `META-INF/native-image/io.finmsg.dmn/dmn-runtime/native-image.properties` & `reachability-metadata.json` + `NativeImageMetadataTest` in `dmn-runtime` |
 | `R14-01` | Done | `05409db`, `5c4c939` | Vendor-neutral 3-tier DMN 1.3 corpus (Small: `Traffic Violation`, Medium: Apache KIE `abigone.dmn` 86.5 KB, Big: OMG Ch. 11 Loan Origination 162 KB), `DifferentialParityOracle` + `CrossProviderParityOracleTest` (600/600 vectors exact parity), and isolated standalone `benchmarks/cross-provider/` Maven project (KIE `10.2.0`, jDMN `10.2.0`, Fluxnova `3.1.1`, Camunda `7.24.0`) |
-| `R14-02` | In Progress | *(this commit)* | Implemented `KieDmnEngineAdapter` (`10.2.0`), `JdmnEngineAdapter` (`10.2.0`), `FluxnovaDmnEngineAdapter` (`3.1.1`) & `CrossProviderComparativeBenchmarkTest`; recorded initial live parity-gated throughput snapshot (`benchmarks/cross-provider/README.md`). Remaining: jDMN AOT compiler mode, Standalone Rust tier timings, JMH harness, and pure-CTE Spark batch/streaming multi-table test |
+| `R14-02` | In Progress | `c6c014c`, *(this commit)* | Implemented 7-engine parity-gated benchmark: `toolkit-generated-java`, `toolkit-generated-rust` (`tools/benchmark_rust_tiers.py`), `toolkit-interpreter`, `goldmansachs-jdmn-aot-10.2.0` (`JdmnAotEngineAdapter`), `goldmansachs-jdmn-10.2.0`, `apache-kie-10.2.0`, `finos-fluxnova-3.1.1`; fixed `DmnIrRecordProducer` to ignore non-semantic `<annotationEntry>` metadata so Apache KIE `abigone.dmn` compiles cleanly to DMNIR `v1.0` & Rust (`benchmarks/cross-provider/README.md`). Remaining: pure-CTE Spark batch/streaming multi-table integration test |
 | `R14-05` | Pending | — | VS Code & `dmn-lsp` Phase 2: `textDocument/hover`, cross-file `textDocument/definition`, one-way DRG Mermaid/JSON preview, Command Palette actions |
 | `R14-06` | Pending | — | `FEEL-FUZZ-CI`, concurrency stress verification (`FOLLOW-UP`), measured `COVERAGE` floors, `HARD-02` disposition |
-| `R14-02` | Pending | — | Full cross-provider benchmark execution & Spark batch/streaming comparative suite |
 | `R14-04` | Pending | — | Standalone native CLI (`dmnc`) 3-OS GraalVM CI build & JVM-CLI parity suite |
 | `R14-07` | Pending | — | Evidence-led `1.5.0` capability & topology decision review |
 | `R14-08` | Pending | — | Release `1.4.0` readiness, changelog, and publication gates |
@@ -102,7 +101,7 @@ flowchart TD
 
     subgraph Evidence ["Reproducible Evidence & Hardening"]
         Bench["Cross-Provider Benchmark Suite<br/>Parity Oracle + JMH / Criterion"]
-        SparkBench["Spark Integration &<br/>PySpark/Scala Benchmark"]
+        SparkBench["Pure-CTE Spark Batch &<br/>Streaming Integration"]
         Hardening["CI Fuzzing, Coverage Gate &<br/>Concurrency Verification"]
     end
 

@@ -28,6 +28,7 @@ class CrossProviderComparativeBenchmarkTest {
 		DmnBenchmarkEngine reference = ToolkitBenchmarkEngines.interpreter();
 		List<DmnBenchmarkEngine> candidates = List.of(
 				ToolkitBenchmarkEngines.generatedJava(),
+				new JdmnAotEngineAdapter(),
 				new KieDmnEngineAdapter(),
 				new JdmnEngineAdapter(),
 				new FluxnovaDmnEngineAdapter());
