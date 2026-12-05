@@ -57,6 +57,31 @@ fn main() {
 }
 ```
 
+### Zero-Allocation High-Performance API (`pub mod typed`)
+
+Alongside the generic `evaluate(&BTreeMap)` and `evaluate_into(&[Value], &mut [Value])` APIs, `dmn-generator-rust` emits a zero-allocation, statically typed **`pub mod typed`** module containing `Copy` structs (`Inputs`, `Outputs`, nested `Rec0..RecN`), binary `Dec { m: i128, s: i32 }` registers (exact IEEE-754 `DECIMAL128` with zero ASCII parsing/formatting), and demand-driven per-decision evaluators (`evaluate_<decision>(&Inputs)`):
+
+```rust
+use generated_dmn::typed;
+
+let inputs = typed::Inputs {
+    speed: Some(typed::Dec::new(115, 0)),
+    speed_limit: Some(typed::Dec::new(80, 0)),
+};
+let out = typed::evaluate(&inputs);                         // full model (0 heap allocations)
+let pts = typed::evaluate_violation_points(&inputs);        // demand-driven single decision
+```
+
+**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity vs. `evaluate(&map)` + `3,437/3,437` official OMG DMN TCK PASS):**
+
+| Tier | 1 Thread (`pub mod typed`) | vs. Forked JMH Java | 8 Threads (4 Physical Cores) |
+| --- | ---: | ---: | ---: |
+| **Small (`Traffic Violation`)** | **39,883,890 ops/s** (`0.025 µs`) | **13.05×** | **139,251,087 ops/s** |
+| **Medium (`abigone`, 21 dec)** | **144,858,676 ops/s** (`0.007 µs`) | **220.82×** | **295,091,340 ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **578,570 / 620,879 ops/s** (`1.73 / 1.61 µs`) | **9.39× / 10.07×** | **1,657,400 / 2,008,931 ops/s** |
+
+See the full [Performance & Cross-Provider Benchmarks Guide](performance-and-benchmarks.md) for the complete 8-engine comparison.
+
 ---
 
 ## 2. DMNIR `v1.0` & Retained `1.2.0` `v0` Compatibility

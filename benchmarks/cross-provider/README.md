@@ -100,3 +100,14 @@ Command: `mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTe
 | `medium-abigone` (Apache KIE 21-decision DRG) | **1,000,000** | **2,789.89 ms** | **358,437 rows/s** | **2,790 ns/row** |
 | `big-ch11-loan-origination` (11 dec, 10 BKMs, 4 nested `STRUCT`s) | 100,000 | 4,600.28 ms | 21,738 rows/s | 46,003 ns/row |
 | `big-ch11-loan-origination` (11 dec, 10 BKMs, 4 nested `STRUCT`s) | **1,000,000** | **40,459.55 ms** | **24,716 rows/s** | **40,460 ns/row** |
+
+## Multi-Core Scaling (Standalone Rust `pub mod typed`, 8 Logical CPUs / 4 Physical Cores)
+
+| Tier | Entrypoint | 1 Thread | 2 Threads | 4 Threads | **8 Threads** | **Scaling (1 → 8T)** |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `small-traffic-violation` | `typed::evaluate` | 34,982,624 ops/s | 73,346,477 ops/s | 110,690,671 ops/s | **139,251,087 ops/s** | **3.98×** |
+| `medium-abigone` | `typed::evaluate` | 105,449,415 ops/s | 217,846,177 ops/s | 290,430,040 ops/s | **295,091,340 ops/s** | **2.80×** |
+| `big-ch11-loan-origination` | `typed::evaluate` (full) | 491,330 ops/s | 991,467 ops/s | 1,371,896 ops/s | **1,657,400 ops/s** | **3.37×** |
+| `big-ch11-loan-origination` | `typed::evaluate_routing` | 474,609 ops/s | 1,014,336 ops/s | 1,569,527 ops/s | **2,008,931 ops/s** | **4.23×** |
+
+See the full executive showcase in [docs/guides/performance-and-benchmarks.md](../../docs/guides/performance-and-benchmarks.md) and the downloadable [Executive Performance PDF Report](../../docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf).

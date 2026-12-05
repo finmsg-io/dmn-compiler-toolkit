@@ -46,6 +46,7 @@ nav:
       - Portable DMNIR (v1.0): dmnir.md
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
+      - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
       - DMN Modeler & Analyst Guide: guides/modeler-guide.md
