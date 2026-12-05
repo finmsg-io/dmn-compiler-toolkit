@@ -20,7 +20,7 @@ fn builtin_string_length(value: Value) -> Value {
 
 fn builtin_contains(text: Value, needle: Value) -> Value {
     match (text, needle) {
-        (Value::Text(text), Value::Text(needle)) => Value::Boolean(text.contains(&needle)),
+        (Value::Text(text), Value::Text(needle)) => Value::Boolean(text.contains(needle.as_str())),
         _ => Value::Null,
     }
 }
@@ -260,14 +260,14 @@ fn builtin_odd(value: Value) -> Value {
 
 fn builtin_upper_case(val: Value) -> Value {
     match val {
-        Value::Text(s) => Value::Text(s.to_uppercase()),
+        Value::Text(s) => Value::Text(s.to_uppercase().into()),
         _ => Value::Null,
     }
 }
 
 fn builtin_lower_case(val: Value) -> Value {
     match val {
-        Value::Text(s) => Value::Text(s.to_lowercase()),
+        Value::Text(s) => Value::Text(s.to_lowercase().into()),
         _ => Value::Null,
     }
 }
@@ -300,24 +300,24 @@ fn builtin_substring(string: Value, start: Value, length: Value) -> Value {
                 to_f64(&len_c, len_s).map(|f| f as i64)
             }) else { return Value::Null; };
             if len_val <= 0 {
-                return Value::Text(String::new());
+                return Value::Text("".into());
             }
             let end_idx = (start_idx + len_val as usize).min(chars.len());
             &chars[start_idx..end_idx]
         }
         _ => return Value::Null,
     };
-    Value::Text(sub_chars.iter().collect())
+    Value::Text(sub_chars.iter().collect::<String>().into())
 }
 
 fn builtin_substring_before(string: Value, match_val: Value) -> Value {
     let (Value::Text(s), Value::Text(m)) = (string, match_val) else { return Value::Null; };
     if m.is_empty() {
-        return Value::Text(String::new());
+        return Value::Text("".into());
     }
-    match s.find(&m) {
-        Some(pos) => Value::Text(s[..pos].to_string()),
-        None => Value::Text(String::new()),
+    match s.find(m.as_str()) {
+        Some(pos) => Value::Text(s[..pos].into()),
+        None => Value::Text("".into()),
     }
 }
 
@@ -326,20 +326,20 @@ fn builtin_substring_after(string: Value, match_val: Value) -> Value {
     if m.is_empty() {
         return Value::Text(s);
     }
-    match s.find(&m) {
-        Some(pos) => Value::Text(s[pos + m.len()..].to_string()),
-        None => Value::Text(String::new()),
+    match s.find(m.as_str()) {
+        Some(pos) => Value::Text(s[pos + m.len()..].into()),
+        None => Value::Text("".into()),
     }
 }
 
 fn builtin_starts_with(string: Value, match_val: Value) -> Value {
     let (Value::Text(s), Value::Text(m)) = (string, match_val) else { return Value::Null; };
-    Value::Boolean(s.starts_with(&m))
+    Value::Boolean(s.starts_with(m.as_str()))
 }
 
 fn builtin_ends_with(string: Value, match_val: Value) -> Value {
     let (Value::Text(s), Value::Text(m)) = (string, match_val) else { return Value::Null; };
-    Value::Boolean(s.ends_with(&m))
+    Value::Boolean(s.ends_with(m.as_str()))
 }
 
 #[derive(Clone, Debug)]
@@ -1074,7 +1074,7 @@ fn feel_split_impl(input: &str, delimiter: &str) -> Option<Vec<String>> {
 fn builtin_split(input: Value, delimiter: Value) -> Value {
     let (Value::Text(i), Value::Text(d)) = (input, delimiter) else { return Value::Null; };
     match feel_split_impl(&i, &d) {
-        Some(list) => Value::List(list.into_iter().map(Value::Text).collect()),
+        Some(list) => Value::List(list.into_iter().map(|s| Value::Text(s.into())).collect()),
         None => Value::Null,
     }
 }
@@ -1100,7 +1100,7 @@ fn builtin_replace(input: Value, pattern: Value, replacement: Value, flags: Valu
         _ => return Value::Null,
     };
     match feel_replace_impl(&i, &p, &r, f) {
-        Some(res) => Value::Text(res),
+        Some(res) => Value::Text(res.into()),
         None => Value::Null,
     }
 }
@@ -1393,7 +1393,7 @@ fn builtin_string_join(list: Value, delimiter: Value) -> Value {
         _ => return Value::Null,
     };
     let delim = match delimiter {
-        Value::Text(s) => s,
+        Value::Text(s) => s.to_string(),
         Value::Null => String::new(),
         _ => return Value::Null,
     };
@@ -1412,7 +1412,7 @@ fn builtin_string_join(list: Value, delimiter: Value) -> Value {
             _ => return Value::Null,
         }
     }
-    Value::Text(out)
+    Value::Text(out.into())
 }
 
 fn builtin_string_normalize_decimal(coefficient: &str, scale: i32) -> (String, i32) {
@@ -1442,7 +1442,7 @@ fn builtin_string(val: Value) -> Value {
         Value::Number { coefficient, scale } => {
             let (coef, s) = builtin_string_normalize_decimal(&coefficient, scale);
             if s == 0 {
-                Value::Text(coef)
+                Value::Text(coef.into())
             } else if s > 0 {
                 let neg = coef.starts_with('-');
                 let digits = coef.trim_start_matches('-');
@@ -1454,14 +1454,14 @@ fn builtin_string(val: Value) -> Value {
                     let split_idx = digits.len() - u_s;
                     format!("{}.{}", &digits[..split_idx], &digits[split_idx..])
                 };
-                Value::Text(if neg { format!("-{}", s_val) } else { s_val })
+                Value::Text(if neg { format!("-{}", s_val).into() } else { s_val.into() })
             } else {
                 let zeros = "0".repeat((-s) as usize);
-                Value::Text(format!("{}{}", coef, zeros))
+                Value::Text(format!("{}{}", coef, zeros).into())
             }
         }
         Value::Date { year, month, day } => {
-            Value::Text(format!("{:04}-{:02}-{:02}", year, month, day))
+            Value::Text(format!("{:04}-{:02}-{:02}", year, month, day).into())
         }
         _ => Value::Null,
     }
@@ -1768,10 +1768,10 @@ fn eval_builtin(
 
 fn builtin_string_ext(value: Value) -> Value {
     match value {
-        Value::Time(s) => Value::Text(s),
-        Value::DateTime(s) => Value::Text(s),
-        Value::Duration(s) => Value::Text(s),
-        Value::Date { year, month, day } => Value::Text(format_date(year, month, day)),
+        Value::Time(s) => Value::Text(s.into()),
+        Value::DateTime(s) => Value::Text(s.into()),
+        Value::Duration(s) => Value::Text(s.into()),
+        Value::Date { year, month, day } => Value::Text(format_date(year, month, day).into()),
         other => builtin_string(other),
     }
 }
@@ -1897,7 +1897,7 @@ fn builtin_get_value(ctx: Value, key: Value) -> Value {
     let (Value::Record(mut map), Value::Text(k)) = (ctx, key) else {
         return Value::Null;
     };
-    map.remove(&k).unwrap_or(Value::Null)
+    map.remove(k.as_str()).unwrap_or(Value::Null)
 }
 
 fn builtin_get_entries(ctx: Value) -> Value {
@@ -1905,7 +1905,7 @@ fn builtin_get_entries(ctx: Value) -> Value {
     let mut out = Vec::with_capacity(map.len());
     for (k, v) in map {
         let mut entry = BTreeMap::new();
-        entry.insert("key".to_string(), Value::Text(k));
+        entry.insert("key".to_string(), Value::Text(k.into()));
         entry.insert("value".to_string(), v);
         out.push(Value::Record(entry));
     }
@@ -1923,10 +1923,10 @@ fn builtin_context_from_entries(entries: Value) -> Value {
         let Value::Record(mut m) = item else { return Value::Null; };
         let Some(Value::Text(k)) = m.remove("key") else { return Value::Null; };
         let Some(v) = m.remove("value") else { return Value::Null; };
-        if out.contains_key(&k) {
+        if out.contains_key(k.as_str()) {
             return Value::Null;
         }
-        out.insert(k, v);
+        out.insert(k.to_string(), v);
     }
     Value::Record(out)
 }
@@ -1958,7 +1958,7 @@ fn builtin_context_put(ctx: Value, key: Value, val: Value) -> Value {
         return Value::Null;
     }
     match key {
-        Value::Text(k) => context_put_path(ctx, &[k], val),
+        Value::Text(k) => context_put_path(ctx, &[k.to_string()], val),
         Value::List(ks) => {
             if ks.is_empty() {
                 return Value::Null;
@@ -1966,7 +1966,7 @@ fn builtin_context_put(ctx: Value, key: Value, val: Value) -> Value {
             let mut path = Vec::with_capacity(ks.len());
             for k in ks {
                 let Value::Text(s) = k else { return Value::Null; };
-                path.push(s);
+                path.push(s.to_string());
             }
             context_put_path(ctx, &path, val)
         }
@@ -1980,7 +1980,7 @@ fn builtin_context_merge(list: Value) -> Value {
     for item in items {
         let Value::Record(m) = item else { return Value::Null; };
         for (k, v) in m {
-            out.insert(k, v);
+            out.insert(k.to_string(), v);
         }
     }
     Value::Record(out)
@@ -2092,7 +2092,7 @@ fn parse_range_endpoint(s: &str) -> Option<Value> {
         return Some(Value::Null);
     }
     if let Some(inner) = s.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
-        return Some(Value::Text(inner.to_string()));
+        return Some(Value::Text(inner.into()));
     }
     if let Some(inner) = s.strip_prefix("@\"").and_then(|r| r.strip_suffix('"')) {
         if let Some((y, m, d)) = parse_date_str(inner) {

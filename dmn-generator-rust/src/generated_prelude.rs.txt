@@ -118,7 +118,7 @@ impl From<String> for Coeff {
 pub enum Value {
     Null,
     Boolean(bool),
-    Text(String),
+    Text(Coeff),
     Number { coefficient: Coeff, scale: i32 },
     Record(BTreeMap<String, Value>),
     List(Vec<Value>),

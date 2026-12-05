@@ -38,6 +38,15 @@ fn bind_record(value: &Value, index: usize) -> Result<Value, &'static str> {
     Ok(Value::Record(out))
 }
 
+#[inline]
+fn field_borrow<'a>(source: &'a Value, name: &str) -> Option<&'a Value> {
+    if let Value::Record(fields) = source {
+        fields.get(name)
+    } else {
+        None
+    }
+}
+
 fn field(source: Value, name: &str) -> Value {
     field_ref(&source, name)
 }

@@ -45,7 +45,7 @@ python tools/benchmark_rust_tiers.py
 
 | Tier | Engine | Category | Parity | Throughput (ops/s) | Mean Latency (µs/op) | vs. Apache KIE `10.2.0` |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| `small-traffic-violation` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **3,232,501** | **0.31** | **61.6×** |
+| `small-traffic-violation` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **3,518,535** | **0.28** | **67.0×** |
 | `small-traffic-violation` | **`toolkit-generated-java` (slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **3,055,541** | **0.33** | **58.2×** |
 | `small-traffic-violation` | `toolkit-generated-java` (map, JMH) | COMPILER (JVM) | PASSED (200/200) | 2,671,479 | 0.37 | 50.9× |
 | `small-traffic-violation` | `goldmansachs-jdmn-aot-10.2.0` (JMH) | COMPILER (JVM) | PASSED (200/200) | 1,351,425 | 0.74 | 25.8× |
@@ -63,10 +63,10 @@ python tools/benchmark_rust_tiers.py
 | `medium-abigone` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 6,230 | 160.52 | 1.0× |
 | `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,305 | 766.37 | 0.2× |
 | `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — | — |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **62,374** | **16.03** | **55.0×** |
 | `big-ch11-loan-origination` | **`toolkit-generated-java` (map/slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **61,630** | **16.23** | **54.4×** |
+| `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 42,794 | 23.37 | 37.8× |
 | `big-ch11-loan-origination` | `toolkit-interpreter` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 30,068 | 33.26 | 26.5× |
-| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`evaluate_into`, Native)** | COMPILER (Native) | PASSED (TCK 3,437/3,437) | **24,545** | **40.74** | **21.7×** |
-| `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 19,509 | 51.26 | 17.2× |
 | `big-ch11-loan-origination` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 1,133 | 882.23 | 1.0× |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | `UNSUPPORTED_CONSTRUCT` (`Affordability calculation` BKM codegen failure) | — | — | — |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — | — |

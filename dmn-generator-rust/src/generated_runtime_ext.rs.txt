@@ -695,7 +695,7 @@ fn temporal_time_property(s: &str, name: &str) -> Value {
             None => Value::Null,
         },
         "timezone" => match t.zone {
-            Some(z) => Value::Text(z),
+            Some(z) => Value::Text(z.into()),
             None => Value::Null,
         },
         _ => Value::Null,
@@ -722,7 +722,7 @@ fn temporal_datetime_property(s: &str, name: &str) -> Value {
             None => Value::Null,
         },
         "timezone" => match dt.time.zone {
-            Some(z) => Value::Text(z),
+            Some(z) => Value::Text(z.into()),
             None => Value::Null,
         },
         _ => Value::Null,
@@ -1584,27 +1584,27 @@ fn eval_external_function(desc: &Value, args: &[Value]) -> Value {
                 }
                 out.push(c);
             }
-            Value::Text(out)
+            Value::Text(out.into())
         }
         ("java.lang.String", "valueOf") => match (sig_params.first().copied(), args.first()) {
             (Some("double" | "float" | "int" | "long" | "short" | "byte"), Some(Value::Number { coefficient, scale })) => {
                 let Some(f) = to_f64(coefficient, *scale) else { return Value::Null; };
                 if matches!(sig_params[0], "int" | "long" | "short" | "byte") {
-                    Value::Text(format!("{}", f.trunc() as i64))
+                    Value::Text(format!("{}", f.trunc() as i64).into())
                 } else {
                     let s = format!("{f}");
-                    if !s.contains('.') { Value::Text(format!("{s}.0")) } else { Value::Text(s) }
+                    if !s.contains('.') { Value::Text(format!("{s}.0").into()) } else { Value::Text(s.into()) }
                 }
             }
-            (Some("boolean"), Some(Value::Boolean(b))) => Value::Text(b.to_string()),
+            (Some("boolean"), Some(Value::Boolean(b))) => Value::Text(b.to_string().into()),
             (Some("char"), Some(Value::Text(s))) if s.chars().count() == 1 => Value::Text(s.clone()),
             (Some("java.lang.Object" | "Object"), Some(v)) => match v {
                 Value::Null => Value::Text("null".into()),
                 Value::Text(s) => Value::Text(s.clone()),
-                Value::Boolean(b) => Value::Text(b.to_string()),
+                Value::Boolean(b) => Value::Text(b.to_string().into()),
                 Value::Number { coefficient, scale } => {
                     let Some(f) = to_f64(coefficient, *scale) else { return Value::Null; };
-                    Value::Text(format!("{f}"))
+                    Value::Text(format!("{f}").into())
                 }
                 _ => Value::Null,
             },

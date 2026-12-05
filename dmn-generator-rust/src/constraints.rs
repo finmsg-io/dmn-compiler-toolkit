@@ -1,9 +1,8 @@
 use super::*;
 
 pub(super) fn generate(types: &Types<'_>, enabled: bool) -> Check<String> {
-    let mut source = String::from(
-        "fn field_constraint(index: usize, name: &str, candidate: &Value) -> bool { let t0 = candidate.clone(); match (index, name) {\n",
-    );
+    let mut arms = String::new();
+    let mut has_any = false;
     for (index, record) in types.records.iter().enumerate() {
         for ((name, ty), group) in record.fields.iter().zip(&record.constraints) {
             let Some(group) = group else { continue };
@@ -17,12 +16,22 @@ pub(super) fn generate(types: &Types<'_>, enabled: bool) -> Check<String> {
                 return Err("constraint requires non-null scalar field");
             }
             let expression = tests(group, *ty)?;
-            writeln!(source, "({index}, {name:?}) => {expression},").unwrap();
+            writeln!(arms, "({index}, {name:?}) => {expression},").unwrap();
+            has_any = true;
         }
     }
     if !enabled {
         return Ok(String::new());
     }
+    if !has_any {
+        return Ok(String::from(
+            "#[inline(always)]\nfn check_constraints(_value: &Value, _ty: Type) -> Result<(), &'static str> { Ok(()) }\n",
+        ));
+    }
+    let mut source = String::from(
+        "fn field_constraint(index: usize, name: &str, t0: &Value) -> bool { match (index, name) {\n",
+    );
+    source.push_str(&arms);
     source.push_str("_ => true, } }\n");
     source.push_str(r#"
 fn check_constraints(value: &Value, ty: Type) -> Result<(), &'static str> {
@@ -81,7 +90,7 @@ fn tests(group: &DmnIrUnaryTests, ty: Type) -> Check<String> {
                     return Err("ordered test type mismatch");
                 }
                 let value = endpoint(c.endpoint.as_ref(), ty, c.operator >= 8)?;
-                format!("table_compare(&t0, {value}, {})", c.operator)
+                format!("table_compare(t0, {value}, {})", c.operator)
             }
             Test::Range(r) => {
                 if !ordered {
@@ -90,7 +99,7 @@ fn tests(group: &DmnIrUnaryTests, ty: Type) -> Check<String> {
                 let lower = endpoint(r.lower.as_ref(), ty, true)?;
                 let upper = endpoint(r.upper.as_ref(), ty, true)?;
                 format!(
-                    "table_range(&t0, {lower}, {upper}, {}, {})",
+                    "table_range(t0, {lower}, {upper}, {}, {})",
                     r.lower_inclusive, r.upper_inclusive
                 )
             }

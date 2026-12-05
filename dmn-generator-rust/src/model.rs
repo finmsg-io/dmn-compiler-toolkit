@@ -2323,33 +2323,119 @@ impl ExpressionEmitter<'_, '_> {
                 block
             }
             Node::FieldAccess(access) => {
-                let source =
-                    self.expression(access.source.as_deref().ok_or("missing field source")?)?;
-                if !self.locals_enabled {
-                    let Type::Record(index) = source.ty else {
-                        return Err("field access requires a record source");
-                    };
-                    let (_, field_type) = self.types.records[index]
-                        .fields
-                        .iter()
-                        .find(|(name, _)| *name == access.field_name)
-                        .ok_or("record field does not exist")?;
-                    if *field_type != ty {
-                        return Err("record field result type mismatch");
+                let source_expr = access.source.as_deref().ok_or("missing field source")?;
+                if self.structured && self.locals_enabled {
+                    if let Some(Node::ContextLiteral(ctx_lit)) = source_expr.node.as_ref() {
+                        let outer = self.locals.clone();
+                        let outer_closures = self.closures.clone();
+                        let mut block = String::from("{ ");
+                        let mut matched_slot: Option<usize> = None;
+                        for binding in &ctx_lit.entries {
+                            let id = nonempty(&binding.binding_id)?;
+                            let slot = {
+                                *self.call_serial += 1;
+                                *self.call_serial
+                            };
+                            if let Some(closure) = &binding.closure {
+                                let def = closure
+                                    .definition
+                                    .as_ref()
+                                    .ok_or("missing closure definition")?;
+                                let fn_val = self.emit_first_class_closure(def)?;
+                                write!(block, "let l{slot} = {fn_val}; ").unwrap();
+                                if closure.name == access.field_name {
+                                    matched_slot = Some(slot);
+                                }
+                                self.locals.insert(
+                                    id.to_owned(),
+                                    Emitted {
+                                        ty: Type::Scalar(DmnIrScalarType::ScalarTypeNull),
+                                        value: format!("l{slot}.clone()"),
+                                        depth: 0,
+                                        bounds: None,
+                                    },
+                                );
+                                continue;
+                            }
+                            let variable =
+                                binding.variable.as_ref().ok_or("missing local variable")?;
+                            let mut val = self.expression(
+                                binding.value.as_ref().ok_or("missing local value")?,
+                            )?;
+                            depth = depth.max(val.depth);
+                            write!(block, "let l{slot} = {}; ", val.value).unwrap();
+                            if variable.name == access.field_name {
+                                matched_slot = Some(slot);
+                            }
+                            val.value = format!("l{slot}.clone()");
+                            self.locals.insert(id.to_owned(), val);
+                        }
+                        self.locals = outer;
+                        self.closures = outer_closures;
+                        if ty == Number
+                            || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                        {
+                            bounds = Some(NumericBounds::INPUT);
+                        }
+                        if let Some(s) = matched_slot {
+                            write!(block, "l{s} }}").unwrap();
+                        } else {
+                            block.push_str("Value::Null }");
+                        }
+                        block
+                    } else {
+                        let source = self.expression(source_expr)?;
+                        depth = source.depth;
+                        if ty == Number
+                            || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                        {
+                            bounds = Some(NumericBounds::INPUT);
+                        }
+                        if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
+                            format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
+                        } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                            format!("field_ref(&{borrowed}, {:?})", access.field_name)
+                        } else if let Some(inner) = source
+                            .value
+                            .strip_prefix("field_ref(")
+                            .and_then(|s| s.strip_suffix(')'))
+                        {
+                            format!(
+                                "match field_borrow({inner}) {{ Some(v) => field_ref(v, {:?}), None => field(field_ref({inner}), {:?}) }}",
+                                access.field_name, access.field_name
+                            )
+                        } else {
+                            format!("field({}, {:?})", source.value, access.field_name)
+                        }
                     }
-                }
-                depth = source.depth;
-                if ty == Number
-                    || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
-                {
-                    bounds = Some(NumericBounds::INPUT);
-                }
-                if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
-                    format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
-                } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
-                    format!("field_ref(&{borrowed}, {:?})", access.field_name)
                 } else {
-                    format!("field({}, {:?})", source.value, access.field_name)
+                    let source = self.expression(source_expr)?;
+                    if !self.locals_enabled {
+                        let Type::Record(index) = source.ty else {
+                            return Err("field access requires a record source");
+                        };
+                        let (_, field_type) = self.types.records[index]
+                            .fields
+                            .iter()
+                            .find(|(name, _)| *name == access.field_name)
+                            .ok_or("record field does not exist")?;
+                        if *field_type != ty {
+                            return Err("record field result type mismatch");
+                        }
+                    }
+                    depth = source.depth;
+                    if ty == Number
+                        || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                    {
+                        bounds = Some(NumericBounds::INPUT);
+                    }
+                    if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
+                        format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
+                    } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                        format!("field_ref(&{borrowed}, {:?})", access.field_name)
+                    } else {
+                        format!("field({}, {:?})", source.value, access.field_name)
+                    }
                 }
             }
             Node::Unary(unary) if self.structured => {
@@ -2443,8 +2529,24 @@ impl ExpressionEmitter<'_, '_> {
                                 format!("power({left}, {right})")
                             }
                         }
-                        Ok(BinaryOperatorEqual) => format!("equal({left}, {right})"),
-                        Ok(BinaryOperatorNotEqual) => format!("not(equal({left}, {right}))"),
+                        Ok(BinaryOperatorEqual) => {
+                            let lr = left.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| left.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({left})"));
+                            let rr = right.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| right.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({right})"));
+                            format!("equal_ref({lr}, {rr})")
+                        }
+                        Ok(BinaryOperatorNotEqual) => {
+                            let lr = left.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| left.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({left})"));
+                            let rr = right.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| right.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({right})"));
+                            format!("not(equal_ref({lr}, {rr}))")
+                        }
                         Ok(BinaryOperatorLess) => {
                             format!("ordered({left}, {right}, Ordering::is_lt)")
                         }
