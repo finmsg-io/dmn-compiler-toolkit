@@ -100,6 +100,15 @@ Measured on an **8 logical-CPU (4 physical cores × 2 SMT)** Windows x86_64 host
 | **Medium (`abigone`, 21 dec)** | 133,855,190 ops/s (`0.007 µs`) | **263,224,394 ops/s (`0.004 µs`)** | **401.26×** | **42,251.1×** |
 | **Big (`OMG Ch. 11`, full / routing)** | **1,211,640 (full) / 1,384,766 (routing batch) ops/s (`0.722 µs`)** | 1,078,072 ops/s (`0.928 µs`, pre-17d) | **22.47×** | **1,222.2×** |
 
+### Anti-Bias Verification: 100,000 Unique Worst-Case Random Payloads (`big-ch11-loan-origination`)
+
+To rule out L2-cache residency, branch-predictor warming, or terminating-rate effects (`0.045 / 12 = 0.00375`, `Term = 36` in the shared cross-provider pool), Standalone Rust was also measured on a **single pass over 100,000 completely unique, never-repeated random payloads** (random repeating `Rate / 12` across `2.50%–9.99%`, random `Term` across `12–360` months, and all enum fields randomized):
+
+| Workload (`big-ch11-loan-origination`, 1 Thread) | Throughput | Mean Latency | Notes |
+| --- | ---: | ---: | --- |
+| Shared cross-provider pool (`1,000` rows, `Rate=0.045`, `Term=36`) | **1,211,640 (full) / 1,384,766 (routing) ops/s** | **0.825 / 0.722 µs** | Exact apples-to-apples pool used by JMH Java (`61,630 ops/s`), KIE, jDMN, Spark |
+| **100,000 UNIQUE worst-case random payloads** (`Rate=2.50%–9.99%`, `Term=12–360m`, all enums random, zero reuse) | **495,385 (full) / 491,995 (routing) ops/s** | **2.019 / 2.033 µs** | Zero payload reuse, spills L2 cache, 34-digit repeating `Rate/12`, ~2× more `pow` steps (`Term` up to 360) |
+
 ---
 
 ## 5. Reproducibility & Verification Commands
