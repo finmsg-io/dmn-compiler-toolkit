@@ -11,7 +11,7 @@ fn builtin_abs(value: Value) -> Value {
 fn builtin_string_length(value: Value) -> Value {
     match value {
         Value::Text(text) => Value::Number {
-            coefficient: text.chars().count().to_string(),
+            coefficient: text.chars().count().to_string().into(),
             scale: 0,
         },
         _ => Value::Null,
@@ -60,7 +60,7 @@ fn round_with_mode(coefficient: &str, scale: i32, target_scale: i32, mode: Round
             c
         };
         return Value::Number {
-            coefficient: coeff,
+            coefficient: coeff.into(),
             scale: target_scale,
         };
     }
@@ -131,7 +131,7 @@ fn round_with_mode(coefficient: &str, scale: i32, target_scale: i32, mode: Round
         coeff.push(b as char);
     }
     Value::Number {
-        coefficient: coeff,
+        coefficient: coeff.into(),
         scale: target_scale,
     }
 }
@@ -1144,7 +1144,7 @@ fn builtin_number_from_string(from: Value, grouping: Value, decimal: Value) -> V
     let digits = digits.trim_start_matches('0');
     let coefficient = if digits.is_empty() { "0".to_string() }
         else if negative { format!("-{digits}") } else { digits.to_string() };
-    Value::Number { coefficient, scale }
+    Value::Number { coefficient: coefficient.into(), scale }
 }
 
 fn builtin_sum(val: Value) -> Value {
@@ -1228,7 +1228,7 @@ fn builtin_mean(val: Value) -> Value {
         return Value::Null;
     }
     let count = Value::Number {
-        coefficient: len.to_string(),
+        coefficient: len.to_string().into(),
         scale: 0,
     };
     divide(sum, count)
@@ -1319,7 +1319,7 @@ fn builtin_sqrt(value: Value) -> Value {
         }
         if root.fract() == 0.0 && root <= i64::MAX as f64 {
             return Value::Number {
-                coefficient: (root as i64).to_string(),
+                coefficient: (root as i64).to_string().into(),
                 scale: 0,
             };
         }
@@ -1537,7 +1537,7 @@ fn builtin_index_of(list: Value, match_val: Value) -> Value {
     let mut indexes = Vec::new();
     for (i, item) in items.iter().enumerate() {
         if item == &match_val {
-            indexes.push(Value::Number { coefficient: (i + 1).to_string(), scale: 0 });
+            indexes.push(Value::Number { coefficient: (i + 1).to_string().into(), scale: 0 });
         }
     }
     Value::List(indexes)
@@ -1568,7 +1568,7 @@ fn builtin_list_contains(list: Value, item: Value) -> Value {
 
 fn builtin_count(list: Value) -> Value {
     let Value::List(items) = list else { return Value::Null; };
-    Value::Number { coefficient: items.len().to_string(), scale: 0 }
+    Value::Number { coefficient: items.len().to_string().into(), scale: 0 }
 }
 
 
@@ -1809,7 +1809,7 @@ fn builtin_index_of_ext(list: Value, match_val: Value) -> Value {
     let mut indexes = Vec::new();
     for (i, item) in items.iter().enumerate() {
         if matches!(equal(item.clone(), match_val.clone()), Value::Boolean(true)) {
-            indexes.push(Value::Number { coefficient: (i + 1).to_string(), scale: 0 });
+            indexes.push(Value::Number { coefficient: (i + 1).to_string().into(), scale: 0 });
         }
     }
     Value::List(indexes)
@@ -2376,7 +2376,7 @@ fn extract_ymd(v: &Value) -> Option<(i32, u32, u32)> {
 
 fn builtin_day_of_year(v: Value) -> Value {
     let Some((y, m, d)) = extract_ymd(&v) else { return Value::Null; };
-    Value::Number { coefficient: date_day_of_year(y, m, d).to_string(), scale: 0 }
+    Value::Number { coefficient: date_day_of_year(y, m, d).to_string().into(), scale: 0 }
 }
 
 fn builtin_day_of_week(v: Value) -> Value {
@@ -2416,7 +2416,7 @@ fn builtin_month_of_year(v: Value) -> Value {
 
 fn builtin_week_of_year(v: Value) -> Value {
     let Some((y, m, d)) = extract_ymd(&v) else { return Value::Null; };
-    Value::Number { coefficient: date_week_of_year(y, m, d).to_string(), scale: 0 }
+    Value::Number { coefficient: date_week_of_year(y, m, d).to_string().into(), scale: 0 }
 }
 
 fn builtin_is(a: Value, b: Value) -> Value {

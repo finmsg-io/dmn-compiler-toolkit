@@ -46,9 +46,9 @@ fn parse_i128_coeff(s: &str) -> Option<i128> {
 }
 
 #[inline]
-fn format_i128_coeff(n: i128) -> String {
+fn format_i128_coeff(n: i128) -> Coeff {
     if n == 0 {
-        return String::from("0");
+        return Coeff::from("0");
     }
     let mut buf = [0u8; 40];
     let mut idx = buf.len();
@@ -63,7 +63,17 @@ fn format_i128_coeff(n: i128) -> String {
         idx -= 1;
         buf[idx] = b'-';
     }
-    String::from_utf8(buf[idx..].to_vec()).expect("ASCII digits")
+    let slice = &buf[idx..];
+    if slice.len() <= 22 {
+        let mut out = [0u8; 22];
+        out[..slice.len()].copy_from_slice(slice);
+        Coeff::Inline {
+            len: slice.len() as u8,
+            buf: out,
+        }
+    } else {
+        Coeff::Heap(String::from_utf8(slice.to_vec()).expect("ASCII digits"))
+    }
 }
 
 fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
@@ -152,7 +162,7 @@ fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
     }
     digits.reverse();
     Value::Number {
-        coefficient: String::from_utf8(digits).expect("arithmetic emits ASCII digits"),
+        coefficient: String::from_utf8(digits).expect("arithmetic emits ASCII digits").into(),
         scale,
     }
 }
@@ -216,7 +226,7 @@ fn multiply(left: Value, right: Value) -> Value {
     for limb in digits {
         write!(coefficient, "{limb:09}").unwrap();
     }
-    Value::Number { coefficient, scale }
+    Value::Number { coefficient: coefficient.into(), scale }
 }
 
 fn decimal_limbs(coefficient: &str) -> Vec<u64> {
@@ -233,17 +243,22 @@ fn decimal_limbs(coefficient: &str) -> Vec<u64> {
 }
 
 fn negate(value: Value) -> Value {
-    if let Value::Number {
-        mut coefficient,
-        scale,
-    } = value
-    {
-        if coefficient.starts_with('-') {
-            coefficient.remove(0);
-        } else if coefficient != "0" {
-            coefficient.insert(0, '-');
+    if let Value::Number { coefficient, scale } = value {
+        let s = coefficient.as_str();
+        let next = if let Some(rest) = s.strip_prefix('-') {
+            Coeff::from(rest)
+        } else if s != "0" {
+            let mut neg_s = String::with_capacity(s.len() + 1);
+            neg_s.push('-');
+            neg_s.push_str(s);
+            Coeff::from(neg_s)
+        } else {
+            coefficient
+        };
+        Value::Number {
+            coefficient: next,
+            scale,
         }
-        Value::Number { coefficient, scale }
     } else {
         Value::Null
     }
@@ -486,20 +501,24 @@ fn to_integer(coefficient: &str, scale: i32) -> Option<i64> {
 
 fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
     let Value::Number {
-        mut coefficient,
+        coefficient,
         mut scale,
     } = val
     else {
         return val;
     };
-    while coefficient.len() > 1 && coefficient.ends_with('0') && scale > 0 {
-        coefficient.pop();
+    let mut trimmed = coefficient.as_str();
+    while trimmed.len() > 1 && trimmed.ends_with('0') && scale > 0 {
+        trimmed = &trimmed[..trimmed.len() - 1];
         scale -= 1;
     }
-    let is_neg = coefficient.starts_with('-');
-    let digits = coefficient.trim_start_matches('-');
+    let is_neg = trimmed.starts_with('-');
+    let digits = trimmed.trim_start_matches('-');
     if digits.len() <= max_prec {
-        return Value::Number { coefficient, scale };
+        return Value::Number {
+            coefficient: Coeff::from(trimmed),
+            scale,
+        };
     }
     let excess = digits.len() - max_prec;
     let keep = &digits[..max_prec];
@@ -528,7 +547,7 @@ fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
         }
         res.push_str(std::str::from_utf8(&bytes).unwrap());
         Value::Number {
-            coefficient: res,
+            coefficient: res.into(),
             scale,
         }
     } else {
@@ -538,7 +557,7 @@ fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
         }
         res.push_str(keep);
         Value::Number {
-            coefficient: res,
+            coefficient: res.into(),
             scale,
         }
     }
@@ -591,12 +610,12 @@ fn from_f64(val: f64) -> Value {
         coef.push_str(&s[..dot]);
         coef.push_str(&s[dot + 1..]);
         Value::Number {
-            coefficient: coef,
+            coefficient: coef.into(),
             scale,
         }
     } else {
         Value::Number {
-            coefficient: s.to_string(),
+            coefficient: s.to_string().into(),
             scale: 0,
         }
     }

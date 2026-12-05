@@ -687,9 +687,9 @@ fn temporal_time_property(s: &str, name: &str) -> Value {
         return Value::Null;
     };
     match name {
-        "hour" => Value::Number { coefficient: t.hour.to_string(), scale: 0 },
-        "minute" => Value::Number { coefficient: t.min.to_string(), scale: 0 },
-        "second" => Value::Number { coefficient: t.sec.to_string(), scale: 0 },
+        "hour" => Value::Number { coefficient: t.hour.to_string().into(), scale: 0 },
+        "minute" => Value::Number { coefficient: t.min.to_string().into(), scale: 0 },
+        "second" => Value::Number { coefficient: t.sec.to_string().into(), scale: 0 },
         "time offset" => match time_effective_offset(&t, 1970, 1, 1) {
             Some(off) => Value::Duration(format_dt_duration((off as i128) * 1_000_000_000)),
             None => Value::Null,
@@ -707,16 +707,16 @@ fn temporal_datetime_property(s: &str, name: &str) -> Value {
         return Value::Null;
     };
     match name {
-        "year" => Value::Number { coefficient: dt.year.to_string(), scale: 0 },
-        "month" => Value::Number { coefficient: dt.month.to_string(), scale: 0 },
-        "day" => Value::Number { coefficient: dt.day.to_string(), scale: 0 },
+        "year" => Value::Number { coefficient: dt.year.to_string().into(), scale: 0 },
+        "month" => Value::Number { coefficient: dt.month.to_string().into(), scale: 0 },
+        "day" => Value::Number { coefficient: dt.day.to_string().into(), scale: 0 },
         "weekday" => Value::Number {
-            coefficient: date_weekday(dt.year, dt.month, dt.day).to_string(),
+            coefficient: date_weekday(dt.year, dt.month, dt.day).to_string().into(),
             scale: 0,
         },
-        "hour" => Value::Number { coefficient: dt.time.hour.to_string(), scale: 0 },
-        "minute" => Value::Number { coefficient: dt.time.min.to_string(), scale: 0 },
-        "second" => Value::Number { coefficient: dt.time.sec.to_string(), scale: 0 },
+        "hour" => Value::Number { coefficient: dt.time.hour.to_string().into(), scale: 0 },
+        "minute" => Value::Number { coefficient: dt.time.min.to_string().into(), scale: 0 },
+        "second" => Value::Number { coefficient: dt.time.sec.to_string().into(), scale: 0 },
         "time offset" => match time_effective_offset(&dt.time, dt.year, dt.month, dt.day) {
             Some(off) => Value::Duration(format_dt_duration((off as i128) * 1_000_000_000)),
             None => Value::Null,
@@ -735,8 +735,8 @@ fn temporal_duration_property(s: &str, name: &str) -> Value {
     };
     match d {
         ParsedDuration::YearsMonths(total) => match name {
-            "years" => Value::Number { coefficient: (total / 12).to_string(), scale: 0 },
-            "months" => Value::Number { coefficient: (total % 12).to_string(), scale: 0 },
+            "years" => Value::Number { coefficient: (total / 12).to_string().into(), scale: 0 },
+            "months" => Value::Number { coefficient: (total % 12).to_string().into(), scale: 0 },
             _ => Value::Null,
         },
         ParsedDuration::DaysTime(total_nanos) => {
@@ -750,10 +750,10 @@ fn temporal_duration_property(s: &str, name: &str) -> Value {
             let mins = rem / 60;
             let secs = rem % 60;
             match name {
-                "days" => Value::Number { coefficient: (sign * days).to_string(), scale: 0 },
-                "hours" => Value::Number { coefficient: (sign * hours).to_string(), scale: 0 },
-                "minutes" => Value::Number { coefficient: (sign * mins).to_string(), scale: 0 },
-                "seconds" => Value::Number { coefficient: (sign * secs).to_string(), scale: 0 },
+                "days" => Value::Number { coefficient: (sign * days).to_string().into(), scale: 0 },
+                "hours" => Value::Number { coefficient: (sign * hours).to_string().into(), scale: 0 },
+                "minutes" => Value::Number { coefficient: (sign * mins).to_string().into(), scale: 0 },
+                "seconds" => Value::Number { coefficient: (sign * secs).to_string().into(), scale: 0 },
                 _ => Value::Null,
             }
         }
@@ -1035,8 +1035,8 @@ fn feel_div(left: Value, right: Value) -> Value {
                     return Value::Null;
                 }
                 divide(
-                    Value::Number { coefficient: x.to_string(), scale: 0 },
-                    Value::Number { coefficient: y.to_string(), scale: 0 },
+                    Value::Number { coefficient: x.to_string().into(), scale: 0 },
+                    Value::Number { coefficient: y.to_string().into(), scale: 0 },
                 )
             }
             (Some(ParsedDuration::DaysTime(x)), Some(ParsedDuration::DaysTime(y))) => {
@@ -1044,8 +1044,8 @@ fn feel_div(left: Value, right: Value) -> Value {
                     return Value::Null;
                 }
                 divide(
-                    Value::Number { coefficient: x.to_string(), scale: 0 },
-                    Value::Number { coefficient: y.to_string(), scale: 0 },
+                    Value::Number { coefficient: x.to_string().into(), scale: 0 },
+                    Value::Number { coefficient: y.to_string().into(), scale: 0 },
                 )
             }
             _ => Value::Null,
@@ -1145,12 +1145,12 @@ fn for_range_values(start: Value, end: Value) -> Option<Vec<Value>> {
             let mut out = Vec::new();
             if s <= e {
                 for i in s..=e {
-                    out.push(Value::Number { coefficient: i.to_string(), scale: 0 });
+                    out.push(Value::Number { coefficient: i.to_string().into(), scale: 0 });
                 }
             } else {
                 let mut i = s;
                 while i >= e {
-                    out.push(Value::Number { coefficient: i.to_string(), scale: 0 });
+                    out.push(Value::Number { coefficient: i.to_string().into(), scale: 0 });
                     i -= 1;
                 }
             }
@@ -1391,7 +1391,7 @@ fn parse_decimal_str(s: &str) -> Option<Value> {
         return Some(Value::Number { coefficient: "0".into(), scale });
     }
     let coef = if neg { format!("-{stripped}") } else { stripped.to_string() };
-    Some(Value::Number { coefficient: coef, scale })
+    Some(Value::Number { coefficient: coef.into(), scale })
 }
 
 fn eval_external_function(desc: &Value, args: &[Value]) -> Value {
@@ -1461,14 +1461,14 @@ fn eval_external_function(desc: &Value, args: &[Value]) -> Value {
             (Some("short"), Some(Value::Number { coefficient, scale })) => {
                 to_integer(coefficient, *scale)
                     .filter(|&v| v >= i16::MIN as i64 && v <= i16::MAX as i64)
-                    .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                    .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                     .unwrap_or(Value::Null)
             }
             (Some("java.lang.String" | "String"), Some(Value::Text(s))) => s
                 .trim()
                 .parse::<i16>()
                 .ok()
-                .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                 .unwrap_or(Value::Null),
             _ => Value::Null,
         },
@@ -1476,14 +1476,14 @@ fn eval_external_function(desc: &Value, args: &[Value]) -> Value {
             (Some("byte"), Some(Value::Number { coefficient, scale })) => {
                 to_integer(coefficient, *scale)
                     .filter(|&v| v >= i8::MIN as i64 && v <= i8::MAX as i64)
-                    .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                    .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                     .unwrap_or(Value::Null)
             }
             (Some("java.lang.String" | "String"), Some(Value::Text(s))) => s
                 .trim()
                 .parse::<i8>()
                 .ok()
-                .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                 .unwrap_or(Value::Null),
             _ => Value::Null,
         },
@@ -1491,28 +1491,28 @@ fn eval_external_function(desc: &Value, args: &[Value]) -> Value {
             (Some("int"), Some(Value::Number { coefficient, scale })) => {
                 to_integer(coefficient, *scale)
                     .filter(|&v| v >= i32::MIN as i64 && v <= i32::MAX as i64)
-                    .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                    .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                     .unwrap_or(Value::Null)
             }
             (Some("java.lang.String" | "String"), Some(Value::Text(s))) => s
                 .trim()
                 .parse::<i32>()
                 .ok()
-                .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                 .unwrap_or(Value::Null),
             _ => Value::Null,
         },
         ("java.lang.Long", "valueOf") => match (sig_params.first().copied(), args.first()) {
             (Some("long"), Some(Value::Number { coefficient, scale })) => {
                 to_integer(coefficient, *scale)
-                    .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                    .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                     .unwrap_or(Value::Null)
             }
             (Some("java.lang.String" | "String"), Some(Value::Text(s))) => s
                 .trim()
                 .parse::<i64>()
                 .ok()
-                .map(|v| Value::Number { coefficient: v.to_string(), scale: 0 })
+                .map(|v| Value::Number { coefficient: v.to_string().into(), scale: 0 })
                 .unwrap_or(Value::Null),
             _ => Value::Null,
         },

@@ -26,12 +26,12 @@ fn field(source: Value, name: &str) -> Value {
         Value::Record(mut fields) => fields.remove(name).unwrap_or(Value::Null),
         Value::List(items) => Value::List(items.into_iter().map(|it| field(it, name)).collect()),
         Value::Date { year, month, day } => match name {
-            "year" => Value::Number { coefficient: year.to_string(), scale: 0 },
-            "month" => Value::Number { coefficient: month.to_string(), scale: 0 },
-            "day" => Value::Number { coefficient: day.to_string(), scale: 0 },
+            "year" => Value::Number { coefficient: year.to_string().into(), scale: 0 },
+            "month" => Value::Number { coefficient: month.to_string().into(), scale: 0 },
+            "day" => Value::Number { coefficient: day.to_string().into(), scale: 0 },
             "weekday" => {
                 let wd = date_weekday(year, month, day);
-                Value::Number { coefficient: wd.to_string(), scale: 0 }
+                Value::Number { coefficient: wd.to_string().into(), scale: 0 }
             }
             _ => Value::Null,
         },

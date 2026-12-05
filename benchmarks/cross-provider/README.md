@@ -27,49 +27,54 @@ mvn -Pbenchmarks -pl dmn-benchmarks -am install -DskipTests
 # 2. Run Toolkit parity oracle across all 3 tiers (offline)
 mvn -o -Pbenchmarks -pl dmn-benchmarks -Dtest=CrossProviderParityOracleTest test
 
-# 3. Activate third-party engine profiles (requires online Maven Central)
-cd benchmarks/cross-provider
-mvn -Pkie,fluxnova,camunda,jdmn test
+# 3. Run parity oracle across all engines (requires online Maven Central)
+mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn test
 
-# 4. Run Standalone Rust (dmn-generator-rust --release, zero-JVM) across all 3 tiers (offline)
+# 4. Run true forked JMH cross-provider benchmark (zero JaCoCo, full HotSpot C2 Tier-4 warmup)
+mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+# Run CrossProviderJmhBenchmark with @argfile pointing to target/classes + target/cp.txt
+
+# 5. Run Standalone Rust (dmn-generator-rust --release, zero-JVM) across all 3 tiers (offline)
 python tools/benchmark_rust_tiers.py
 ```
 
-## Recorded 7-Engine Parity & Throughput Snapshot (2026-12-05, OpenJDK 25.0.2+10-LTS & Rust `--release`)
+## Recorded Forked JMH & Standalone Rust Shootout (2026-12-05, OpenJDK 25.0.2+10-LTS & Rust `--release`)
 
-- **JVM harness:** `mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn test` (seed `20261205`, 200 differential parity vectors per tier, 2,000 warmup + 10,000 measured single-threaded evaluations; Windows x86_64).
-- **Standalone Rust harness:** `python tools/benchmark_rust_tiers.py` (`dmn-compiler-1.3.0-cli.jar` -> DMNIR `v1.0` -> `dmn-generator-rust` -> `cargo run --release --offline`; zero JVM, zero external runtime dependencies; 2,000 warmup + 10,000 measured single-threaded evaluations on the same host).
+- **JVM harness (`CrossProviderJmhBenchmark`):** JMH `1.37`, **zero JaCoCo agent**, `2 × 1 s` warmup (full HotSpot C2 Tier-4 compilation) + `3 × 1 s` measurement, `1` isolated fork per `(tier, engine)` pair, `1,024`-payload seeded pool (`seed=20261205`), single-threaded, Windows x86_64. Pre-gated by `CrossProviderComparativeBenchmarkTest` (200/200 differential parity vectors per tier).
+- **Standalone Rust harness (`tools/benchmark_rust_tiers.py`):** `dmn-compiler-1.3.0-cli.jar` -> DMNIR `v1.0` -> `dmn-generator-rust` (with `R14-02b` stack-inline `Coeff`, zero-alloc `FIRST`/`UNIQUE` tables, borrow-based `equal_ref`, and `evaluate_slots`) -> `cargo run --release --offline`; zero JVM, zero external crate dependencies; `2,000` warmup + `10,000` measured evaluations on the same host.
 
 | Tier | Engine | Category | Parity | Throughput (ops/s) | Mean Latency (µs/op) | vs. Apache KIE `10.2.0` |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| `small-traffic-violation` | **`toolkit-generated-rust` (`evaluate_slots`)** | COMPILER (Native) | PASSED | **883,213** | **1.13** | **87.1×** |
-| `small-traffic-violation` | `toolkit-generated-rust` (`evaluate` map) | COMPILER (Native) | PASSED | 593,278 | 1.69 | 58.5× |
-| `small-traffic-violation` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **546,126** | **1.83** | **53.9×** |
-| `small-traffic-violation` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | PASSED (200/200) | 125,270 | 7.98 | 12.4× |
-| `small-traffic-violation` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 53,431 | 18.72 | 5.3× |
-| `small-traffic-violation` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 10,136 | 98.65 | 1.0× |
-| `small-traffic-violation` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 2,958 | 338.02 | 0.3× |
-| `small-traffic-violation` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | PASSED (200/200) | 899 | 1,112.65 | 0.1× |
-| `medium-abigone` | **`toolkit-generated-rust` (`evaluate_slots`)** | COMPILER (Native) | PASSED | **472,889** | **2.11** | **153.3×** |
-| `medium-abigone` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **276,643** | **3.61** | **89.7×** |
-| `medium-abigone` | `toolkit-generated-rust` (`evaluate` map) | COMPILER (Native) | PASSED | 109,663 | 9.12 | 35.6× |
-| `medium-abigone` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 45,182 | 22.13 | 14.7× |
-| `medium-abigone` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | PASSED (200/200) | 35,096 | 28.49 | 11.4× |
-| `medium-abigone` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 3,084 | 324.25 | 1.0× |
-| `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,305 | 766.37 | 0.4× |
+| `small-traffic-violation` | **`toolkit-generated-java` (slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **3,055,541** | **0.33** | **58.2×** |
+| `small-traffic-violation` | **`toolkit-generated-rust` (slots, Native)** | COMPILER (Native) | PASSED | **2,703,580** | **0.37** | **51.5×** |
+| `small-traffic-violation` | `toolkit-generated-java` (map, JMH) | COMPILER (JVM) | PASSED (200/200) | 2,671,479 | 0.37 | 50.9× |
+| `small-traffic-violation` | `goldmansachs-jdmn-aot-10.2.0` (JMH) | COMPILER (JVM) | PASSED (200/200) | 1,351,425 | 0.74 | 25.8× |
+| `small-traffic-violation` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 1,345,316 | 0.74 | 25.6× |
+| `small-traffic-violation` | `toolkit-interpreter` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 532,792 | 1.88 | 10.2× |
+| `small-traffic-violation` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 52,481 | 19.05 | 1.0× |
+| `small-traffic-violation` | `goldmansachs-jdmn-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 2,861 | 349.58 | 0.05× |
+| `small-traffic-violation` | `finos-fluxnova-3.1.1` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 521 | 1,918.78 | 0.01× |
+| `medium-abigone` | **`toolkit-generated-java` (slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **655,999** | **1.52** | **105.3×** |
+| `medium-abigone` | `toolkit-generated-java` (map, JMH) | COMPILER (JVM) | PASSED (200/200) | 527,403 | 1.90 | 84.7× |
+| `medium-abigone` | **`toolkit-generated-rust` (slots, Native)** | COMPILER (Native) | PASSED | **470,247** | **2.13** | **75.5×** |
+| `medium-abigone` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 107,083 | 9.34 | 17.2× |
+| `medium-abigone` | `goldmansachs-jdmn-aot-10.2.0` (JMH) | COMPILER (JVM) | PASSED (200/200) | 65,624 | 15.24 | 10.5× |
+| `medium-abigone` | `toolkit-interpreter` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 51,547 | 19.40 | 8.3× |
+| `medium-abigone` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 6,230 | 160.52 | 1.0× |
+| `medium-abigone` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,305 | 766.37 | 0.2× |
 | `medium-abigone` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02003) | — | — | — |
-| `big-ch11-loan-origination` | **`toolkit-generated-java` (`1.3.0`)** | COMPILER (JVM) | PASSED (200/200) | **13,430** | **74.46** | **8.2×** |
-| `big-ch11-loan-origination` | **`toolkit-generated-rust` (`evaluate_slots`)** | COMPILER (Native) | PASSED | **12,188** | **82.05** | **7.4×** |
-| `big-ch11-loan-origination` | `toolkit-interpreter` (`1.3.0`) | INTERPRETER (JVM) | PASSED (200/200) | 11,677 | 85.64 | 7.1× |
-| `big-ch11-loan-origination` | `toolkit-generated-rust` (`evaluate` map) | COMPILER (Native) | PASSED | 11,548 | 86.60 | 7.0× |
-| `big-ch11-loan-origination` | `apache-kie-10.2.0` | INTERPRETER (JVM) | PASSED (200/200) | 1,643 | 608.79 | 1.0× |
+| `big-ch11-loan-origination` | **`toolkit-generated-java` (map/slots, JMH)** | COMPILER (JVM) | PASSED (200/200) | **61,630** | **16.23** | **54.4×** |
+| `big-ch11-loan-origination` | `toolkit-interpreter` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 30,068 | 33.26 | 26.5× |
+| `big-ch11-loan-origination` | **`toolkit-generated-rust` (slots, Native)** | COMPILER (Native) | PASSED | **15,675** | **63.79** | **13.8×** |
+| `big-ch11-loan-origination` | `toolkit-generated-rust` (map, Native) | COMPILER (Native) | PASSED | 12,087 | 82.73 | 10.7× |
+| `big-ch11-loan-origination` | `apache-kie-10.2.0` (JMH) | INTERPRETER (JVM) | PASSED (200/200) | 1,133 | 882.23 | 1.0× |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-aot-10.2.0` | COMPILER (JVM) | `UNSUPPORTED_CONSTRUCT` (`Affordability calculation` BKM codegen failure) | — | — | — |
 | `big-ch11-loan-origination` | `goldmansachs-jdmn-10.2.0` | INTERPRETER (JVM) | `MISMATCH` (`Applicant data` parser error -> `null`) | — | — | — |
 | `big-ch11-loan-origination` | `finos-fluxnova-3.1.1` | INTERPRETER (JVM) | `UNSUPPORTED_CONSTRUCT` (DMN-02004, BKMs) | — | — | — |
 
 ### Key Takeaways
-1. **Standalone Rust (`dmn-generator-rust` `evaluate_slots`, `R14-02b`) takes #1 overall on Small and Medium with zero JVM:** **883k ops/s (1.13 µs)** on Small (**1.62× faster than Generated Java**, **7.1× faster than jDMN AOT**, **87.1× faster than Apache KIE `10.2.0`**) and **473k ops/s (2.11 µs)** on Apache KIE's own 21-decision `abigone.dmn` (**6.04× speedup over `1.3.0` Rust**, **1.71× faster than Generated Java**, **13.5× faster than jDMN AOT**, **153.3× faster than Apache KIE `10.2.0`**).
-2. **Toolkit Generated Java (`dmn-generator-java`) leads Big (`OMG Ch. 11`) and dominates all JVM engines:** **4.4×–7.9× faster than jDMN AOT** on Small/Medium and **8.2× faster than Apache KIE `10.2.0`** on OMG Ch. 11 (`13.4k` vs `1.6k` ops/s), while Rust `evaluate_slots` is right behind at `12.2k` ops/s (`7.4×` faster than KIE) with sub-millisecond cold start.
+1. **Toolkit Generated Java (`dmn-generator-java`, forked JMH) dominates every single tier:** **3.06M ops/s (0.33 µs)** on Small (**2.26× faster than jDMN AOT**, **58.2× faster than Apache KIE `10.2.0`**), **656k ops/s (1.52 µs)** on Apache KIE's own 21-decision `abigone.dmn` (**10.0× faster than jDMN AOT**, **105.3× faster than Apache KIE `10.2.0`**), and **61.6k ops/s (16.23 µs)** on OMG Chapter 11 (**54.4× faster than Apache KIE `10.2.0`**, while jDMN AOT/Interpreter and Fluxnova fail).
+2. **Standalone Rust (`dmn-generator-rust` `evaluate_slots` + stack-inline `Coeff`, `R14-02b`) reaches 2.70M ops/s with zero JVM:** **5.31× speedup** on Small (`509k` -> `2.70M ops/s`, `0.37 µs` — **2.0× faster than jDMN AOT**, **51.5× faster than KIE**), **6.01× speedup** on Medium (`78k` -> `470k ops/s` — **7.2× faster than jDMN AOT**, **75.5× faster than KIE**), and **15.7k ops/s** on OMG Ch. 11 (**13.8× faster than KIE**) with sub-millisecond cold start and zero JVM footprint.
 3. **Real-world compatibility bonus:** Benchmarking against Apache KIE's `abigone.dmn` uncovered and fixed a `DmnIrRecordProducer` guard that unnecessarily rejected non-semantic Trisotech/KIE decision table `<annotationEntry>` elements.
 4. **Architectural analysis & tuning roadmaps:**
    - Why `dmn-compiler-toolkit` is 8×–90× faster (and why the ratio varies across Small, Medium, and Big tiers): see [docs/todos/dmn-benchmarks.md](../../docs/todos/dmn-benchmarks.md#contents-section-3).

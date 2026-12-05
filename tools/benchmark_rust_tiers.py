@@ -66,8 +66,8 @@ fn main() {
         let lim = limits[i % limits.len()];
         let speed = lim + ((i as i64 * 17) % 55) - 10;
         let mut m = BTreeMap::new();
-        m.insert((NS, "input-driver-speed"), Value::Number { coefficient: speed.to_string(), scale: 0 });
-        m.insert((NS, "input-speed-limit"), Value::Number { coefficient: lim.to_string(), scale: 0 });
+        m.insert((NS, "input-driver-speed"), Value::Number { coefficient: speed.to_string().into(), scale: 0 });
+        m.insert((NS, "input-speed-limit"), Value::Number { coefficient: lim.to_string().into(), scale: 0 });
         let slots: Vec<Value> = INPUT_KEYS.iter().map(|k| m.get(k).cloned().unwrap_or(Value::Null)).collect();
         payloads.push(m);
         slot_payloads.push(slots);
@@ -178,12 +178,12 @@ fn main() {
     let mut slot_payloads: Vec<Vec<Value>> = Vec::with_capacity(1000);
     for i in 0..1000usize {
         let mut monthly = BTreeMap::new();
-        monthly.insert("Income".to_string(), Value::Number { coefficient: (4000 + (i % 10) * 1000).to_string(), scale: 0 });
-        monthly.insert("Repayments".to_string(), Value::Number { coefficient: (500 + (i % 5) * 400).to_string(), scale: 0 });
-        monthly.insert("Expenses".to_string(), Value::Number { coefficient: (1500 + (i % 4) * 500).to_string(), scale: 0 });
+        monthly.insert("Income".to_string(), Value::Number { coefficient: (4000 + (i % 10) * 1000).to_string().into(), scale: 0 });
+        monthly.insert("Repayments".to_string(), Value::Number { coefficient: (500 + (i % 5) * 400).to_string().into(), scale: 0 });
+        monthly.insert("Expenses".to_string(), Value::Number { coefficient: (1500 + (i % 4) * 500).to_string().into(), scale: 0 });
 
         let mut app = BTreeMap::new();
-        app.insert("Age".to_string(), Value::Number { coefficient: (22 + (i % 45)).to_string(), scale: 0 });
+        app.insert("Age".to_string(), Value::Number { coefficient: (22 + (i % 45)).to_string().into(), scale: 0 });
         app.insert("MartitalStatus".to_string(), Value::Text(if i % 2 == 0 { "M" } else { "S" }.into()));
         app.insert("EmploymentStatus".to_string(), Value::Text("EMPLOYED".into()));
         app.insert("ExistingCustomer".to_string(), Value::Boolean(i % 3 == 0));
@@ -191,13 +191,13 @@ fn main() {
 
         let mut bureau = BTreeMap::new();
         bureau.insert("Bankrupt".to_string(), Value::Boolean(i % 11 == 0));
-        bureau.insert("CreditScore".to_string(), Value::Number { coefficient: (550 + (i % 250)).to_string(), scale: 0 });
+        bureau.insert("CreditScore".to_string(), Value::Number { coefficient: (550 + (i % 250)).to_string().into(), scale: 0 });
 
         let mut prod = BTreeMap::new();
         prod.insert("ProductType".to_string(), Value::Text("STANDARD LOAN".into()));
         prod.insert("Rate".to_string(), Value::Number { coefficient: "45".into(), scale: 3 });
         prod.insert("Term".to_string(), Value::Number { coefficient: "36".into(), scale: 0 });
-        prod.insert("Amount".to_string(), Value::Number { coefficient: (50000 + (i % 10) * 20000).to_string(), scale: 0 });
+        prod.insert("Amount".to_string(), Value::Number { coefficient: (50000 + (i % 10) * 20000).to_string().into(), scale: 0 });
 
         let mut m = BTreeMap::new();
         m.insert((NS, "_d14df033-f4a2-47e3-9590-84e9ff04db4e"), Value::Record(app));

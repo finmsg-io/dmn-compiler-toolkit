@@ -120,7 +120,7 @@ fn table_result(
         return Ok(max.unwrap_or(Value::Null));
     }
     if policy == 10 {
-        return Ok(Value::Number { coefficient: rows.len().to_string(), scale: 0 });
+        return Ok(Value::Number { coefficient: format_i128_coeff(rows.len() as i128), scale: 0 });
     }
     let make_item = |values: Vec<Value>| {
         if values.len() == 1 {

@@ -77,7 +77,7 @@ fn divide(left: Value, right: Value) -> Value {
         coefficient.push('-');
     }
     coefficient.extend(digits.into_iter().map(|digit| char::from(b'0' + digit)));
-    Value::Number { coefficient, scale }
+    Value::Number { coefficient: coefficient.into(), scale }
 }
 
 fn shift_decimal(limbs: &mut Vec<u64>, places: usize) {

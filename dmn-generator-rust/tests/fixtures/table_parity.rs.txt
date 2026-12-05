@@ -29,7 +29,7 @@ fn tables_match_java_results_and_policy_errors() {
             let parts: Vec<_> = input.split('.').collect();
             let coefficient = parts.concat();
             Value::Number {
-                coefficient,
+                coefficient: coefficient.into(),
                 scale: parts.get(1).map_or(0, |s| s.len() as i32),
             }
         };
