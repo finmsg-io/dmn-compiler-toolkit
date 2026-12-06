@@ -9,6 +9,23 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added (Release 1.4.0 readiness)
+
+- **Cross-Provider DMN Benchmarks, Rust/Java AOT Optimizations & Pure-CTE Spark 4.2.0 (`R14-01`, `R14-02`, `R14-02b`):**
+  - Added isolated 3-tier DMN 1.3 parity oracle and 7-engine cross-provider benchmark suite (`benchmarks/cross-provider/`: KIE `10.2.0`, jDMN `10.2.0`, jDMN AOT, Fluxnova `3.1.1` vs. Toolkit Interpreter, Generated Java, Standalone Rust, and pure-CTE Spark 4.2.0) plus a 100,000-unique worst-case payload anti-bias stress test and regenerated 3-page Executive Performance PDF ([docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf)).
+  - **Standalone Rust (`RUST-OPT-01/02/03`):** Stack-inline `Coeff`/`Text`, stack-only `u128` `DECIMAL128` Moller-Granlund division, `pub mod typed`, `i64` table specialization, `evaluate_batch` + thin LTO, and zero-copy **Apache Arrow C Data Interface FFI** (`69M ops/s` Small, `263M ops/s` Medium batch, `1.38M ops/s` / `722 ns` OMG Ch. 11 Big; **3,437/3,437** Rust TCK).
+  - **Generated Java (`JAVA-OPT-01/02`):** Demand-driven sub-DAG entrypoints, hoisted `BigDecimal` pool, zero-alloc `COLLECT`, bind elision, and unboxed scalar fast paths (`13.7M ops/s` Small, `3.44M ops/s` Medium, `209k ops/s` Big).
+  - **Pure-CTE Spark SQL 4.2.0:** Multi-table batch (`1.01M rows/s`) and Structured Streaming integration harness (`SparkSqlMultiTableBatchAndStreamingIntegrationTest`) with 100% native execution (0 fallback) and exact `DmnRuntime` parity.
+- **VS Code & `dmn-lsp` Phase 2 (`R14-05`):**
+  - Added `textDocument/hover` (inferred/declared FEEL & record types, BKM signatures, record fields, constraint summaries), cross-file `textDocument/definition` (including record fields, import paths, and imported BKMs/types), imported-alias `.` completions, read-only one-way DRG preview (`dmn/drgGraph` + offline interactive SVG/Mermaid Webview with click-to-source navigation and last-good graph retention on transient syntax errors), and Command Palette `dmn.compileDmnIr` / `dmn.exportDmnXml` actions.
+  - Added bundled `server/` JAR discovery and self-contained `.vsix` packaging (`editors/vscode/README.md`, [docs/guides/lsp-and-vscode-guide.md](docs/guides/lsp-and-vscode-guide.md)).
+- **GraalVM Native Image Tooling & Standalone `dmnc` CLI (`R14-03`, `R14-04`):**
+  - Shipped tested `META-INF/native-image/` reachability metadata in `dmn-runtime` (`NativeImageMetadataTest`) and `dmn-compiler` (`DmncNativeMetadataTest`, `--no-fallback`), opt-in `native-cli` Maven profile, 6-command `--zero-jdk` JVM-vs-native parity verifier (`tools/verify_dmnc_parity.py`), 3-OS GraalVM CE JDK 25 CI workflow (`.github/workflows/native-cli.yml`), and [GraalVM Native Image & `dmnc` CLI Guide](docs/guides/graalvm-native-guide.md).
+- **Operational Hardening (`R14-06`):**
+  - Delivered `FEEL-FUZZ-CI` (`FeelContinuousFuzzTest` + `.github/workflows/feel-fuzz.yml`), 16-thread multi-backend concurrency & `ExternalJavaPolicy` isolation stress tests (`DmnRuntimeAndBackendConcurrencyTest`), calibrated per-module JaCoCo coverage floors (`tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` enforced in `.github/workflows/ci.yml`), gRPC host deployment boundary documentation, and formal `HARD-02` closure under Spark 4.2.0 default parser contract.
+- **Release `1.5.0` Decision Gate (`R14-07`):**
+  - Accepted [ADR-0028](docs/architecture/adr/adr-0028-release-1-5-capability-and-topology-decision.md) selecting `IDEA-014` (bounded MCP server + pattern catalog seed), `IDEA-010` (WebAssembly `wasm32`/WASI via `dmn-generator-rust`), and `IDEA-005` (MVP Decision Scenario Synthesizer) as Tier 1 `1.5.0` core deliverables, while keeping a single monorepo (`IDEA-017` NO-GO).
+
 ## [1.3.0] — 2026-12-04
 
 ### Added
