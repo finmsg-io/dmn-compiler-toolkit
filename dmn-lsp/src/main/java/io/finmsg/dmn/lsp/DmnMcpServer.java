@@ -1,0 +1,428 @@
+package io.finmsg.dmn.lsp;
+
+import io.finmsg.dmn.compiler.*;
+import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
+import io.finmsg.dmn.frontend.dsl.DmnDslReader;
+import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+
+/**
+ * Pure-Java, zero-dependency Model Context Protocol (MCP) stdio JSON-RPC 2.0
+ * server ({@code R15-01} / {@code IDEA-014} Phase 1).
+ *
+ * <p>
+ * Security &amp; sandboxing guardrails:
+ * <ul>
+ * <li>All file reads and writes are strictly confined to {@code workspaceRoot};
+ * path traversal ({@code ..}) or out-of-workspace absolute paths are rejected
+ * before touching disk.</li>
+ * <li>Default mode is <strong>read-only</strong> ({@code allowWrite = false}):
+ * {@code dmn_check}, {@code dmn_format}, {@code dmn_test},
+ * {@code dmn_drg_graph}, and in-memory {@code dmn_compile_dmnir} /
+ * {@code dmn_export_dmn_xml} execute without mutating the filesystem.</li>
+ * <li>Writing compiled {@code .dmnir} or exported {@code .dmn} XML files to
+ * disk requires explicit {@code --allow-write} opt-in and still enforces
+ * workspace-root containment.</li>
+ * </ul>
+ */
+public final class DmnMcpServer {
+
+	public static final String PROTOCOL_VERSION = "2024-11-05";
+
+	public static final String TOOL_CHECK = "dmn_check";
+	public static final String TOOL_FORMAT = "dmn_format";
+	public static final String TOOL_TEST = "dmn_test";
+	public static final String TOOL_DRG_GRAPH = "dmn_drg_graph";
+	public static final String TOOL_COMPILE_DMNIR = "dmn_compile_dmnir";
+	public static final String TOOL_EXPORT_DMN_XML = "dmn_export_dmn_xml";
+
+	private final InputStream in;
+	private final OutputStream out;
+	private final Path workspaceRoot;
+	private final boolean allowWrite;
+	private final DmnCompiler compiler = new DmnCompiler();
+	private final DmnDslReader dslReader = new DmnDslReader();
+	private final DmnDslTestRunner testRunner = new DmnDslTestRunner();
+
+	public DmnMcpServer(InputStream in, OutputStream out, Path workspaceRoot, boolean allowWrite) {
+		this.in = Objects.requireNonNull(in, "in");
+		this.out = Objects.requireNonNull(out, "out");
+		this.workspaceRoot = Objects.requireNonNull(workspaceRoot, "workspaceRoot").toAbsolutePath().normalize();
+		this.allowWrite = allowWrite;
+	}
+
+	/**
+	 * Runs the newline-delimited JSON-RPC 2.0 stdio message loop until EOF.
+	 */
+	public int run() throws IOException {
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				String trimmed = line.trim();
+				if (trimmed.isEmpty()) {
+					continue;
+				}
+				Map<String, Object> msg;
+				try {
+					msg = JsonCodec.parseObject(trimmed);
+				} catch (Exception e) {
+					sendError(null, -32700, "Parse error: " + e.getMessage());
+					continue;
+				}
+				String method = (String) msg.get("method");
+				Object id = msg.get("id");
+				@SuppressWarnings("unchecked")
+				Map<String, Object> params = (Map<String, Object>) msg.get("params");
+				if (method == null) {
+					continue;
+				}
+				handleMessage(method, id, params);
+			}
+		}
+		return 0;
+	}
+
+	private void handleMessage(String method, Object id, Map<String, Object> params) throws IOException {
+		switch (method) {
+			case "initialize" -> sendResult(id, buildInitializeResult());
+			case "notifications/initialized", "initialized" -> {
+				// No-op notification
+			}
+			case "ping" -> sendResult(id, Map.of());
+			case "tools/list" -> sendResult(id, Map.of("tools", buildToolSchemas()));
+			case "tools/call" -> handleToolsCall(id, params);
+			default -> {
+				if (id != null) {
+					sendError(id, -32601, "Method not found: " + method);
+				}
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleToolsCall(Object id, Map<String, Object> params) throws IOException {
+		if (params == null || !(params.get("name") instanceof String toolName)) {
+			sendError(id, -32602, "Missing tool name in tools/call");
+			return;
+		}
+		Map<String, Object> args = params.get("arguments") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+		try {
+			Map<String, Object> payload = switch (toolName) {
+				case TOOL_CHECK -> runCheck(args);
+				case TOOL_FORMAT -> runFormat(args);
+				case TOOL_TEST -> runTest(args);
+				case TOOL_DRG_GRAPH -> runDrgGraph(args);
+				case TOOL_COMPILE_DMNIR -> runCompileDmnIr(args);
+				case TOOL_EXPORT_DMN_XML -> runExportDmnXml(args);
+				default -> throw new IllegalArgumentException("Unknown MCP tool: " + toolName);
+			};
+			sendResult(id, toolSuccess(payload));
+		} catch (SecurityException se) {
+			sendResult(id, toolError("SANDBOX_VIOLATION", se.getMessage()));
+		} catch (Exception e) {
+			sendResult(id,
+					toolError("TOOL_ERROR", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+		}
+	}
+
+	private Map<String, Object> runCheck(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		DmnCompilationResult compiled = compiler.compile(input.source(), input.resolver(),
+				DmnCompilerOptions.optimized());
+		List<Map<String, Object>> diags = new ArrayList<>();
+		for (DmnCompilerDiagnostic d : compiled.diagnostics()) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("severity", d.severity().name());
+			m.put("code", d.code());
+			m.put("phase", d.phase().name());
+			m.put("message", d.message());
+			m.put("sourceId", d.origin().sourceId().uri().toString());
+			d.origin().span().ifPresent(sp -> {
+				m.put("startLine", sp.startLine());
+				m.put("startColumn", sp.startColumn());
+			});
+			diags.add(m);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", compiled.isSuccess());
+		out.put("modelCount", compiled.loadedModels().models().size());
+		out.put("diagnostics", diags);
+		return out;
+	}
+
+	private Map<String, Object> runFormat(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		String formatted = dslReader.format(input.text());
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("formatted", formatted);
+		return out;
+	}
+
+	private Map<String, Object> runTest(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		DmnDslTestRunner.TestReport report = testRunner.run(input.source(), input.resolver());
+		List<Map<String, Object>> results = new ArrayList<>();
+		for (var r : report.results()) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("testName", r.testName());
+			m.put("passed", r.passed());
+			m.put("failures", r.failures());
+			results.add(m);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", report.allPassed());
+		out.put("passed", report.passed());
+		out.put("failed", report.failed());
+		out.put("total", report.total());
+		out.put("results", results);
+		return out;
+	}
+
+	private Map<String, Object> runDrgGraph(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		ws.open(input.uri(), 1, input.text());
+		DmnLspWorkspace.DrgGraph graph = ws.drgGraph(input.uri(), () -> false)
+				.orElseThrow(() -> new IllegalArgumentException("Unable to parse model for DRG graph"));
+		List<Map<String, Object>> nodes = new ArrayList<>();
+		for (var n : graph.nodes()) {
+			Map<String, Object> nm = new LinkedHashMap<>();
+			nm.put("id", n.id());
+			nm.put("name", n.name());
+			nm.put("kind", n.kind());
+			nm.put("typeRef", n.typeRef());
+			if (n.importAlias() != null) {
+				nm.put("importAlias", n.importAlias());
+			}
+			nm.put("uri", n.uri());
+			nm.put("range", DmnLspWorkspace.toRangeMap(n.range()));
+			nodes.add(nm);
+		}
+		List<Map<String, Object>> edges = new ArrayList<>();
+		for (var e : graph.edges()) {
+			edges.add(Map.of("from", e.from(), "to", e.to(), "kind", e.kind()));
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("modelName", graph.modelName());
+		out.put("namespace", graph.namespace());
+		out.put("mermaid", graph.mermaid());
+		out.put("nodes", nodes);
+		out.put("edges", edges);
+		return out;
+	}
+
+	private Map<String, Object> runCompileDmnIr(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(input.source(),
+				input.resolver());
+		byte[] bytes = verified.canonicalBytes();
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("bytes", bytes.length);
+		out.put("sha256", verified.sha256());
+
+		String outPathStr = stringArg(args, "outPath");
+		if (outPathStr != null && !outPathStr.isBlank()) {
+			requireWriteEnabled("dmn_compile_dmnir");
+			Path target = resolveSandboxedPath(outPathStr);
+			if (target.getParent() != null) {
+				Files.createDirectories(target.getParent());
+			}
+			Files.write(target, bytes);
+			out.put("written", true);
+			out.put("outputPath", workspaceRoot.relativize(target).toString().replace('\\', '/'));
+		} else {
+			out.put("written", false);
+		}
+		return out;
+	}
+
+	private Map<String, Object> runExportDmnXml(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		String verStr = stringArg(args, "dmnVersion");
+		DmnVersion version = switch (verStr == null || verStr.isBlank() ? "1.6" : verStr) {
+			case "1.6", "DMN_1_6" -> DmnVersion.DMN_1_6;
+			case "1.5", "DMN_1_5" -> DmnVersion.DMN_1_5;
+			case "1.3", "DMN_1_3" -> DmnVersion.DMN_1_3;
+			default -> throw new IllegalArgumentException("Unsupported dmnVersion: " + verStr + " (use 1.6, 1.5, 1.3)");
+		};
+		DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(input.source(),
+				input.resolver());
+		var bundle = new DmnIrScalarDmnExporter().export(verified, version);
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("dmnVersion", version.name());
+		out.put("rootDocument", bundle.rootDocument());
+		out.put("files", new ArrayList<>(bundle.documents().keySet()));
+
+		String outDirStr = stringArg(args, "outDir");
+		if (outDirStr != null && !outDirStr.isBlank()) {
+			requireWriteEnabled("dmn_export_dmn_xml");
+			Path targetDir = resolveSandboxedPath(outDirStr);
+			Files.createDirectories(targetDir);
+			for (var e : bundle.documents().entrySet()) {
+				Files.writeString(targetDir.resolve(e.getKey()), e.getValue(), StandardCharsets.UTF_8);
+			}
+			out.put("written", true);
+			out.put("outDir", workspaceRoot.relativize(targetDir).toString().replace('\\', '/'));
+		} else {
+			out.put("written", false);
+			out.put("documents", bundle.documents());
+		}
+		return out;
+	}
+
+	private record LoadedInput(String uri, String text, DmnSource source, DmnModelResolver resolver) {
+	}
+
+	private LoadedInput loadInput(Map<String, Object> args) throws IOException {
+		String pathStr = stringArg(args, "path");
+		String inlineSource = stringArg(args, "source");
+		if (pathStr != null && !pathStr.isBlank()) {
+			Path file = resolveSandboxedPath(pathStr);
+			if (!Files.isRegularFile(file)) {
+				throw new IllegalArgumentException("File not found in workspace: " + pathStr);
+			}
+			String text = inlineSource != null ? inlineSource : Files.readString(file, StandardCharsets.UTF_8);
+			String uri = file.toUri().toString();
+			DmnSource src = new DmnSource(DmnSourceId.of(uri), text.getBytes(StandardCharsets.UTF_8));
+			return new LoadedInput(uri, text, src, new FilesystemDmnModelResolver(file.getParent()));
+		}
+		if (inlineSource != null) {
+			String uri = workspaceRoot.resolve("inline.decision").toUri().toString();
+			DmnSource src = new DmnSource(DmnSourceId.of(uri), inlineSource.getBytes(StandardCharsets.UTF_8));
+			return new LoadedInput(uri, inlineSource, src, new FilesystemDmnModelResolver(workspaceRoot));
+		}
+		throw new IllegalArgumentException(
+				"Either 'path' (workspace-relative) or 'source' (inline DSL/XML) is required");
+	}
+
+	Path resolveSandboxedPath(String rawPath) {
+		Path candidate = Path.of(rawPath);
+		Path resolved = candidate.isAbsolute()
+				? candidate.toAbsolutePath().normalize()
+				: workspaceRoot.resolve(candidate).toAbsolutePath().normalize();
+		if (!resolved.startsWith(workspaceRoot)) {
+			throw new SecurityException("Path escapes workspace root sandbox: " + rawPath);
+		}
+		return resolved;
+	}
+
+	private void requireWriteEnabled(String tool) {
+		if (!allowWrite) {
+			throw new SecurityException("File writes are disabled in read-only MCP mode for '" + tool
+					+ "'. Restart server with --allow-write or omit output path for in-memory execution.");
+		}
+	}
+
+	private static String stringArg(Map<String, Object> args, String key) {
+		Object v = args.get(key);
+		return v instanceof String s ? s : null;
+	}
+
+	private static Map<String, Object> buildInitializeResult() {
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("protocolVersion", PROTOCOL_VERSION);
+		result.put("capabilities", Map.of("tools", Map.of()));
+		result.put("serverInfo", Map.of("name", "dmn-mcp", "version", "1.4.0"));
+		return result;
+	}
+
+	private static List<Map<String, Object>> buildToolSchemas() {
+		return List.of(
+				toolSchema(TOOL_CHECK,
+						"Validate a .decision or .dmn model (syntax, cross-file imports, types, and embedded FEEL).",
+						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
+								prop("string", "Optional inline .decision or .dmn source text"))),
+				toolSchema(TOOL_FORMAT, "Format a .decision model using the comment-preserving canonical formatter.",
+						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
+								prop("string", "Optional inline .decision source text"))),
+				toolSchema(TOOL_TEST, "Execute inline test blocks in a .decision model using DmnDslTestRunner.",
+						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
+								prop("string", "Optional inline .decision source text"))),
+				toolSchema(TOOL_DRG_GRAPH,
+						"Return the read-only Decision Requirements Graph (JSON nodes/edges + Mermaid flowchart).",
+						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
+								prop("string", "Optional inline .decision source text"))),
+				toolSchema(TOOL_COMPILE_DMNIR,
+						"Compile a model to portable DMNIR v1.0 and return its canonical SHA-256 digest (optional workspace-sandboxed outPath when --allow-write is enabled).",
+						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
+								prop("string", "Optional inline source text"), "outPath",
+								prop("string", "Optional workspace-relative output .dmnir file path"))),
+				toolSchema(TOOL_EXPORT_DMN_XML,
+						"Export a model to standards-conforming DMN 1.6 / 1.5 / 1.3 XML (returns XML in-memory, or writes to workspace-sandboxed outDir when --allow-write is enabled).",
+						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
+								prop("string", "Optional inline source text"), "dmnVersion",
+								prop("string", "Target DMN XML version: 1.6 (default), 1.5, or 1.3"), "outDir",
+								prop("string", "Optional workspace-relative output directory"))));
+	}
+
+	private static Map<String, Object> toolSchema(String name, String description, Map<String, Object> properties) {
+		Map<String, Object> schema = new LinkedHashMap<>();
+		schema.put("type", "object");
+		schema.put("properties", properties);
+		Map<String, Object> tool = new LinkedHashMap<>();
+		tool.put("name", name);
+		tool.put("description", description);
+		tool.put("inputSchema", schema);
+		return tool;
+	}
+
+	private static Map<String, Object> prop(String type, String description) {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("type", type);
+		m.put("description", description);
+		return m;
+	}
+
+	private static Map<String, Object> toolSuccess(Map<String, Object> payload) {
+		Map<String, Object> res = new LinkedHashMap<>();
+		res.put("content", List.of(Map.of("type", "text", "text", JsonCodec.stringify(payload))));
+		res.put("isError", false);
+		return res;
+	}
+
+	private static Map<String, Object> toolError(String code, String message) {
+		Map<String, Object> errBody = new LinkedHashMap<>();
+		errBody.put("ok", false);
+		errBody.put("code", code);
+		errBody.put("error", message);
+		Map<String, Object> res = new LinkedHashMap<>();
+		res.put("content", List.of(Map.of("type", "text", "text", JsonCodec.stringify(errBody))));
+		res.put("isError", true);
+		return res;
+	}
+
+	private void sendResult(Object id, Object result) throws IOException {
+		Map<String, Object> resp = new LinkedHashMap<>();
+		resp.put("jsonrpc", "2.0");
+		resp.put("id", id);
+		resp.put("result", result);
+		writeLine(JsonCodec.stringify(resp));
+	}
+
+	private void sendError(Object id, int code, String message) throws IOException {
+		Map<String, Object> err = new LinkedHashMap<>();
+		err.put("code", code);
+		err.put("message", message);
+		Map<String, Object> resp = new LinkedHashMap<>();
+		resp.put("jsonrpc", "2.0");
+		resp.put("id", id);
+		resp.put("error", err);
+		writeLine(JsonCodec.stringify(resp));
+	}
+
+	private synchronized void writeLine(String json) throws IOException {
+		out.write((json + "\n").getBytes(StandardCharsets.UTF_8));
+		out.flush();
+	}
+}

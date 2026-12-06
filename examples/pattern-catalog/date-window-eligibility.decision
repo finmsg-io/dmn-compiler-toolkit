@@ -1,0 +1,31 @@
+// Date-Window Eligibility Pattern (IDEA-014 Pattern Catalog Seed)
+model DateWindowEligibility
+namespace "urn:finmsg:patterns:date-window"
+
+input RequestDate: date
+input WindowStart: date
+input WindowEnd: date
+
+decision IsWithinWindow: boolean
+  requires RequestDate, WindowStart, WindowEnd
+  = RequestDate >= WindowStart and RequestDate <= WindowEnd
+
+decision EligibilityStatus: string
+  requires IsWithinWindow
+  = if IsWithinWindow then "ELIGIBLE" else "OUTSIDE_WINDOW"
+
+test "request inside window is eligible" {
+  given RequestDate = date("2026-06-15")
+  given WindowStart = date("2026-06-01")
+  given WindowEnd = date("2026-06-30")
+  expect IsWithinWindow = true
+  expect EligibilityStatus = "ELIGIBLE"
+}
+
+test "request after window is outside" {
+  given RequestDate = date("2026-07-01")
+  given WindowStart = date("2026-06-01")
+  given WindowEnd = date("2026-06-30")
+  expect IsWithinWindow = false
+  expect EligibilityStatus = "OUTSIDE_WINDOW"
+}

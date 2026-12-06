@@ -1,0 +1,45 @@
+// Composable Tiered Fee Schedule Pattern (IDEA-014 Pattern Catalog Seed)
+model TieredFeeSchedule
+namespace "urn:finmsg:patterns:tiered-fee"
+
+import Common from "common-thresholds.decision" namespace "urn:finmsg:patterns:common-thresholds"
+
+input Amount: number
+input Segment: string
+
+decision FeeBps: number
+  requires Amount, Segment
+  table FIRST {
+    when Segment: string | Amount: number => FeeBps: number
+    | "INSTITUTIONAL" | >= 1000000 => 5
+    | "INSTITUTIONAL" | < 1000000 => 10
+    | "CORPORATE" | >= 100000 => 15
+    | "CORPORATE" | < 100000 => 25
+    | - | - => 50
+  }
+
+decision FinalFee: number
+  requires Amount, FeeBps
+  uses Common.ApplyBpsFee#bkm_ApplyBpsFee, Common.ClampAmount#bkm_ClampAmount
+  = Common.ClampAmount(Common.ApplyBpsFee(Amount, FeeBps), 5, 2500)
+
+test "institutional large ticket capped smoothly" {
+  given Amount = 2000000
+  given Segment = "INSTITUTIONAL"
+  expect FeeBps = 5
+  expect FinalFee = 1000
+}
+
+test "small retail ticket hits minimum fee floor" {
+  given Amount = 100
+  given Segment = "RETAIL"
+  expect FeeBps = 50
+  expect FinalFee = 5
+}
+
+test "corporate medium ticket calculates exact bps" {
+  given Amount = 200000
+  given Segment = "CORPORATE"
+  expect FeeBps = 15
+  expect FinalFee = 300
+}

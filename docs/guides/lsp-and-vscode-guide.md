@@ -99,3 +99,33 @@ mvn -pl dmn-lsp -am -Dtest=DmnLspServerTest -DfailIfNoTests=false test
 ### Explicitly Deferred Scope
 
 Graphical two-way DMN editing, persisted diagram layout, step debugging, and automated rule-overlap proofs remain intentionally out of scope.
+
+---
+
+## 4. Bounded Sandboxed MCP Server (`--mcp`, `R15-01`)
+
+The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Context Protocol (MCP)** stdio server (`DmnMcpServer`) for AI coding agents (Antigravity, Claude Desktop, Cursor, Windsurf):
+
+```json
+{
+  "mcpServers": {
+    "dmn-compiler-toolkit": {
+      "command": "java",
+      "args": [
+        "-Xmx256m",
+        "-jar",
+        "/path/to/dmn-lsp-1.4.0-server.jar",
+        "--mcp",
+        "--workspace",
+        "/path/to/your/decision-repo"
+      ]
+    }
+  }
+}
+```
+
+### Exposed MCP Tools & Security Guardrails
+
+- **Workspace-root sandbox:** All file paths are resolved and verified against `--workspace`; `..` traversal or out-of-workspace absolute paths are rejected (`SANDBOX_VIOLATION`).
+- **Read-only by default:** `dmn_check`, `dmn_format`, `dmn_test`, `dmn_drg_graph`, and in-memory `dmn_compile_dmnir` / `dmn_export_dmn_xml` never modify files. Pass `--allow-write` explicitly to permit writing `.dmnir` or `.dmn` XML outputs inside `--workspace`.
+- **Composable Pattern Catalog Seed:** Reusable `.decision` patterns and inline tests live under `examples/pattern-catalog/` (`common-thresholds.decision`, `tiered-fee-schedule.decision`, `date-window-eligibility.decision`).
