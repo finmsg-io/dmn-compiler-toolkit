@@ -2,7 +2,7 @@
   "name": "dmn-decision-dsl",
   "displayName": "DMN Decision DSL (.decision)",
   "description": "Syntax highlighting, live compiler diagnostics, comment-safe formatting, hover, cross-file go-to-definition, read-only DRG preview, completions, compile/export commands, and Test Explorer for FinMsg .decision DMN models (backed by dmn-lsp).",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "finmsg-io",
   "license": "Apache-2.0",
   "repository": {

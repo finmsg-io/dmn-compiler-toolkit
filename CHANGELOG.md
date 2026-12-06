@@ -9,7 +9,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-### Added (Release 1.4.0 readiness)
+## [1.4.0] — 2026-12-06
+
+### Added
 
 - **Cross-Provider DMN Benchmarks, Rust/Java AOT Optimizations & Pure-CTE Spark 4.2.0 (`R14-01`, `R14-02`, `R14-02b`):**
   - Added isolated 3-tier DMN 1.3 parity oracle and 7-engine cross-provider benchmark suite (`benchmarks/cross-provider/`: KIE `10.2.0`, jDMN `10.2.0`, jDMN AOT, Fluxnova `3.1.1` vs. Toolkit Interpreter, Generated Java, Standalone Rust, and pure-CTE Spark 4.2.0) plus a 100,000-unique worst-case payload anti-bias stress test and regenerated 3-page Executive Performance PDF ([docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf)).
