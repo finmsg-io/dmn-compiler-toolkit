@@ -1,6 +1,6 @@
 # Module TODOs and active backlog
 
-Last reviewed: 2026-12-04
+Last reviewed: 2026-12-06
 
 Module delivery status records the implemented foundation, not completion of all
 security, correctness, operational or documentation work. Spark SQL and gRPC are
@@ -11,14 +11,16 @@ Historical checkpoints remain dated evidence and do not override the current bac
 
 | ID | Priority | Work item | Status | Primary owner / acceptance |
 | --- | --- | --- | --- | --- |
-| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | legacy timeout validation deferred | [Hardening task, section 2](../dev/slices/security-correctness-hardening-task-2026-10-24.md); encoder and both generator regressions passed; default full TCK passed; legacy full TCK has two timeouts, deferred by user; validation remains open |
-| COVERAGE | P2 | Measured coverage baselines and enforcement | baseline recorded; enforcement deferred by user | [Hardening task, section 4](../dev/slices/security-correctness-hardening-task-2026-10-24.md); measured thresholds and missing error-path tests |
+| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | closed (`R14-06`) | [Hardening task, section 2](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `SparkSqlLiterals.string` consolidated; `166/166` default & legacy generator tests + `3,437/3,437` native Spark 4.2.0 TCK pass; supported parser contract locked to default `spark.sql.parser.escapedStringLiterals=false` (deprecated legacy-parser full-TCK timeouts formally closed as unsupported legacy mode) |
+| COVERAGE | P2 | Measured coverage baselines and enforcement | delivered (`R14-06`) | [Hardening task, section 4](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` enforce calibrated per-module JaCoCo line floors in `.github/workflows/ci.yml` |
 | P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,437 cases across all 7 backends |
 | TCK-COLD | P2 | Diagnose prior first-use timeout; evaluate warmup from measurements | planned | [Runner P19.2](dmn-tck-runner.md); later passing runs do not prove the cause or a fix |
 | BENCH-003 | P2 | Continuous benchmark regression monitoring | baseline recorded (`R13-06`); scheduled CI unverified | [Benchmarks](dmn-benchmarks.md); reproducible baseline in `docs/assets/jmh-baseline-1.3.json` |
-| FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | planned; CI acceptance unverified | [Parser](dmn-feel-parser.md); distinct from existing bounded fuzz tests |
+| RUST-OPT-01 | P2 | Generated Rust runtime & codegen optimization (stack-inline `Coeff`/`Text`, `u128` `DECIMAL128` `divide`/`power`, `evaluate_into`, `bind_cow`/`field_borrow`, dead `__ctx` elimination) | delivered (`R14-02b`) | [Rust Generator TODO](dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01); `66/66` tests + `3,437/3,437` Rust TCK; **#1 on ALL 3 tiers** (`3.52M–4.14M` Small, `884k–1.09M` Medium, `62.4k` Big [`5.51×` vs `1.3.0`]) |
+| JAVA-OPT-01 | P2 | Generated Java tuning for complex BKM/record DRGs (demand-driven sub-DAG entrypoints, hoisted BigDecimal pool, zero-alloc COLLECT, scalar fast paths) | delivered (`R14-02b`) | [Java Generator TODO](dmn-generator-java.md#contents-section-3); `JAVA-OPT-01` & `JAVA-OPT-02` delivered (`13.7M` Small / `3.44M` Medium / `209k` Big) |
+| FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | delivered (`R14-06`) | [Parser](dmn-feel-parser.md); `FeelContinuousFuzzTest` (deterministically seeded, prints exact repro command) + nightly/PR `.github/workflows/feel-fuzz.yml` |
 | P17.4 | P2 | Smoke verification of published release packages | harness delivered (`R13-06`) | [Consumer smoke tests](dmn-smoke-test.md); `tools/verify_external_consumer.py` verified clean external Maven + CLI + Rust consumption |
-| FOLLOW-UP | P2 | Concurrency guarantees, deployment boundaries and gradual refactoring | investigation | [Hardening task, section 6](../dev/slices/security-correctness-hardening-task-2026-10-24.md); do not treat unverified observations as defects |
+| FOLLOW-UP | P2 | Concurrency guarantees and gRPC deployment boundaries | delivered (`R14-06`) | [Hardening task, section 6](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `DmnRuntimeAndBackendConcurrencyTest` verifies 16-thread zero-leakage evaluation across Interpreter, Direct Java, Portable DMNIR Java, gRPC & distinct `ExternalJavaPolicy` instances; gRPC host boundary documented in [dmn-grpc TODO](dmn-grpc.md) |
 
 The two cross-module task documents own implementation acceptance criteria; module
 pages link to them. `planned` means delivery remains open; `proposed` means a future

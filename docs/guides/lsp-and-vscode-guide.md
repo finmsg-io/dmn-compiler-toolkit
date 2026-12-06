@@ -57,11 +57,21 @@ Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), 
    - Versioned stale-result discard and `$/cancelRequest` ensure slower older revisions never overwrite newer edits.
 3. **Comment-Preserving Formatting (`Format Document` / Format-on-Save):**
    - Delegates to `DmnDslFormatter`, preserving all `//` and `/* */` comments with strict `format(format(x)) == format(x)` idempotence.
-4. **Bounded Deterministic Completions:**
-   - Record fields after `.` (e.g., `Applicant.` → `Age`, `Score`).
+4. **Hover Information (`textDocument/hover`):**
+   - Resolves declared/inferred FEEL and record types (with field summaries), local and cross-file imported BKM signatures, record field accesses (`Payment.Amount`), import aliases, and `constraint` summaries.
+5. **Cross-File Go-to-Definition (`textDocument/definition`):**
+   - Jumps to local inputs, decisions, BKMs, types, record fields (`Payment.Amount` → `Amount` inside `type tPayment`), BKM parameters, and across imported `.decision` files (`DQ.IsNonEmpty` → `bkm IsNonEmpty` in `dq-library.decision`, or clicking `"dq-library.decision"` / `DQ`).
+6. **Read-Only One-Way DRG Preview (`DMN: Show Decision Graph (DRG) Preview` / `dmn/drgGraph`):**
+   - Renders inputs, decisions, BKMs, and imported requirements from the compiled semantic graph as an offline interactive SVG + copyable Mermaid diagram.
+   - Clicking any node (including imported nodes) jumps directly to its declaration in `.decision` source; retains the last-good graph with a stale banner during transient syntax errors.
+   - Strictly one-way read-only: `.decision` remains the sole editable source with no graphical XML editing or layout persistence.
+7. **Bounded Deterministic Completions:**
+   - Record fields after `.` (e.g., `Applicant.` → `Age`, `Score`) and imported-alias members after `.` (e.g., `DQ.` → `IsNonEmpty`, `IsPositiveAmount`, …).
    - Declared inputs, decisions, BKMs, types, hit policies (`UNIQUE`, `FIRST`, `PRIORITY`, `ANY`, `COLLECT`, `RULE ORDER`, `OUTPUT ORDER`), and core FEEL built-ins.
-5. **Inline Test Execution (VS Code Test Explorer):**
-   - Discovers `test "..."` blocks and executes them via `workspace/executeCommand` (`dmn.runTests`), displaying pass/fail icons and expected-vs-actual diffs directly in Test Explorer.
+8. **Command Palette Compile, Export & Test Explorer Actions:**
+   - **Inline Test Execution (`DMN: Run Inline Tests` / `dmn.runTests`):** Discovers `test "..."` blocks and executes them directly in VS Code Test Explorer.
+   - **Compile DMNIR v1 (`DMN: Compile DMNIR v1` / `dmn.compileDmnIr`):** Compiles the active `.decision` model (including unsaved overlays) to a canonical `.dmnir` v1.0 artifact and reports byte size and SHA-256 digest.
+   - **Export DMN XML (`DMN: Export DMN 1.6 XML` / `dmn.exportDmnXml`):** Exports standards-conforming DMN 1.6 / 1.5 / 1.3 XML via `DmnIrScalarDmnExporter`.
 
 ---
 
@@ -72,8 +82,9 @@ Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), 
 | Class | Responsibility |
 | --- | --- |
 | `DmnLspServerMain` | CLI entrypoint wiring `System.in`/`System.out` (redirecting logs to `System.err` so stdout remains pure JSON-RPC) |
-| `DmnLspServer` | Zero-dependency LSP 3.17 JSON-RPC 2.0 `Content-Length` message loop (`initialize`, `shutdown`, `exit`, `$/cancelRequest`, `didOpen`/`didChange`/`didClose`, `publishDiagnostics`, `formatting`, `completion`, `workspace/executeCommand`) |
-| `DmnLspWorkspace` | Versioned document store, stale-version guard, compiler diagnostic projection, formatter bridge, completion provider, and `dmn.runTests` runner |
+| `DmnLspServer` | Zero-dependency LSP 3.17 JSON-RPC 2.0 `Content-Length` message loop (`initialize`, `shutdown`, `exit`, `$/cancelRequest`, `didOpen`/`didChange`/`didClose`, `publishDiagnostics`, `formatting`, `completion`, `hover`, `definition`, `dmn/drgGraph`, `workspace/executeCommand`) |
+| `DmnLspWorkspace` | Versioned document store, stale-version guard, last-good DRG cache, compiler diagnostic projection, formatter bridge, completion/hover/definition/DRG provider, and `dmn.runTests` / `dmn.compileDmnIr` / `dmn.exportDmnXml` commands |
+| `DmnLspSymbolIndex` | Cross-file symbol resolution, Markdown hover formatting, go-to-definition location resolution, and read-only DRG JSON + Mermaid graph builder |
 | `OverlayDmnModelResolver` | `DmnModelResolver` checking unsaved in-memory editor overlays before falling back to `FilesystemDmnModelResolver` |
 | `JsonCodec` | Minimal deterministic JSON parser and serializer (zero external dependencies) |
 
@@ -87,4 +98,4 @@ mvn -pl dmn-lsp -am -Dtest=DmnLspServerTest -DfailIfNoTests=false test
 
 ### Explicitly Deferred Scope
 
-Graphical DMN editing, interactive DRG layout, step debugging, and automated rule-overlap proofs are intentionally out of scope for the bounded 1.3.0 MVP.
+Graphical two-way DMN editing, persisted diagram layout, step debugging, and automated rule-overlap proofs remain intentionally out of scope.

@@ -1,3 +1,5 @@
+#[path = "arrow_ffi.rs"]
+mod arrow_ffi;
 #[path = "bkms.rs"]
 mod bkms;
 #[path = "closures.rs"]
@@ -6,6 +8,8 @@ mod closures;
 mod constraints;
 #[path = "tables.rs"]
 mod tables;
+#[path = "typed.rs"]
+mod typed;
 use crate::bounds::{MAX_DIVISION_LIMB_VISITS, MAX_LIMB_PRODUCTS, NumericBounds};
 use crate::decimal;
 use crate::proto::*;
@@ -1139,7 +1143,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         }
         source.push_str("_ => unreachable!(\"verified record index\"), } }\n");
     } else {
-        source.push_str("fn bind_record(_: &Value, _: usize) -> Result<Value, &'static str> { Err(\"unsupported record type\") }\nfn record_fields(_: usize) -> &'static [(&'static str, Type)] { &[] }\n");
+        source.push_str("fn can_borrow_record(_: &Value, _: usize) -> bool { false }\nfn bind_record(_: &Value, _: usize) -> Result<Value, &'static str> { Err(\"unsupported record type\") }\nfn record_fields(_: usize) -> &'static [(&'static str, Type)] { &[] }\n");
     }
     if structured {
         source.push_str(include_str!("generated_expressions.rs.txt"));
@@ -1163,7 +1167,35 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     source.push_str(&constraint_source);
     let mut generated_functions: Vec<(usize, Vec<String>, bool, String)> = Vec::new();
     let functions_position = source.len();
-    source.push_str("pub fn evaluate(inputs: &BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str> {\n");
+    let input_keys: Vec<Key<'_>> = declarations
+        .iter()
+        .filter(|(_, d)| d.decision.is_none())
+        .map(|(&k, _)| k)
+        .collect();
+    let decision_keys: Vec<Key<'_>> = artifact.evaluation_order.iter().map(key).collect();
+    writeln!(source, "pub const INPUT_COUNT: usize = {};", input_keys.len()).unwrap();
+    writeln!(source, "pub const DECISION_COUNT: usize = {};", decision_keys.len()).unwrap();
+    writeln!(
+        source,
+        "pub const INPUT_KEYS: &[Key<'static>] = &[{}];",
+        input_keys
+            .iter()
+            .map(|k| format!("{k:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+    .unwrap();
+    writeln!(
+        source,
+        "pub const DECISION_KEYS: &[Key<'static>] = &[{}];",
+        decision_keys
+            .iter()
+            .map(|k| format!("{k:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+    .unwrap();
+    source.push_str("#[inline(always)]\nfn evaluate_core(slot_inputs: &[Value], overrides: Option<&BTreeMap<Key<'_>, Value>>, outputs: &mut [Value]) -> Result<(), &'static str> {\n");
     let filter_budget_position = source.len();
     let mut ready = BTreeSet::new();
     let mut numeric_bounds = BTreeMap::new();
@@ -1251,6 +1283,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             ));
         }
     }
+    let mut input_idx = 0usize;
     for (&key, declaration) in &declarations {
         if declaration.decision.is_none() {
             ready.insert(key);
@@ -1262,7 +1295,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             if extended {
                 writeln!(
                     source,
-                    "    let v{} = bind(inputs.get(&{key:?}).unwrap_or(&Value::Null), {})?;",
+                    "    let v{} = bind_cow(slot_inputs.get({input_idx}).unwrap_or(&Value::Null), {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
@@ -1270,12 +1303,13 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             } else {
                 writeln!(
                     source,
-                    "    let v{} = bind(inputs.get(&{key:?}).ok_or(\"missing input\")?, {})?;",
+                    "    let v{} = bind_cow(slot_inputs.get({input_idx}).ok_or(\"missing input\")?, {})?;",
                     slots[&key],
                     declaration.ty.source()
                 )
                 .unwrap();
             }
+            input_idx += 1;
             if effective_minor >= 6 {
                 writeln!(
                     source,
@@ -1287,17 +1321,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             }
         }
     }
-    if !extended {
-        let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
-        writeln!(
-            source,
-            "    if !inputs.keys().all(|k| matches!(k, {})) {{ return Err(\"unexpected input\"); }}",
-            allowed_keys.join(" | ")
-        )
-        .unwrap();
-    }
-    source.push_str("    let mut results = BTreeMap::new();\n");
-    for reference in &artifact.evaluation_order {
+    for (decision_idx, reference) in artifact.evaluation_order.iter().enumerate() {
         let key = key(reference);
         let declaration = declarations.get(&key).ok_or("unresolved schedule entry")?;
         let decision = declaration.decision.ok_or("schedule contains an input")?;
@@ -1383,7 +1407,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         if extended {
             writeln!(
                 source,
-                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ coerce_output({value}, {}) }};",
+                "    let v{} = if let Some(ov) = overrides.and_then(|m| m.get(&{key:?})) {{ bind(ov, {})? }} else {{ coerce_output({value}, {}) }};",
                 slots[&key],
                 declaration.ty.source(),
                 declaration.ty.source()
@@ -1392,7 +1416,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         } else {
             writeln!(
                 source,
-                "    let v{} = if let Some(ov) = inputs.get(&{key:?}) {{ bind(ov, {})? }} else {{ {value} }};",
+                "    let v{} = if let Some(ov) = overrides.and_then(|m| m.get(&{key:?})) {{ bind(ov, {})? }} else {{ {value} }};",
                 slots[&key],
                 declaration.ty.source()
             )
@@ -1407,12 +1431,7 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
             )
             .unwrap();
         }
-        writeln!(
-            source,
-            "    results.insert({key:?}, v{}.clone());",
-            slots[&key]
-        )
-        .unwrap();
+        writeln!(source, "    outputs[{decision_idx}] = v{}.clone();", slots[&key]).unwrap();
     }
     if ready.len() != declarations.len() {
         return Err("evaluation order omits a decision");
@@ -1420,6 +1439,29 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
     if structured {
         source.insert_str(filter_budget_position, &format!("let mut filter_budget = FilterBudget {{ visits: 0, products: {limb_products}, divisions: {division_limb_visits} }};\n"));
     }
+    source.push_str("    Ok(())\n}\n");
+    source.push_str("pub fn evaluate_into(inputs: &[Value], outputs: &mut [Value]) -> Result<(), &'static str> {\n    if outputs.len() < DECISION_COUNT { return Err(\"output buffer too small\"); }\n    evaluate_core(inputs, None, outputs)\n}\n");
+    source.push_str("pub fn evaluate_slots(inputs: &[Value]) -> Result<Vec<Value>, &'static str> {\n    let mut outputs = vec![Value::Null; DECISION_COUNT];\n    evaluate_core(inputs, None, &mut outputs)?;\n    Ok(outputs)\n}\n");
+    source.push_str("pub fn evaluate(inputs: &BTreeMap<Key<'_>, Value>) -> Result<BTreeMap<Key<'static>, Value>, &'static str> {\n");
+    if !extended {
+        let allowed_keys: Vec<String> = declarations.keys().map(|k| format!("{k:?}")).collect();
+        writeln!(
+            source,
+            "    if !inputs.keys().all(|k| matches!(k, {})) {{ return Err(\"unexpected input\"); }}",
+            allowed_keys.join(" | ")
+        )
+        .unwrap();
+    }
+    source.push_str("    let mut slot_inputs = Vec::with_capacity(INPUT_KEYS.len());\n");
+    if extended {
+        source.push_str("    for k in INPUT_KEYS { slot_inputs.push(inputs.get(k).cloned().unwrap_or(Value::Null)); }\n");
+    } else {
+        source.push_str("    for k in INPUT_KEYS { slot_inputs.push(inputs.get(k).ok_or(\"missing input\")?.clone()); }\n");
+    }
+    source.push_str("    let mut vals = vec![Value::Null; DECISION_COUNT];\n");
+    source.push_str("    evaluate_core(&slot_inputs, Some(inputs), &mut vals)?;\n");
+    source.push_str("    let mut results = BTreeMap::new();\n");
+    source.push_str("    for (&k, v) in DECISION_KEYS.iter().zip(vals) { results.insert(k, v); }\n");
     source.push_str("    Ok(results)\n}\n");
 
     // Emit call_function dispatcher for first-class closures (Node::Closure / DynamicInvocation)
@@ -1513,6 +1555,9 @@ pub fn verify_and_generate(artifact: &DmnIrArtifact) -> Check<String> {
         }
     }
     source.push_str("        _ => {\n            let _ = (inputs, named_inputs);\n            Err(\"unknown invocable\")\n        }\n    }\n}\n");
+    if let Some(typed_src) = typed::try_generate(artifact, &types, &declarations, &bkm_declarations, &slots) {
+        source.push_str(&typed_src);
+    }
     Ok(source)
 }
 
@@ -2164,7 +2209,11 @@ impl ExpressionEmitter<'_, '_> {
                 }
                 depth = self.arithmetic_depths.get(&target).copied().unwrap_or(0);
                 bounds = self.numeric_bounds.get(&target).copied();
-                format!("v{}.clone()", self.slots[&target])
+                if self.declarations[&target].decision.is_none() {
+                    format!("v{}.as_ref().clone()", self.slots[&target])
+                } else {
+                    format!("v{}.clone()", self.slots[&target])
+                }
             }
             Node::LocalReference(reference) if self.locals_enabled => {
                 if let Some(unused) = &mut self.unused_captures {
@@ -2281,28 +2330,120 @@ impl ExpressionEmitter<'_, '_> {
                 block
             }
             Node::FieldAccess(access) => {
-                let source =
-                    self.expression(access.source.as_deref().ok_or("missing field source")?)?;
-                if !self.locals_enabled {
-                    let Type::Record(index) = source.ty else {
-                        return Err("field access requires a record source");
-                    };
-                    let (_, field_type) = self.types.records[index]
-                        .fields
-                        .iter()
-                        .find(|(name, _)| *name == access.field_name)
-                        .ok_or("record field does not exist")?;
-                    if *field_type != ty {
-                        return Err("record field result type mismatch");
+                let source_expr = access.source.as_deref().ok_or("missing field source")?;
+                if self.structured && self.locals_enabled {
+                    if let Some(Node::ContextLiteral(ctx_lit)) = source_expr.node.as_ref() {
+                        let outer = self.locals.clone();
+                        let outer_closures = self.closures.clone();
+                        let mut block = String::from("{ ");
+                        let mut matched_slot: Option<usize> = None;
+                        for binding in &ctx_lit.entries {
+                            let id = nonempty(&binding.binding_id)?;
+                            let slot = {
+                                *self.call_serial += 1;
+                                *self.call_serial
+                            };
+                            if let Some(closure) = &binding.closure {
+                                let def = closure
+                                    .definition
+                                    .as_ref()
+                                    .ok_or("missing closure definition")?;
+                                let fn_val = self.emit_first_class_closure(def)?;
+                                write!(block, "let l{slot} = {fn_val}; ").unwrap();
+                                if closure.name == access.field_name {
+                                    matched_slot = Some(slot);
+                                }
+                                self.locals.insert(
+                                    id.to_owned(),
+                                    Emitted {
+                                        ty: Type::Scalar(DmnIrScalarType::ScalarTypeNull),
+                                        value: format!("l{slot}.clone()"),
+                                        depth: 0,
+                                        bounds: None,
+                                    },
+                                );
+                                continue;
+                            }
+                            let variable =
+                                binding.variable.as_ref().ok_or("missing local variable")?;
+                            let mut val = self.expression(
+                                binding.value.as_ref().ok_or("missing local value")?,
+                            )?;
+                            depth = depth.max(val.depth);
+                            write!(block, "let l{slot} = {}; ", val.value).unwrap();
+                            if variable.name == access.field_name {
+                                matched_slot = Some(slot);
+                            }
+                            val.value = format!("l{slot}.clone()");
+                            self.locals.insert(id.to_owned(), val);
+                        }
+                        self.locals = outer;
+                        self.closures = outer_closures;
+                        if ty == Number
+                            || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                        {
+                            bounds = Some(NumericBounds::INPUT);
+                        }
+                        if let Some(s) = matched_slot {
+                            write!(block, "l{s} }}").unwrap();
+                        } else {
+                            block.push_str("Value::Null }");
+                        }
+                        block
+                    } else {
+                        let source = self.expression(source_expr)?;
+                        depth = source.depth;
+                        if ty == Number
+                            || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                        {
+                            bounds = Some(NumericBounds::INPUT);
+                        }
+                        if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
+                            format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
+                        } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                            format!("field_ref(&{borrowed}, {:?})", access.field_name)
+                        } else if let Some(inner) = source
+                            .value
+                            .strip_prefix("field_ref(")
+                            .and_then(|s| s.strip_suffix(')'))
+                        {
+                            format!(
+                                "match field_borrow({inner}) {{ Some(v) => field_ref(v, {:?}), None => field(field_ref({inner}), {:?}) }}",
+                                access.field_name, access.field_name
+                            )
+                        } else {
+                            format!("field({}, {:?})", source.value, access.field_name)
+                        }
+                    }
+                } else {
+                    let source = self.expression(source_expr)?;
+                    if !self.locals_enabled {
+                        let Type::Record(index) = source.ty else {
+                            return Err("field access requires a record source");
+                        };
+                        let (_, field_type) = self.types.records[index]
+                            .fields
+                            .iter()
+                            .find(|(name, _)| *name == access.field_name)
+                            .ok_or("record field does not exist")?;
+                        if *field_type != ty {
+                            return Err("record field result type mismatch");
+                        }
+                    }
+                    depth = source.depth;
+                    if ty == Number
+                        || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
+                    {
+                        bounds = Some(NumericBounds::INPUT);
+                    }
+                    if let Some(borrowed) = source.value.strip_suffix(".as_ref().clone()") {
+                        format!("field_ref({borrowed}.as_ref(), {:?})", access.field_name)
+                    } else if let Some(borrowed) = source.value.strip_suffix(".clone()") {
+                        format!("field_ref(&{borrowed}, {:?})", access.field_name)
+                    } else {
+                        format!("field({}, {:?})", source.value, access.field_name)
                     }
                 }
-                depth = source.depth;
-                if ty == Number
-                    || matches!(ty, Type::Collection(index) if self.types.collections[index] == Number)
-                {
-                    bounds = Some(NumericBounds::INPUT);
-                }
-                format!("field({}, {:?})", source.value, access.field_name)
             }
             Node::Unary(unary) if self.structured => {
                 let Emitted {
@@ -2395,8 +2536,24 @@ impl ExpressionEmitter<'_, '_> {
                                 format!("power({left}, {right})")
                             }
                         }
-                        Ok(BinaryOperatorEqual) => format!("equal({left}, {right})"),
-                        Ok(BinaryOperatorNotEqual) => format!("not(equal({left}, {right}))"),
+                        Ok(BinaryOperatorEqual) => {
+                            let lr = left.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| left.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({left})"));
+                            let rr = right.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| right.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({right})"));
+                            format!("equal_ref({lr}, {rr})")
+                        }
+                        Ok(BinaryOperatorNotEqual) => {
+                            let lr = left.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| left.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({left})"));
+                            let rr = right.strip_suffix(".as_ref().clone()").map(|s| format!("{s}.as_ref()"))
+                                .or_else(|| right.strip_suffix(".clone()").map(|s| format!("&{s}")))
+                                .unwrap_or_else(|| format!("&({right})"));
+                            format!("not(equal_ref({lr}, {rr}))")
+                        }
                         Ok(BinaryOperatorLess) => {
                             format!("ordered({left}, {right}, Ordering::is_lt)")
                         }
@@ -2600,7 +2757,11 @@ impl ExpressionEmitter<'_, '_> {
         let mut global_cap_map: BTreeMap<Key<'_>, usize> = BTreeMap::new();
         for &dep in &self.dependencies {
             if let Some(&slot) = self.slots.get(&dep) {
-                capture_exprs.push(format!("v{slot}.clone()"));
+                if self.declarations[&dep].decision.is_none() {
+                    capture_exprs.push(format!("v{slot}.as_ref().clone()"));
+                } else {
+                    capture_exprs.push(format!("v{slot}.clone()"));
+                }
                 global_cap_map.insert(dep, cap_idx);
                 cap_idx += 1;
             }
@@ -2642,9 +2803,17 @@ impl ExpressionEmitter<'_, '_> {
         let mut body_src = body_emitted.value;
         for (dep, c_idx) in global_cap_map {
             let slot = self.slots[&dep];
-            let needle = format!("v{slot}.clone()");
-            let replacement = format!("captures[{c_idx}].clone()");
-            body_src = body_src.replace(&needle, &replacement);
+            body_src = body_src
+                .replace(
+                    &format!("v{slot}.as_ref().clone()"),
+                    &format!("captures[{c_idx}].clone()"),
+                )
+                .replace(&format!("v{slot}.as_ref()"), &format!("&captures[{c_idx}]"))
+                .replace(&format!("&v{slot}"), &format!("&captures[{c_idx}]"))
+                .replace(
+                    &format!("v{slot}.clone()"),
+                    &format!("captures[{c_idx}].clone()"),
+                );
         }
 
         let fn_id = self.functions.len();

@@ -1,0 +1,53 @@
+name: FEEL Grammar Fuzzing (FEEL-FUZZ-CI)
+
+on:
+  schedule:
+    # Nightly bounded randomized grammar fuzzing (03:00 UTC)
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Deterministic long seed or 'random'"
+        required: false
+        default: "random"
+      iterations:
+        description: "Maximum fuzz iterations"
+        required: false
+        default: "50000"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "dmn-feel-parser/**"
+      - ".github/workflows/feel-fuzz.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  feel-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Run bounded seeded FEEL grammar fuzzer
+        env:
+          FUZZ_SEED: ${{ github.event.inputs.seed || (github.event_name == 'schedule' && 'random' || '14062026') }}
+          FUZZ_ITERS: ${{ github.event.inputs.iterations || '50000' }}
+        run: >
+          mvn --batch-mode -pl dmn-feel-parser -am
+          -Dtest=FeelContinuousFuzzTest -DfailIfNoTests=false
+          -Dfeel.fuzz.seed="$FUZZ_SEED"
+          -Dfeel.fuzz.iterations="$FUZZ_ITERS"
+          -Dfeel.fuzz.maxMillis=180000
+          test

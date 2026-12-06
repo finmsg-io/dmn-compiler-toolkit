@@ -45,7 +45,9 @@ nav:
       - Authoring DSL (.decision): dsl.md
       - Portable DMNIR (v1.0): dmnir.md
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
+      - GraalVM Native Image & dmnc CLI: guides/graalvm-native-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
+      - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
       - DMN Modeler & Analyst Guide: guides/modeler-guide.md
@@ -83,6 +85,7 @@ nav:
           - ADR-0025 Runtime IR Persistence: architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md
           - ADR-0026 Structured Portable DMNIR: architecture/adr/adr-0026-structured-portable-dmnir.md
           - ADR-0027 DMNIR v1 & Canonical Digest: architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md
+          - ADR-0028 Release 1.5 Capability & Topology: architecture/adr/adr-0028-release-1-5-capability-and-topology-decision.md
 
       - Chapters:
           - Vision: "architecture/chapters/01-Vision.md"

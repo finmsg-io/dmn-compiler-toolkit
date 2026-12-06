@@ -815,3 +815,10 @@ TCK measurement is inferred from these developer tests.
 The 20% usage reserve was reached during this work; finish verification/handover
 and start no additional implementation. Logging and prior link/history changes
 remain uncommitted; `0d5ac94` is the latest pushed capability/evidence checkpoint.
+
+## R14-06 operational hardening closure (2026-12-06)
+
+- **HARD-02 disposition (`closed`):** `SparkSqlLiterals.string` is consolidated across all Spark SQL emission sites; `166/166` default-parser (`spark.sql.parser.escapedStringLiterals=false`) and legacy-parser (`true`) generator regressions pass, and `3,437/3,437` official native Spark 4.2.0 TCK cases pass under the supported default parser contract (`spark.sql.parser.escapedStringLiterals=false`). The two historical 2026-10-25 30-second timeouts under the deprecated legacy parser setting are formally closed as unsupported legacy parser mode.
+- **COVERAGE enforcement (`delivered`):** Per-module JaCoCo line-coverage floors calibrated ~5 percentage points below measured baselines across all 16 default reactor modules (excluding generated-only/test-only modules) in `docs/assets/coverage-floors-1.4.json`, enforced via `tools/verify_coverage_floors.py` (with unit tests in `tools/tests/test_verify_coverage_floors.py`) and wired into `.github/workflows/ci.yml`.
+- **FEEL-FUZZ-CI (`delivered`):** Time-bounded, deterministically seeded grammar-guided FEEL fuzzer (`FeelContinuousFuzzTest`) covering expressions and unary tests, wired into nightly and PR CI via `.github/workflows/feel-fuzz.yml`.
+- **Section 6 concurrency & gRPC deployment boundary (`delivered`):** Verified 16-thread concurrent evaluation with zero cross-request state leakage across `DmnRuntime`, direct generated Java, portable DMNIR Java, live in-process gRPC handlers, and concurrent distinct `ExternalJavaPolicy` instances (`DmnRuntimeAndBackendConcurrencyTest`). Documented explicit gRPC service-handler vs. host deployment boundary (auth, TLS, deadlines, request size limits owned by the hosting server/proxy) in [dmn-grpc TODO](../../todos/dmn-grpc.md).

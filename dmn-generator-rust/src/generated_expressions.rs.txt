@@ -2,6 +2,99 @@ use std::cmp::Ordering;
 
 const DECIMAL_LIMB_BASE: u64 = 1_000_000_000;
 
+const POW10_I128: [i128; 38] = [
+    1,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    100_000_000,
+    1_000_000_000,
+    10_000_000_000,
+    100_000_000_000,
+    1_000_000_000_000,
+    10_000_000_000_000,
+    100_000_000_000_000,
+    1_000_000_000_000_000,
+    10_000_000_000_000_000,
+    100_000_000_000_000_000,
+    1_000_000_000_000_000_000,
+    10_000_000_000_000_000_000,
+    100_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000,
+    100_000_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000_000,
+    100_000_000_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000_000_000,
+    100_000_000_000_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000_000_000_000,
+    100_000_000_000_000_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000_000_000_000_000,
+    100_000_000_000_000_000_000_000_000_000_000_000,
+    1_000_000_000_000_000_000_000_000_000_000_000_000,
+    10_000_000_000_000_000_000_000_000_000_000_000_000,
+];
+
+#[inline]
+fn parse_i128_coeff(s: &str) -> Option<i128> {
+    let bytes = s.as_bytes();
+    if bytes.is_empty() {
+        return None;
+    }
+    let (neg, digits) = if bytes[0] == b'-' {
+        (true, &bytes[1..])
+    } else {
+        (false, bytes)
+    };
+    if digits.is_empty() || digits.len() > 36 {
+        return None;
+    }
+    let mut acc: i128 = 0;
+    for &b in digits {
+        acc = acc * 10 + (b - b'0') as i128;
+    }
+    Some(if neg { -acc } else { acc })
+}
+
+#[inline]
+fn format_i128_coeff(n: i128) -> Coeff {
+    if n == 0 {
+        return Coeff::from("0");
+    }
+    let mut buf = [0u8; 40];
+    let mut idx = buf.len();
+    let neg = n < 0;
+    let mut v = n.unsigned_abs();
+    while v > 0 {
+        idx -= 1;
+        buf[idx] = b'0' + (v % 10) as u8;
+        v /= 10;
+    }
+    if neg {
+        idx -= 1;
+        buf[idx] = b'-';
+    }
+    let slice = &buf[idx..];
+    if slice.len() <= 22 {
+        let mut out = [0u8; 22];
+        out[..slice.len()].copy_from_slice(slice);
+        Coeff::Inline {
+            len: slice.len() as u8,
+            buf: out,
+        }
+    } else {
+        Coeff::Heap(String::from_utf8(slice.to_vec()).expect("ASCII digits"))
+    }
+}
+
 fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
     let (
         Value::Number {
@@ -17,6 +110,28 @@ fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
         return Value::Null;
     };
     let scale = left_scale.max(right_scale);
+    let diff_l = (scale - left_scale) as usize;
+    let diff_r = (scale - right_scale) as usize;
+    if diff_l < POW10_I128.len() && diff_r < POW10_I128.len() {
+        if let (Some(lv), Some(rv)) = (parse_i128_coeff(&left), parse_i128_coeff(&right)) {
+            if let (Some(ls), Some(rs)) = (
+                lv.checked_mul(POW10_I128[diff_l]),
+                rv.checked_mul(POW10_I128[diff_r]),
+            ) {
+                let res = if subtract {
+                    ls.checked_sub(rs)
+                } else {
+                    ls.checked_add(rs)
+                };
+                if let Some(sum) = res {
+                    return Value::Number {
+                        coefficient: format_i128_coeff(sum),
+                        scale,
+                    };
+                }
+            }
+        }
+    }
     let left_negative = left.starts_with('-');
     let right_negative = right.starts_with('-') ^ subtract;
     let left_digits = left.trim_start_matches('-');
@@ -66,7 +181,7 @@ fn decimal_arithmetic(left: Value, right: Value, subtract: bool) -> Value {
     }
     digits.reverse();
     Value::Number {
-        coefficient: String::from_utf8(digits).expect("arithmetic emits ASCII digits"),
+        coefficient: String::from_utf8(digits).expect("arithmetic emits ASCII digits").into(),
         scale,
     }
 }
@@ -97,6 +212,14 @@ fn multiply(left: Value, right: Value) -> Value {
             scale,
         };
     }
+    if let (Some(lv), Some(rv)) = (parse_i128_coeff(&left), parse_i128_coeff(&right)) {
+        if let Some(prod) = lv.checked_mul(rv) {
+            return Value::Number {
+                coefficient: format_i128_coeff(prod),
+                scale,
+            };
+        }
+    }
     let negative = left.starts_with('-') ^ right.starts_with('-');
     let left = decimal_limbs(&left);
     let right = decimal_limbs(&right);
@@ -122,7 +245,7 @@ fn multiply(left: Value, right: Value) -> Value {
     for limb in digits {
         write!(coefficient, "{limb:09}").unwrap();
     }
-    Value::Number { coefficient, scale }
+    Value::Number { coefficient: coefficient.into(), scale }
 }
 
 fn decimal_limbs(coefficient: &str) -> Vec<u64> {
@@ -139,17 +262,22 @@ fn decimal_limbs(coefficient: &str) -> Vec<u64> {
 }
 
 fn negate(value: Value) -> Value {
-    if let Value::Number {
-        mut coefficient,
-        scale,
-    } = value
-    {
-        if coefficient.starts_with('-') {
-            coefficient.remove(0);
-        } else if coefficient != "0" {
-            coefficient.insert(0, '-');
+    if let Value::Number { coefficient, scale } = value {
+        let s = coefficient.as_str();
+        let next = if let Some(rest) = s.strip_prefix('-') {
+            Coeff::from(rest)
+        } else if s != "0" {
+            let mut neg_s = String::with_capacity(s.len() + 1);
+            neg_s.push('-');
+            neg_s.push_str(s);
+            Coeff::from(neg_s)
+        } else {
+            coefficient
+        };
+        Value::Number {
+            coefficient: next,
+            scale,
         }
-        Value::Number { coefficient, scale }
     } else {
         Value::Null
     }
@@ -197,7 +325,11 @@ fn logical_value(value: Value) -> Value {
 }
 
 fn equal(left: Value, right: Value) -> Value {
-    match (&left, &right) {
+    equal_ref(&left, &right)
+}
+
+fn equal_ref(left: &Value, right: &Value) -> Value {
+    match (left, right) {
         (Value::Null, Value::Null) => Value::Boolean(true),
         (Value::Null, _) | (_, Value::Null) => Value::Boolean(false),
         (Value::Boolean(a), Value::Boolean(b)) => Value::Boolean(a == b),
@@ -206,7 +338,7 @@ fn equal(left: Value, right: Value) -> Value {
                 return Value::Boolean(false);
             }
             for (x, y) in a.iter().zip(b.iter()) {
-                if !matches!(equal(x.clone(), y.clone()), Value::Boolean(true)) {
+                if !matches!(equal_ref(x, y), Value::Boolean(true)) {
                     return Value::Boolean(false);
                 }
             }
@@ -220,7 +352,7 @@ fn equal(left: Value, right: Value) -> Value {
                 let Some(v2) = b.get(k) else {
                     return Value::Boolean(false);
                 };
-                if !matches!(equal(v1.clone(), v2.clone()), Value::Boolean(true)) {
+                if !matches!(equal_ref(v1, v2), Value::Boolean(true)) {
                     return Value::Boolean(false);
                 }
             }
@@ -247,17 +379,17 @@ fn equal(left: Value, right: Value) -> Value {
             Value::Boolean(
                 eff_li1 == eff_li2
                     && eff_ui1 == eff_ui2
-                    && matches!(equal((**l1).clone(), (**l2).clone()), Value::Boolean(true))
-                    && matches!(equal((**u1).clone(), (**u2).clone()), Value::Boolean(true)),
+                    && matches!(equal_ref(l1, l2), Value::Boolean(true))
+                    && matches!(equal_ref(u1, u2), Value::Boolean(true)),
             )
         }
         (Value::Time(_), Value::Time(_)) | (Value::DateTime(_), Value::DateTime(_)) => {
-            match compare(&left, &right) {
+            match compare(left, right) {
                 Some(order) => Value::Boolean(order.is_eq()),
                 None => Value::Boolean(false),
             }
         }
-        _ => match compare(&left, &right) {
+        _ => match compare(left, right) {
             Some(order) => Value::Boolean(order.is_eq()),
             None => Value::Null,
         },
@@ -338,9 +470,11 @@ fn padded(digits: &str, width: usize) -> impl Iterator<Item = u8> + '_ {
 
 fn string_concat(left: Value, right: Value) -> Value {
     match (left, right) {
-        (Value::Text(mut a), Value::Text(b)) => {
-            a.push_str(&b);
-            Value::Text(a)
+        (Value::Text(a), Value::Text(b)) => {
+            let mut s = String::with_capacity(a.len() + b.len());
+            s.push_str(&a);
+            s.push_str(&b);
+            Value::Text(s.into())
         }
         _ => Value::Null,
     }
@@ -388,20 +522,24 @@ fn to_integer(coefficient: &str, scale: i32) -> Option<i64> {
 
 fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
     let Value::Number {
-        mut coefficient,
+        coefficient,
         mut scale,
     } = val
     else {
         return val;
     };
-    while coefficient.len() > 1 && coefficient.ends_with('0') && scale > 0 {
-        coefficient.pop();
+    let mut trimmed = coefficient.as_str();
+    while trimmed.len() > 1 && trimmed.ends_with('0') && scale > 0 {
+        trimmed = &trimmed[..trimmed.len() - 1];
         scale -= 1;
     }
-    let is_neg = coefficient.starts_with('-');
-    let digits = coefficient.trim_start_matches('-');
+    let is_neg = trimmed.starts_with('-');
+    let digits = trimmed.trim_start_matches('-');
     if digits.len() <= max_prec {
-        return Value::Number { coefficient, scale };
+        return Value::Number {
+            coefficient: Coeff::from(trimmed),
+            scale,
+        };
     }
     let excess = digits.len() - max_prec;
     let keep = &digits[..max_prec];
@@ -430,7 +568,7 @@ fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
         }
         res.push_str(std::str::from_utf8(&bytes).unwrap());
         Value::Number {
-            coefficient: res,
+            coefficient: res.into(),
             scale,
         }
     } else {
@@ -440,7 +578,7 @@ fn trim_decimal_precision(val: Value, max_prec: usize) -> Value {
         }
         res.push_str(keep);
         Value::Number {
-            coefficient: res,
+            coefficient: res.into(),
             scale,
         }
     }
@@ -493,15 +631,110 @@ fn from_f64(val: f64) -> Value {
         coef.push_str(&s[..dot]);
         coef.push_str(&s[dot + 1..]);
         Value::Number {
-            coefficient: coef,
+            coefficient: coef.into(),
             scale,
         }
     } else {
         Value::Number {
-            coefficient: s.to_string(),
+            coefficient: s.to_string().into(),
             scale: 0,
         }
     }
+}
+
+#[inline]
+fn mul_u128_wide(a: u128, b: u128) -> (u128, u128) {
+    let a_lo = a as u64 as u128;
+    let a_hi = (a >> 64) as u64 as u128;
+    let b_lo = b as u64 as u128;
+    let b_hi = (b >> 64) as u64 as u128;
+    let ll = a_lo * b_lo;
+    let lh = a_lo * b_hi;
+    let hl = a_hi * b_lo;
+    let hh = a_hi * b_hi;
+    let mid = (ll >> 64) + (lh as u64 as u128) + (hl as u64 as u128);
+    let lo = (ll & 0xFFFF_FFFF_FFFF_FFFF) | (mid << 64);
+    let hi = hh + (lh >> 64) + (hl >> 64) + (mid >> 64);
+    (hi, lo)
+}
+
+#[inline]
+fn div_u256_by_u64(hi: u128, lo: u128, d: u64) -> (u128, u128, u64) {
+    let d128 = d as u128;
+    let q_hi = hi / d128;
+    let r_hi = hi % d128;
+    let lo_hi = (r_hi << 64) | (lo >> 64);
+    let q_lo_hi = lo_hi / d128;
+    let r_lo_hi = lo_hi % d128;
+    let lo_lo = (r_lo_hi << 64) | (lo & 0xFFFF_FFFF_FFFF_FFFF);
+    let q_lo_lo = lo_lo / d128;
+    let rem = (lo_lo % d128) as u64;
+    (q_hi, (q_lo_hi << 64) | q_lo_lo, rem)
+}
+
+fn mul_u128_trim34(a: u128, a_scale: i32, b: u128, b_scale: i32) -> (u128, i32) {
+    let mut scale = a_scale + b_scale;
+    if a == 0 || b == 0 {
+        return (0, scale);
+    }
+    let (mut hi, mut lo) = mul_u128_wide(a, b);
+    // Extract decimal digits into stack buffer (reversed)
+    let mut digits = [0u8; 80];
+    let mut dlen = 0usize;
+    while hi != 0 {
+        let (nh, nl, rem) = div_u256_by_u64(hi, lo, 1_000_000_000);
+        hi = nh;
+        lo = nl;
+        let mut r = rem;
+        for _ in 0..9 {
+            digits[dlen] = (r % 10) as u8;
+            r /= 10;
+            dlen += 1;
+        }
+    }
+    let mut v = lo;
+    while v > 0 {
+        digits[dlen] = (v % 10) as u8;
+        v /= 10;
+        dlen += 1;
+    }
+    // Strip trailing zeros (which are at the start of reversed digits) while scale > 0
+    let mut start = 0usize;
+    while dlen - start > 1 && digits[start] == 0 && scale > 0 {
+        start += 1;
+        scale -= 1;
+    }
+    let sig_len = dlen - start;
+    if sig_len > 34 {
+        let excess = sig_len - 34;
+        let next_digit = digits[start + excess - 1];
+        start += excess;
+        scale -= excess as i32;
+        if next_digit >= 5 {
+            let mut carry = true;
+            for i in start..dlen {
+                if digits[i] == 9 {
+                    digits[i] = 0;
+                } else {
+                    digits[i] += 1;
+                    carry = false;
+                    break;
+                }
+            }
+            if carry {
+                digits[dlen] = 1;
+                dlen += 1;
+                // Trim back to 34 digits (1000..0 -> 100..0 with scale -= 1)
+                start += 1;
+                scale -= 1;
+            }
+        }
+    }
+    let mut res: u128 = 0;
+    for i in (start..dlen).rev() {
+        res = res * 10 + digits[i] as u128;
+    }
+    (res, scale)
 }
 
 fn power(left: Value, right: Value) -> Value {
@@ -530,6 +763,49 @@ fn power(left: Value, right: Value) -> Value {
         } else {
             (exp as u64, false)
         };
+        // Fast stack-only u128/u256 binary exponentiation for <= 34-digit bases
+        let base_neg = left_coef.starts_with('-');
+        let base_digits = left_coef.trim_start_matches('-');
+        if base_digits.len() <= 34 {
+            let mut base_u: u128 = 0;
+            for &b in base_digits.as_bytes() {
+                base_u = base_u * 10 + (b - b'0') as u128;
+            }
+            let mut base_s = *left_scale;
+            let mut acc_u: u128 = 1;
+            let mut acc_s: i32 = 0;
+            let mut e = positive_exp;
+            let res_neg = base_neg && (positive_exp % 2 == 1);
+            while e > 0 {
+                if e % 2 == 1 {
+                    (acc_u, acc_s) = mul_u128_trim34(acc_u, acc_s, base_u, base_s);
+                }
+                e /= 2;
+                if e > 0 {
+                    (base_u, base_s) = mul_u128_trim34(base_u, base_s, base_u, base_s);
+                }
+            }
+            let acc_i = if res_neg && acc_u != 0 {
+                -(acc_u as i128)
+            } else {
+                acc_u as i128
+            };
+            let acc = Value::Number {
+                coefficient: format_i128_coeff(acc_i),
+                scale: acc_s,
+            };
+            return if invert {
+                divide(
+                    Value::Number {
+                        coefficient: "1".into(),
+                        scale: 0,
+                    },
+                    acc,
+                )
+            } else {
+                acc
+            };
+        }
         let mut base = left.clone();
         let mut e = positive_exp;
         let mut acc = Value::Number {

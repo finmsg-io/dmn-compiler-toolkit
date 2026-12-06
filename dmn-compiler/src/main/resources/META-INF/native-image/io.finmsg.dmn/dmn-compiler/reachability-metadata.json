@@ -1,0 +1,12 @@
+{
+  "reflection": [
+    {
+      "type": "io.finmsg.dmn.compiler.cli.DmnDslCli",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    }
+  ],
+  "resources": [],
+  "bundles": [],
+  "jni": []
+}

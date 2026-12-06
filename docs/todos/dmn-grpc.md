@@ -1,7 +1,7 @@
 # `dmn-grpc` TODO List
 
-Last reviewed: 2026-10-28
-Current status: **Listed generator/adapter foundation delivered; operational follow-up remains open.**
+Last reviewed: 2026-12-06
+Current status: **Generator/adapter foundation, typed/generic 3,437-case TCK conformance, concurrency verification, and deployment-boundary contract delivered (`R14-06`).**
 
 ## Work Items
 
@@ -12,15 +12,10 @@ Current status: **Listed generator/adapter foundation delivered; operational fol
 - [x] Module documentation and slice specifications
 
 
-## Open follow-up work
+## Concurrency & deployment-boundary contract (`R14-06`)
 
-The [hardening task](../dev/slices/security-correctness-hardening-task-2026-10-24.md)
-records the completed external-function policy across service entry points
-(HARD-01, verified by in-process denial/permission tests) and owns the continuing
-investigation of deployment responsibilities (P2). Establish whether authentication,
-TLS, request limits and deadlines belong to this adapter or its hosting service.
-Absence of server bootstrap code is not, by itself, a defect in a service adapter.
-The broader strongly typed contract milestone remains separate roadmap work.
+- **Service-handler responsibility boundary:** `dmn-grpc` generates stateless, transport-agnostic gRPC service handlers (`*Grpc.ImplBase`) wrapping compiled Java decision engines; it intentionally does **not** ship an opinionated Netty server bootstrap. **Authentication, mTLS/TLS termination, per-RPC deadlines, max inbound message size, rate limiting, and authorization belong to the hosting service/sidecar/ingress** (e.g., Spring Boot, Quarkus, Micronaut, Envoy, or custom `Grpc.newServerBuilderForPort(...)`).
+- **Thread safety & policy isolation:** Generated handlers and engines hold only immutable configuration and an immutable `ExternalJavaPolicy` (default `ExternalJavaPolicy.denyAll()`). Verified under 16-thread concurrent evaluation stress (`DmnRuntimeAndBackendConcurrencyTest`) with zero cross-request state leakage across `DmnRuntime`, direct generated Java, portable DMNIR Java, and live in-process gRPC handlers. Callers must not mutate host input maps/lists while an evaluation is in flight.
 
 ## Typed service execution and conformance measurement
 

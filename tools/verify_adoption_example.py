@@ -116,10 +116,10 @@ const NS: &str = "urn:finmsg:examples:payment-quality";
 
 fn run_case(label: &str, reference: &str, currency: &str, amount: &str, iban: &str, exp_score: &str, exp_rel: &str) {
     let mut rec = BTreeMap::new();
-    rec.insert("Reference".to_string(), Value::Text(reference.to_string()));
-    rec.insert("Currency".to_string(), Value::Text(currency.to_string()));
-    rec.insert("Amount".to_string(), Value::Number { coefficient: amount.to_string(), scale: 0 });
-    rec.insert("DebtorIban".to_string(), Value::Text(iban.to_string()));
+    rec.insert("Reference".to_string(), Value::Text(reference.into()));
+    rec.insert("Currency".to_string(), Value::Text(currency.into()));
+    rec.insert("Amount".to_string(), Value::Number { coefficient: amount.into(), scale: 0 });
+    rec.insert("DebtorIban".to_string(), Value::Text(iban.into()));
 
     let mut inputs = BTreeMap::new();
     inputs.insert((NS, "input_Payment"), Value::Record(rec));
@@ -127,8 +127,8 @@ fn run_case(label: &str, reference: &str, currency: &str, amount: &str, iban: &s
     let out = evaluate(&inputs).expect("evaluation must succeed");
     let score = out.get(&(NS, "decision_QualityScore")).expect("QualityScore");
     let rel = out.get(&(NS, "decision_ReleaseDecision")).expect("ReleaseDecision");
-    assert_eq!(score, &Value::Number { coefficient: exp_score.to_string(), scale: 0 }, "{label}: score mismatch");
-    assert_eq!(rel, &Value::Text(exp_rel.to_string()), "{label}: release decision mismatch");
+    assert_eq!(score, &Value::Number { coefficient: exp_score.into(), scale: 0 }, "{label}: score mismatch");
+    assert_eq!(rel, &Value::Text(exp_rel.into()), "{label}: release decision mismatch");
     println!("RUST_CASE_OK {label} score={exp_score} release={exp_rel}");
 }
 

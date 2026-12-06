@@ -57,6 +57,41 @@ fn main() {
 }
 ```
 
+### Zero-Allocation High-Performance API (`pub mod typed`)
+
+Alongside the generic `evaluate(&BTreeMap)` and `evaluate_into(&[Value], &mut [Value])` APIs, `dmn-generator-rust` emits a zero-allocation, statically typed **`pub mod typed`** module containing `Copy` structs (`Inputs`, `Outputs`, nested `Rec0..RecN`), binary `Dec { m: i128, s: i32 }` registers (exact IEEE-754 `DECIMAL128` with zero ASCII parsing/formatting), and demand-driven per-decision evaluators (`evaluate_<decision>(&Inputs)`):
+
+```rust
+use generated_dmn::typed;
+
+let inputs = typed::Inputs {
+    speed: Some(typed::Dec::new(115, 0)),
+    speed_limit: Some(typed::Dec::new(80, 0)),
+};
+let out = typed::evaluate(&inputs);                         // full model (0 heap allocations)
+let pts = typed::evaluate_violation_points(&inputs);        // demand-driven single decision
+typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check batch slice
+```
+
+**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity vs. `evaluate(&map)` + `3,437/3,437` official OMG DMN TCK PASS):**
+
+| Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java | 4–8 Threads (4 Physical Cores) |
+| --- | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`)** | **61.66M ops/s** (`0.016 µs`) | **68.99M ops/s** (`0.014 µs`) | **22.58×** | **139.25M ops/s** |
+| **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **401.26×** | **295.09M ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **1.21M / 1.24M ops/s** (`0.825 / 0.808 µs`) | **1,384,766 ops/s** (`0.722 µs`) | **22.47×** | **2.49M / 2.56M+ ops/s** |
+
+*\*Measured with `RUSTFLAGS="-C target-cpu=native"` (AVX2/BMI2).*
+
+See the full [Performance & Cross-Provider Benchmarks Guide](performance-and-benchmarks.md) for the complete 8-engine comparison.
+
+### Zero-Copy Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`)
+
+Generated crates also expose **`pub mod arrow_ffi`** implementing the official Apache Arrow C Data Interface (`ArrowSchema`, `ArrowArray`, `evaluate_struct`, `evaluate_struct_c`) with **zero external crates**. Callers from **PyArrow, Polars, DuckDB, Spark, or Java Panama FFM** can pass Arrow `Struct` batches (including nested `Struct`s, `Decimal128`, `Int64`, `Int32`, `Boolean`, `Utf8`, `LargeUtf8`) directly into Rust without serialization:
+
+- **Small (`Traffic Violation`, 10k Arrow batch, `10,000/10,000` parity):** **31,066,369 rows/s** (`0.032 µs/row`)
+- **Big (`OMG Ch. 11`, 10k Arrow batch, 4 nested `Struct`s, 11 output columns, `10,000/10,000` parity):** **756,788 rows/s** (`1.321 µs/row`)
+
 ---
 
 ## 2. DMNIR `v1.0` & Retained `1.2.0` `v0` Compatibility

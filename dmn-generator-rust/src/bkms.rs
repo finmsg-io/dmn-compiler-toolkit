@@ -196,7 +196,7 @@ impl ExpressionEmitter<'_, '_> {
             if self.types.extended {
                 write!(
                     prefix,
-                    "let b{serial}_{position}_raw = {}; let b{serial}_{position} = coerce_output(b{serial}_{position}_raw.clone(), {}); if !matches!(b{serial}_{position}_raw, Value::Null) && matches!(b{serial}_{position}, Value::Null) {{ b{serial}_ok = false; }} ",
+                    "let b{serial}_{position}_raw = {}; let b{serial}_{position}_was_null = matches!(b{serial}_{position}_raw, Value::Null); let b{serial}_{position} = coerce_output(b{serial}_{position}_raw, {}); if !b{serial}_{position}_was_null && matches!(b{serial}_{position}, Value::Null) {{ b{serial}_ok = false; }} ",
                     value.value,
                     expected.source()
                 )

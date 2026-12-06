@@ -2,9 +2,15 @@ package io.finmsg.dmn.lsp;
 
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
+import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.*;
+import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,7 +51,31 @@ public final class DmnLspWorkspace {
 	public record TestCaseOutcome(String testName, boolean passed, List<String> failures, int line0) {
 	}
 
+	public record HoverResult(String markdown, SourceSpan.LspRange range) {
+	}
+
+	public record LspLocation(String uri, SourceSpan.LspRange range) {
+	}
+
+	public record DrgNode(String id, String name, String kind, String typeRef, String importAlias, String uri,
+			SourceSpan.LspRange range) {
+	}
+
+	public record DrgEdge(String from, String to, String kind) {
+	}
+
+	public record DrgGraph(String uri, String modelName, String namespace, boolean stale, String mermaid,
+			List<DrgNode> nodes, List<DrgEdge> edges) {
+	}
+
+	public record CompileResult(String outputPath, int bytes, String sha256) {
+	}
+
+	public record ExportResult(String dmnVersion, String outDir, String rootDocument, List<String> files) {
+	}
+
 	private final Map<String, DocumentState> documents = new ConcurrentHashMap<>();
+	private final Map<String, DrgGraph> lastGoodDrgGraphs = new ConcurrentHashMap<>();
 	private final DmnDslReader dslReader = new DmnDslReader();
 	private final DmnCompiler compiler = new DmnCompiler();
 	private final DmnDslTestRunner testRunner = new DmnDslTestRunner();
@@ -67,6 +97,7 @@ public final class DmnLspWorkspace {
 	public void close(String uri) {
 		if (uri != null) {
 			documents.remove(uri);
+			lastGoodDrgGraphs.remove(uri);
 		}
 	}
 
@@ -173,14 +204,18 @@ public final class DmnLspWorkspace {
 
 		DslModel parsed = tryParseBestEffort(text);
 
-		// 1. Record field completion after `<symbol>.` (e.g., `Applicant.` or
-		// `Applicant.Sc`)
+		// 1. Record field or imported-alias member completion after `<symbol>.`
+		// (e.g., `Applicant.` or `DQ.Is`)
 		int dotIdx = beforeCursor.lastIndexOf('.');
 		if (dotIdx > 0) {
 			String afterDot = beforeCursor.substring(dotIdx + 1);
 			if (isIdentifierPrefix(afterDot)) {
 				String ownerToken = extractTrailingIdentifier(beforeCursor.substring(0, dotIdx));
 				if (!ownerToken.isEmpty() && parsed != null) {
+					List<CompletionItem> importedMembers = completeImportedMembers(uri, parsed, ownerToken, afterDot);
+					if (!importedMembers.isEmpty()) {
+						return importedMembers;
+					}
 					List<CompletionItem> fields = completeRecordFields(parsed, ownerToken, afterDot);
 					if (!fields.isEmpty()) {
 						return fields;
@@ -250,6 +285,241 @@ public final class DmnLspWorkspace {
 					testLines.getOrDefault(r.testName(), 0)));
 		}
 		return outcomes;
+	}
+
+	/**
+	 * Computes Markdown hover information (declared/inferred FEEL and record types,
+	 * BKM signatures, import summaries, and constraint summaries) at
+	 * {@code (line0, utf16Char0)}.
+	 */
+	public Optional<HoverResult> hover(String uri, int line0, int utf16Char0, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		DslModel parsed = tryParseBestEffort(doc.text());
+		if (parsed == null || cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		SourceLineIndex lineIndex = parsed.lineIndex().orElseGet(() -> new SourceLineIndex(doc.text()));
+		DmnLspSymbolIndex.ResolvedModel root = new DmnLspSymbolIndex.ResolvedModel(uri, doc.text(), parsed, lineIndex);
+		Map<String, DmnLspSymbolIndex.ResolvedModel> imports = resolveImports(uri, parsed);
+		if (cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		return DmnLspSymbolIndex.hover(root, imports, line0, utf16Char0);
+	}
+
+	/**
+	 * Resolves go-to-definition for local declarations, record fields, import
+	 * locations, and cross-file imported BKMs/decisions/types.
+	 */
+	public Optional<LspLocation> definition(String uri, int line0, int utf16Char0, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		DslModel parsed = tryParseBestEffort(doc.text());
+		if (parsed == null || cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		SourceLineIndex lineIndex = parsed.lineIndex().orElseGet(() -> new SourceLineIndex(doc.text()));
+		DmnLspSymbolIndex.ResolvedModel root = new DmnLspSymbolIndex.ResolvedModel(uri, doc.text(), parsed, lineIndex);
+		Map<String, DmnLspSymbolIndex.ResolvedModel> imports = resolveImports(uri, parsed);
+		if (cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		return DmnLspSymbolIndex.definition(root, imports, line0, utf16Char0);
+	}
+
+	/**
+	 * Computes the read-only DRG topology (JSON nodes/edges with source locations
+	 * plus Mermaid diagram). On transient syntax errors, retains and returns the
+	 * last-good graph for {@code uri} marked {@code stale = true}.
+	 */
+	public Optional<DrgGraph> drgGraph(String uri, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return Optional.empty();
+		}
+		try {
+			DslModel parsed = dslReader.parse(doc.text());
+			if (cancelled.getAsBoolean()) {
+				return Optional.empty();
+			}
+			SourceLineIndex lineIndex = parsed.lineIndex().orElseGet(() -> new SourceLineIndex(doc.text()));
+			DmnLspSymbolIndex.ResolvedModel root = new DmnLspSymbolIndex.ResolvedModel(uri, doc.text(), parsed,
+					lineIndex);
+			Map<String, DmnLspSymbolIndex.ResolvedModel> imports = resolveImports(uri, parsed);
+			if (cancelled.getAsBoolean()) {
+				return Optional.empty();
+			}
+			DrgGraph fresh = DmnLspSymbolIndex.buildDrgGraph(root, imports, false);
+			lastGoodDrgGraphs.put(uri, fresh);
+			return Optional.of(fresh);
+		} catch (DmnDslParseException e) {
+			DrgGraph cached = lastGoodDrgGraphs.get(uri);
+			if (cached != null) {
+				return Optional.of(new DrgGraph(cached.uri(), cached.modelName(), cached.namespace(), true,
+						cached.mermaid(), cached.nodes(), cached.edges()));
+			}
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * Compiles {@code uri} (including unsaved cross-file overlays) to a portable
+	 * DMNIR v1.0 artifact and writes it to {@code outPath} (or a sibling
+	 * {@code <stem>.dmnir} file when {@code outPath} is null/blank).
+	 */
+	public CompileResult compileDmnIr(String uri, String outPath) throws IOException {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			throw new IllegalArgumentException("Document is not open: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(src, resolverFor(uri));
+		byte[] bytes = verified.canonicalBytes();
+		Path target = resolveOutputFile(uri, outPath, ".dmnir");
+		if (target.getParent() != null) {
+			Files.createDirectories(target.getParent());
+		}
+		Files.write(target, bytes);
+		return new CompileResult(target.toString(), bytes.length, verified.sha256());
+	}
+
+	/**
+	 * Compiles {@code uri} and exports standards-conforming DMN XML (default 1.6,
+	 * also supports 1.5 and 1.3) to {@code outDir} (or a sibling
+	 * {@code <stem>-dmn-xml/} directory when {@code outDir} is null/blank).
+	 */
+	public ExportResult exportDmnXml(String uri, String outDir, String dmnVersionStr) throws IOException {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			throw new IllegalArgumentException("Document is not open: " + uri);
+		}
+		DmnVersion version = parseDmnVersion(dmnVersionStr);
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(src, resolverFor(uri));
+		var bundle = new DmnIrScalarDmnExporter().export(verified, version);
+		Path targetDir = resolveOutputDir(uri, outDir, "-dmn-xml");
+		Files.createDirectories(targetDir);
+		List<String> files = new ArrayList<>();
+		for (var entry : bundle.documents().entrySet()) {
+			Files.writeString(targetDir.resolve(entry.getKey()), entry.getValue(), StandardCharsets.UTF_8);
+			files.add(entry.getKey());
+		}
+		return new ExportResult(version.name(), targetDir.toString(), bundle.rootDocument(), List.copyOf(files));
+	}
+
+	private Map<String, DmnLspSymbolIndex.ResolvedModel> resolveImports(String importerUri, DslModel model) {
+		if (model.imports().isEmpty()) {
+			return Map.of();
+		}
+		Map<String, DmnLspSymbolIndex.ResolvedModel> out = new LinkedHashMap<>();
+		DmnSourceId importerId = DmnSourceId.of(importerUri);
+		DmnModelResolver resolver = resolverFor(importerUri);
+		for (DslModel.DslImport imp : model.imports()) {
+			try {
+				DmnImportRequest req = new DmnImportRequest(importerId, imp.locationUri(), imp.namespace(),
+						imp.alias());
+				DmnResolutionResult res = resolver.resolve(req);
+				Optional<DmnSource> resolvedSource = res.uniqueSource();
+				if (resolvedSource.isPresent()) {
+					DmnSource src = resolvedSource.get();
+					String targetUri = src.id().uri().toString();
+					String targetText = new String(src.content(), StandardCharsets.UTF_8);
+					DslModel targetModel = tryParseBestEffort(targetText);
+					if (targetModel != null) {
+						SourceLineIndex targetIdx = targetModel.lineIndex()
+								.orElseGet(() -> new SourceLineIndex(targetText));
+						out.put(imp.alias(),
+								new DmnLspSymbolIndex.ResolvedModel(targetUri, targetText, targetModel, targetIdx));
+					}
+				}
+			} catch (Exception ignored) {
+				// Best-effort import resolution for editor navigation
+			}
+		}
+		return out;
+	}
+
+	private List<CompletionItem> completeImportedMembers(String uri, DslModel model, String alias,
+			String memberPrefix) {
+		boolean isImportAlias = model.imports().stream().anyMatch(i -> i.alias().equals(alias));
+		if (!isImportAlias) {
+			return List.of();
+		}
+		Map<String, DmnLspSymbolIndex.ResolvedModel> imports = resolveImports(uri, model);
+		DmnLspSymbolIndex.ResolvedModel target = imports.get(alias);
+		if (target == null) {
+			return List.of();
+		}
+		String lowerPrefix = memberPrefix.toLowerCase(Locale.ROOT);
+		List<CompletionItem> out = new ArrayList<>();
+		for (DslModel.DslBkm bkm : target.model().bkms()) {
+			if (lowerPrefix.isEmpty() || bkm.name().toLowerCase(Locale.ROOT).startsWith(lowerPrefix)) {
+				String sig = bkm.parameters().stream().map(p -> p.name() + ": " + p.typeRef())
+						.collect(java.util.stream.Collectors.joining(", "));
+				out.add(new CompletionItem(bkm.name(), 3, "bkm(" + sig + "): " + bkm.returnType()));
+			}
+		}
+		for (DslModel.DslDecision dec : target.model().decisions()) {
+			if (lowerPrefix.isEmpty() || dec.name().toLowerCase(Locale.ROOT).startsWith(lowerPrefix)) {
+				out.add(new CompletionItem(dec.name(), 12, "decision: " + dec.typeRef()));
+			}
+		}
+		for (DslModel.DslType t : target.model().types()) {
+			if (lowerPrefix.isEmpty() || t.name().toLowerCase(Locale.ROOT).startsWith(lowerPrefix)) {
+				out.add(new CompletionItem(t.name(), 7, "type " + t.kind().name().toLowerCase()));
+			}
+		}
+		out.sort(Comparator.comparing(CompletionItem::label));
+		return out.size() > MAX_COMPLETIONS ? out.subList(0, MAX_COMPLETIONS) : out;
+	}
+
+	private static Path resolveOutputFile(String uri, String explicitOutPath, String suffix) {
+		if (explicitOutPath != null && !explicitOutPath.isBlank()) {
+			return Path.of(explicitOutPath).toAbsolutePath().normalize();
+		}
+		Path sourceFile = uriToLocalPath(uri);
+		String fileName = sourceFile.getFileName().toString();
+		String stem = fileName.endsWith(".decision")
+				? fileName.substring(0, fileName.length() - ".decision".length())
+				: fileName;
+		return sourceFile.getParent().resolve(stem + suffix);
+	}
+
+	private static Path resolveOutputDir(String uri, String explicitOutDir, String dirSuffix) {
+		if (explicitOutDir != null && !explicitOutDir.isBlank()) {
+			return Path.of(explicitOutDir).toAbsolutePath().normalize();
+		}
+		Path sourceFile = uriToLocalPath(uri);
+		String fileName = sourceFile.getFileName().toString();
+		String stem = fileName.endsWith(".decision")
+				? fileName.substring(0, fileName.length() - ".decision".length())
+				: fileName;
+		return sourceFile.getParent().resolve(stem + dirSuffix);
+	}
+
+	private static Path uriToLocalPath(String uri) {
+		URI parsed = URI.create(uri);
+		if (!"file".equalsIgnoreCase(parsed.getScheme())) {
+			throw new IllegalArgumentException("Explicit output path is required for non-file URI: " + uri);
+		}
+		return Path.of(parsed).toAbsolutePath().normalize();
+	}
+
+	private static DmnVersion parseDmnVersion(String versionStr) {
+		if (versionStr == null || versionStr.isBlank() || "1.6".equals(versionStr) || "DMN_1_6".equals(versionStr)) {
+			return DmnVersion.DMN_1_6;
+		}
+		return switch (versionStr) {
+			case "1.5", "DMN_1_5" -> DmnVersion.DMN_1_5;
+			case "1.3", "DMN_1_3" -> DmnVersion.DMN_1_3;
+			default -> throw new IllegalArgumentException(
+					"Unsupported DMN version: " + versionStr + " (supported: 1.6, 1.5, 1.3)");
+		};
 	}
 
 	private List<CompletionItem> completeRecordFields(DslModel model, String ownerToken, String fieldPrefix) {

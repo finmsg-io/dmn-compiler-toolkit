@@ -13,6 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class DmnLspServer {
 
 	public static final String CMD_RUN_TESTS = "dmn.runTests";
+	public static final String CMD_COMPILE_DMNIR = "dmn.compileDmnIr";
+	public static final String CMD_EXPORT_DMN_XML = "dmn.exportDmnXml";
+	public static final String CMD_GET_DRG_GRAPH = "dmn.getDrgGraph";
 
 	private final InputStream in;
 	private final OutputStream out;
@@ -82,6 +85,9 @@ public final class DmnLspServer {
 			case "textDocument/didClose" -> handleDidClose(params);
 			case "textDocument/formatting" -> handleFormatting(id, params);
 			case "textDocument/completion" -> handleCompletion(id, params);
+			case "textDocument/hover" -> handleHover(id, params);
+			case "textDocument/definition" -> handleDefinition(id, params);
+			case "dmn/drgGraph" -> handleDrgGraph(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -194,6 +200,89 @@ public final class DmnLspServer {
 	}
 
 	@SuppressWarnings("unchecked")
+	private void handleHover(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		String uri = td == null ? null : (String) td.get("uri");
+		if (uri == null || pos == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int character = ((Number) pos.getOrDefault("character", 0)).intValue();
+		var hover = workspace.hover(uri, line, character, () -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		if (hover.isEmpty()) {
+			sendResult(id, null);
+			return;
+		}
+		Map<String, Object> contents = new LinkedHashMap<>();
+		contents.put("kind", "markdown");
+		contents.put("value", hover.get().markdown());
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("contents", contents);
+		result.put("range", DmnLspWorkspace.toRangeMap(hover.get().range()));
+		sendResult(id, result);
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleDefinition(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		String uri = td == null ? null : (String) td.get("uri");
+		if (uri == null || pos == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int character = ((Number) pos.getOrDefault("character", 0)).intValue();
+		var loc = workspace.definition(uri, line, character, () -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		if (loc.isEmpty()) {
+			sendResult(id, null);
+			return;
+		}
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("uri", loc.get().uri());
+		result.put("range", DmnLspWorkspace.toRangeMap(loc.get().range()));
+		sendResult(id, result);
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleDrgGraph(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td != null ? (String) td.get("uri") : (params == null ? null : (String) params.get("uri"));
+		if (uri == null) {
+			sendResult(id, null);
+			return;
+		}
+		var graph = workspace.drgGraph(uri, () -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		sendResult(id, graph.map(DmnLspServer::toDrgGraphMap).orElse(null));
+	}
+
+	@SuppressWarnings("unchecked")
 	private void handleExecuteCommand(Object id, Map<String, Object> params) throws IOException {
 		if (params == null) {
 			sendError(id, -32602, "Missing params");
@@ -201,29 +290,100 @@ public final class DmnLspServer {
 		}
 		String command = (String) params.get("command");
 		List<Object> arguments = (List<Object>) params.get("arguments");
-		if (!CMD_RUN_TESTS.equals(command) || arguments == null || arguments.isEmpty()) {
+		if (command == null || arguments == null || arguments.isEmpty()) {
 			sendError(id, -32602, "Unsupported command or missing URI argument: " + command);
 			return;
 		}
 		String uri = String.valueOf(arguments.getFirst());
 		try {
-			List<DmnLspWorkspace.TestCaseOutcome> outcomes = workspace.runTests(uri);
-			List<Map<String, Object>> list = new ArrayList<>();
-			for (var o : outcomes) {
-				Map<String, Object> m = new LinkedHashMap<>();
-				m.put("testName", o.testName());
-				m.put("passed", o.passed());
-				m.put("failures", o.failures());
-				m.put("line", o.line0());
-				list.add(m);
+			switch (command) {
+				case CMD_RUN_TESTS -> {
+					List<DmnLspWorkspace.TestCaseOutcome> outcomes = workspace.runTests(uri);
+					List<Map<String, Object>> list = new ArrayList<>();
+					for (var o : outcomes) {
+						Map<String, Object> m = new LinkedHashMap<>();
+						m.put("testName", o.testName());
+						m.put("passed", o.passed());
+						m.put("failures", o.failures());
+						m.put("line", o.line0());
+						list.add(m);
+					}
+					Map<String, Object> result = new LinkedHashMap<>();
+					result.put("uri", uri);
+					result.put("results", list);
+					sendResult(id, result);
+				}
+				case CMD_COMPILE_DMNIR -> {
+					String outPath = arguments.size() >= 2 && arguments.get(1) != null
+							? String.valueOf(arguments.get(1))
+							: null;
+					var compiled = workspace.compileDmnIr(uri, outPath);
+					Map<String, Object> result = new LinkedHashMap<>();
+					result.put("uri", uri);
+					result.put("outputPath", compiled.outputPath());
+					result.put("bytes", compiled.bytes());
+					result.put("sha256", compiled.sha256());
+					sendResult(id, result);
+				}
+				case CMD_EXPORT_DMN_XML -> {
+					String outDir = arguments.size() >= 2 && arguments.get(1) != null
+							? String.valueOf(arguments.get(1))
+							: null;
+					String dmnVersion = arguments.size() >= 3 && arguments.get(2) != null
+							? String.valueOf(arguments.get(2))
+							: "1.6";
+					var exported = workspace.exportDmnXml(uri, outDir, dmnVersion);
+					Map<String, Object> result = new LinkedHashMap<>();
+					result.put("uri", uri);
+					result.put("dmnVersion", exported.dmnVersion());
+					result.put("outDir", exported.outDir());
+					result.put("rootDocument", exported.rootDocument());
+					result.put("files", exported.files());
+					sendResult(id, result);
+				}
+				case CMD_GET_DRG_GRAPH -> {
+					var graph = workspace.drgGraph(uri, () -> isCancelled(id));
+					sendResult(id, graph.map(DmnLspServer::toDrgGraphMap).orElse(null));
+				}
+				default -> sendError(id, -32602, "Unsupported command: " + command);
 			}
-			Map<String, Object> result = new LinkedHashMap<>();
-			result.put("uri", uri);
-			result.put("results", list);
-			sendResult(id, result);
 		} catch (Exception e) {
 			sendError(id, -32603, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
 		}
+	}
+
+	private static Map<String, Object> toDrgGraphMap(DmnLspWorkspace.DrgGraph graph) {
+		List<Map<String, Object>> nodes = new ArrayList<>(graph.nodes().size());
+		for (var n : graph.nodes()) {
+			Map<String, Object> nm = new LinkedHashMap<>();
+			nm.put("id", n.id());
+			nm.put("name", n.name());
+			nm.put("kind", n.kind());
+			nm.put("typeRef", n.typeRef());
+			if (n.importAlias() != null) {
+				nm.put("importAlias", n.importAlias());
+			}
+			nm.put("uri", n.uri());
+			nm.put("range", DmnLspWorkspace.toRangeMap(n.range()));
+			nodes.add(nm);
+		}
+		List<Map<String, Object>> edges = new ArrayList<>(graph.edges().size());
+		for (var e : graph.edges()) {
+			Map<String, Object> em = new LinkedHashMap<>();
+			em.put("from", e.from());
+			em.put("to", e.to());
+			em.put("kind", e.kind());
+			edges.add(em);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("uri", graph.uri());
+		out.put("modelName", graph.modelName());
+		out.put("namespace", graph.namespace());
+		out.put("stale", graph.stale());
+		out.put("mermaid", graph.mermaid());
+		out.put("nodes", nodes);
+		out.put("edges", edges);
+		return out;
 	}
 
 	private void publishDiagnostics(String uri, int version) throws IOException {
@@ -257,17 +417,20 @@ public final class DmnLspServer {
 		completionProvider.put("triggerCharacters", List.of("."));
 
 		Map<String, Object> executeCommandProvider = new LinkedHashMap<>();
-		executeCommandProvider.put("commands", List.of(CMD_RUN_TESTS));
+		executeCommandProvider.put("commands",
+				List.of(CMD_RUN_TESTS, CMD_COMPILE_DMNIR, CMD_EXPORT_DMN_XML, CMD_GET_DRG_GRAPH));
 
 		Map<String, Object> capabilities = new LinkedHashMap<>();
 		capabilities.put("textDocumentSync", 1); // Full document sync
 		capabilities.put("documentFormattingProvider", true);
+		capabilities.put("hoverProvider", true);
+		capabilities.put("definitionProvider", true);
 		capabilities.put("completionProvider", completionProvider);
 		capabilities.put("executeCommandProvider", executeCommandProvider);
 
 		Map<String, Object> serverInfo = new LinkedHashMap<>();
 		serverInfo.put("name", "dmn-lsp");
-		serverInfo.put("version", "1.3.0");
+		serverInfo.put("version", "1.4.0");
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("capabilities", capabilities);

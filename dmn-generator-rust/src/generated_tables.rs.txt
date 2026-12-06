@@ -10,13 +10,13 @@ fn table_compare(candidate: &Value, endpoint: Value, op: i32) -> bool {
             {
                 return table_range_open(candidate, *lower, *upper, lower_inclusive, upper_inclusive);
             }
-            if matches!(equal(candidate.clone(), endpoint.clone()), Value::Boolean(true)) {
+            if matches!(equal_ref(candidate, &endpoint), Value::Boolean(true)) {
                 return true;
             }
             if let Value::List(items) = endpoint {
                 return items
-                    .into_iter()
-                    .any(|it| matches!(equal(candidate.clone(), it), Value::Boolean(true)));
+                    .iter()
+                    .any(|it| matches!(equal_ref(candidate, it), Value::Boolean(true)));
             }
             false
         }
@@ -120,7 +120,7 @@ fn table_result(
         return Ok(max.unwrap_or(Value::Null));
     }
     if policy == 10 {
-        return Ok(Value::Number { coefficient: rows.len().to_string(), scale: 0 });
+        return Ok(Value::Number { coefficient: format_i128_coeff(rows.len() as i128), scale: 0 });
     }
     let make_item = |values: Vec<Value>| {
         if values.len() == 1 {
@@ -146,7 +146,7 @@ fn table_result(
         && rows.iter().skip(1).any(|row| {
             row.iter()
                 .zip(&rows[0])
-                .any(|(a, b)| !matches!(equal(a.clone(), b.clone()), Value::Boolean(true)))
+                .any(|(a, b)| !matches!(equal_ref(a, b), Value::Boolean(true)))
         })
     {
         return Err("ANY table produced different outputs");

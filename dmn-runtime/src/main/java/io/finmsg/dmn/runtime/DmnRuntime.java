@@ -85,20 +85,42 @@ public final class DmnRuntime {
 		return bound;
 	}
 
+	private static boolean hasAnyFieldConstraint(RuntimeType type) {
+		if (type == null)
+			return false;
+		if (type.kind() == RuntimeTypeKind.LIST)
+			return hasAnyFieldConstraint(type.elementType());
+		if (type.kind() == RuntimeTypeKind.CONTEXT) {
+			List<RuntimeField> layout = type.fieldLayout();
+			for (int i = 0; i < layout.size(); i++) {
+				RuntimeField f = layout.get(i);
+				if (f.constraint().isPresent() || hasAnyFieldConstraint(f.type()))
+					return true;
+			}
+		}
+		return false;
+	}
+
 	private static void checkFieldConstraints(Object value, RuntimeType type, String path) {
 		if (!(value instanceof Map<?, ?> fields) || type == null || type.kind() != RuntimeTypeKind.CONTEXT)
 			return;
-		for (RuntimeField field : type.fieldLayout()) {
-			boolean nested = field.type().kind() == RuntimeTypeKind.CONTEXT;
-			if (!nested && field.constraint().isEmpty())
+		List<RuntimeField> layout = type.fieldLayout();
+		for (int i = 0; i < layout.size(); i++) {
+			RuntimeField field = layout.get(i);
+			boolean nested = field.type().kind() == RuntimeTypeKind.CONTEXT && hasAnyFieldConstraint(field.type());
+			boolean hasConstraint = field.constraint().isPresent();
+			if (!nested && !hasConstraint)
 				continue;
 			Object candidate = coerce(fields.get(field.name()), field.type());
-			String fieldPath = path + "/" + field.name().replace("~", "~0").replace("/", "~1");
-			if (field.constraint().isPresent()
-					&& !matchTests(candidate, field.constraint().orElseThrow(), DmnRuntime::constraintValue))
+			if (hasConstraint
+					&& !matchTests(candidate, field.constraint().orElseThrow(), DmnRuntime::constraintValue)) {
+				String fieldPath = path + "/" + field.name().replace("~", "~0").replace("/", "~1");
 				throw new DmnEvaluationException("Field constraint violated at " + fieldPath);
-			if (nested)
+			}
+			if (nested) {
+				String fieldPath = path + "/" + field.name().replace("~", "~0").replace("/", "~1");
 				checkFieldConstraints(candidate, field.type(), fieldPath);
+			}
 		}
 	}
 
@@ -111,10 +133,23 @@ public final class DmnRuntime {
 	}
 
 	public static Object coerce(Object value, RuntimeType targetType) {
-		if (value == null || targetType == null || targetType.kind() == RuntimeTypeKind.ANY) {
+		if (value == null || targetType == null) {
 			return value;
 		}
-		if (targetType.kind() == RuntimeTypeKind.LIST) {
+		RuntimeTypeKind kind = targetType.kind();
+		if (kind == RuntimeTypeKind.ANY) {
+			return value;
+		}
+		if (kind == RuntimeTypeKind.NUMBER && value instanceof BigDecimal) {
+			return value;
+		}
+		if (kind == RuntimeTypeKind.STRING && value instanceof String) {
+			return value;
+		}
+		if (kind == RuntimeTypeKind.BOOLEAN && value instanceof Boolean) {
+			return value;
+		}
+		if (kind == RuntimeTypeKind.LIST) {
 			RuntimeType elemType = targetType.elementType();
 			if (value instanceof List<?> list) {
 				if (elemType.kind() == RuntimeTypeKind.ANY) {
@@ -150,10 +185,11 @@ public final class DmnRuntime {
 			if (map == null)
 				return null;
 			List<RuntimeField> fields = targetType.fieldLayout();
-			for (RuntimeField field : fields) {
-				if (!map.containsKey(field.name()))
-					return null;
+			for (int i = 0; i < fields.size(); i++) {
+				RuntimeField field = fields.get(i);
 				Object fieldVal = map.get(field.name());
+				if (fieldVal == null && !map.containsKey(field.name()))
+					return null;
 				Object coercedField = coerce(fieldVal, field.type());
 				if (coercedField == null && fieldVal != null)
 					return null;

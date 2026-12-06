@@ -1,10 +1,25 @@
 # Release 1.4.0 work package — Native CLI distribution, comparative performance proof, and editor/operational maturity
 
-Date: 2026-12-04. Status: **ready to start `R14-00`** — `v1.3.0` (`5941084`, `main` at `ac4035a`) shipped with all mandatory `1.3.0` exit gates verified; `IDEA-021` and `IDEA-016` feasibility spikes begin in `R14-00`.
+Date: 2026-12-06. Status: **active (`feature/prep-rel-v1_4`)** — `R14-00`, `R14-01`, `R14-02`, `R14-02b`, `R14-03`, `R14-05` (VS Code / `dmn-lsp` Phase 2), and `R14-06` (hardening: `FEEL-FUZZ-CI`, multi-backend concurrency, calibrated JaCoCo coverage floors, `HARD-02` disposition) delivered; next slices are `R14-04` (`dmnc` cross-OS native CLI in CI), `R14-07`, and `R14-08`.
 Delivery owner: unassigned.
 Predecessor work package: [Release 1.3.0 work package](release-1.3-work-package.md) (complete).
 Accepted architecture references: [ADR-0010](../../docs/architecture/adr/adr-0010-multi-backend-architecture.md) (multi-backend), [ADR-0012](../../docs/architecture/adr/adr-0012-diagnostics-as-first-class-objects.md) (first-class diagnostics), [ADR-0013](../../docs/architecture/adr/adr-0013-no-reflection-in-generated-code.md) (reflection-free generated code), [ADR-0017](../../docs/architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md) (minimal runtime boundary), [ADR-0026](../../docs/architecture/adr/adr-0026-structured-portable-dmnir.md) (structured portable DMNIR), and [ADR-0027](../../docs/architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) (DMNIR `v1.0` compatibility & canonical-wire SHA-256 digest).
-Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `ac4035a`, 2026-12-04; 16 default reactor modules + 5 opt-in/standalone modules, 3,437/3,437 TCK cases across all 7 backends on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`).
+Observed toolkit baseline: `v1.3.0` (`5941084` / `main` `9c04b98`, 2026-12-04; 16 default reactor modules + 5 opt-in/standalone modules, 3,437/3,437 TCK cases across all 7 backends on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`).
+
+## Execution progress (`feature/prep-rel-v1_4`)
+
+| Slice | Status | Commit | Key verified evidence |
+| --- | --- | --- | --- |
+| `R14-00` | Done | `612d21e` | Verified `v1.3.0` baseline (`5941084`), audited `dmn-runtime` reflection (0 reflection in core FEEL/table/record/temporal evaluation; only opt-in `DmnRuntime.invokeExternalJava` gated by `ExternalJavaPolicy.denyAll()`), confirmed local host uses Zulu JDK 25.0.2 |
+| `R14-03` | Done | `612d21e` | Shipped `META-INF/native-image/io.finmsg.dmn/dmn-runtime/native-image.properties` & `reachability-metadata.json` + `NativeImageMetadataTest` in `dmn-runtime` |
+| `R14-01` | Done | `05409db`, `5c4c939` | Vendor-neutral 3-tier DMN 1.3 corpus (Small: `Traffic Violation`, Medium: Apache KIE `abigone.dmn` 86.5 KB, Big: OMG Ch. 11 Loan Origination 162 KB), `DifferentialParityOracle` + `CrossProviderParityOracleTest` (600/600 vectors exact parity), and isolated standalone `benchmarks/cross-provider/` Maven project (KIE `10.2.0`, jDMN `10.2.0`, Fluxnova `3.1.1`, Camunda `7.24.0`) |
+| `R14-02` | Done | `c6c014c`, `fb71f9d`, `398e66f`, *(this commit)* | Delivered 7-engine parity-gated benchmark (`toolkit-generated-java`, `toolkit-generated-rust`, `toolkit-interpreter`, `goldmansachs-jdmn-aot-10.2.0`, `goldmansachs-jdmn-10.2.0`, `apache-kie-10.2.0`, `finos-fluxnova-3.1.1`) + DMNIR `<annotationEntry>` fix (`benchmarks/cross-provider/README.md`) + pure-CTE Spark 4.2.0 multi-table batch & Structured Streaming integration harness (`SparkSqlMultiTableBatchAndStreamingIntegrationTest`, 100% native / 0 fallback / exact `DmnRuntime` parity) |
+| `R14-02b` | Done | `88c7fe1`..`259f7a5` | Delivered `RUST-OPT-01/02/03` (including Arrow C Data Interface FFI), `JAVA-OPT-01/02` (`13.7M` Small / `3.44M` Medium / `209k` Big), 100k unique worst-case payload anti-bias test, and regenerated 3-page Executive PDF (**3,437/3,437 [100.00%]** official OMG DMN Rust TCK passed) |
+| `R14-05` | Done | `4004318` | VS Code & `dmn-lsp` Phase 2: `textDocument/hover`, cross-file `textDocument/definition` (including record fields & import paths), imported-alias `.` completions, read-only one-way DRG preview (`dmn/drgGraph` + offline SVG/Mermaid Webview with click-to-source navigation & last-good graph retention on syntax errors), Command Palette `dmn.compileDmnIr` / `dmn.exportDmnXml`, and self-contained `.vsix` packaging (`DmnLspServerTest` 4/4 incl. `examples/data-quality-adoption/`, `tsc -p ./`, `dmn-decision-dsl-1.3.0.vsix` 5.61 MB) |
+| `R14-06` | Done | `edc9bd2` | `FEEL-FUZZ-CI` (`FeelContinuousFuzzTest` + `.github/workflows/feel-fuzz.yml`), 16-thread multi-backend concurrency & `ExternalJavaPolicy` isolation stress tests (`DmnRuntimeAndBackendConcurrencyTest`), calibrated per-module JaCoCo coverage floors (`tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` wired into `.github/workflows/ci.yml`), gRPC host deployment boundary documented, and `HARD-02` closed under Spark 4.2.0 default-parser contract |
+| `R14-04` | Ready for CI | `0e6dbec`, `546fa03` | Shipped `dmn-compiler` GraalVM `META-INF/native-image/` metadata (`--no-fallback`) + `DmncNativeMetadataTest`, opt-in `native-cli` Maven profile (`native-maven-plugin`), 6-command JVM-vs-native parity & zero-JDK verifier (`tools/verify_dmnc_parity.py`, `--self-check` passed), 3-OS GraalVM CE JDK 25 workflow (`.github/workflows/native-cli.yml`), and [GraalVM Native Image & `dmnc` CLI Guide](../../docs/guides/graalvm-native-guide.md); awaiting first CI run to record measured native startup/size/RSS |
+| `R14-07` | Done (Accepted) | `e1c9309` | Approved [ADR-0028](../../docs/architecture/adr/adr-0028-release-1-5-capability-and-topology-decision.md) after full `dmn-compiler-toolkit-ideation` sync: **Tier 1 GO** for `1.5.0` (`IDEA-014` Ph. 1 bounded MCP server + pattern catalog seed, `IDEA-010` WebAssembly `wasm32`/WASI via `dmn-generator-rust`, `IDEA-005` MVP Decision Scenario Synthesizer); **Tier 2 Optional (pick 1)** (`IDEA-011` Flink SQL MVP OR `IDEA-021` Ph. 2 `dmn-grpc-native`); **DEFER** KQL/Go/C++/ONNX/OR-Tools/verticals; **NO-GO** on repo split (`IDEA-017`, keep monorepo) |
+| `R14-08` | Verified (Pre-Tag) | *(pending commit)* | Release `1.4.0` readiness gates verified: 17/17 Maven reactor (`-Pformat verify`, 16:30 min, 0 failures), 66/66 Rust generator tests (`cargo test --locked --offline`), 13/13 JaCoCo coverage floors, 3,437-case TCK ratchet, API & Protobuf wire-compat (+9 additive, 0 breaking), `mkdocs build --strict`, `verify_documentation.py`, 86/86 Python tool tests, `dmn-decision-dsl-1.3.0.vsix` (5.61 MB), and `CHANGELOG.md` `[Unreleased]` draft. Pending only: user authorization for version bump (`1.3.0` → `1.4.0`), tag `v1.4.0`, and first 3-OS `native-cli.yml` CI run |
 
 ## 1. Outcome and release scope
 
@@ -25,9 +40,9 @@ Release 1.4.0 turns the stabilized `1.3.0` platform into a **broadly adoptable, 
 ### Mandatory outcomes
 
 1. **Cross-provider DMN benchmark study and Spark comparative evidence (`IDEA-016` + `docs/roadmap.md` carry-over):**
-   - Publish a reproducible, parity-gated benchmark harness comparing Toolkit (`DmnRuntime`, `dmn-generator-java`, `dmn-generator-rust`) against leading DMN engines (Kogito/Drools, Camunda, Fluxnova, jDMN) across Small (Traffic Violation), Medium (Credit Approval), and Big (SWIFT MT564) workload tiers.
+   - Publish a reproducible, parity-gated benchmark harness comparing Toolkit (`DmnRuntime`, `dmn-generator-java`, `dmn-generator-rust`) against leading DMN engines (Apache KIE/Drools, FINOS Fluxnova, Camunda, Goldman Sachs jDMN) across Small (`Traffic Violation`), Medium (Apache KIE `abigone.dmn`), and Big (OMG DMN Chapter 11 Loan Origination) workload tiers.
    - Require every participating engine to pass a **differential semantic parity oracle** over the seeded input corpus before performance numbers are reported.
-   - Deliver the remaining Spark SQL verification items from [roadmap.md](../../docs/roadmap.md): multi-table batch/streaming integration harness and comparative CTE vs. PySpark/Scala UDF benchmarks.
+   - Deliver the remaining pure-CTE Spark SQL verification item from [roadmap.md](../../docs/roadmap.md): multi-table batch/streaming integration harness (pure Spark CTE only; no PySpark/Scala UDF benchmark).
 2. **Standalone GraalVM Native CLI (`dmnc`) and Generated-Java AOT metadata (`IDEA-021`, Phases 1 & 3):**
    - Graduate the `1.3.0` single-OS feasibility spike into reproducible, checksummed standalone `dmnc` binaries (`check`, `format`, `test`, `compile`, `export`) for Linux, macOS, and Windows with zero host JDK prerequisite and verified behavioral parity against the JVM CLI.
    - Ship tested GraalVM Reachability Metadata (`META-INF/native-image/io.finmsg.dmn/`) in `dmn-runtime` so downstream `dmn-generator-java` consumers compile cleanly with `native-image` without manual reflection tracing.
@@ -61,7 +76,7 @@ Ideation root: `C:\00-finmsg.io\dmn-compiler-toolkit-ideation`.
 | `doc/IDEA-016-cross-provider-dmn-benchmark-study.md` | Benchmark tiers, `DataFaker` seeded corpus, parity oracle, and engine classification (interpreters vs. compilers); publish only measured, reproducible results with pinned versions and hardware specs. |
 | `doc/IDEA-021-graalvm-native-image-cli-and-aot-decision-sidecars.md` | Scope `1.4.0` strictly to `dmnc` CLI (Phase 1) and `dmn-runtime` AOT metadata (Phase 3); treat `<15 ms` startup and `<40 MB` RSS as hypotheses to be measured, not guaranteed SLAs. |
 | `doc/IDEA-015-decision-dsl-vs-code-extension-and-lsp.md` | Phase 2 editor features (hover, go-to-definition, one-way DRG preview, export commands) layered cleanly on `1.3.0`'s `dmn-lsp` foundation. |
-| `docs/roadmap.md` (v1.1 carry-over) | Close the two remaining Spark SQL items: batch/streaming multi-table integration harness and comparative PySpark/Scala benchmarks. |
+| `docs/roadmap.md` (v1.1 carry-over) | Close the remaining pure-CTE Spark SQL item: batch/streaming multi-table integration harness (pure Spark CTE only; UDF benchmark dropped by user). |
 | `docs/todos/index.md` | Close `FEEL-FUZZ-CI`, `COVERAGE`, `FOLLOW-UP` (concurrency & deployment boundaries), `TCK-COLD`, and `HARD-02` legacy Spark timeout disposition. |
 | `doc/IDEA-011`, `IDEA-012`, `IDEA-014`, `IDEA-017`, `IDEA-018` | Inputs to the `R14-07` evidence-led `1.5.0` selection gate—not committed `1.4.0` code deliverables. |
 
@@ -87,7 +102,7 @@ flowchart TD
 
     subgraph Evidence ["Reproducible Evidence & Hardening"]
         Bench["Cross-Provider Benchmark Suite<br/>Parity Oracle + JMH / Criterion"]
-        SparkBench["Spark Integration &<br/>PySpark/Scala Benchmark"]
+        SparkBench["Pure-CTE Spark Batch &<br/>Streaming Integration"]
         Hardening["CI Fuzzing, Coverage Gate &<br/>Concurrency Verification"]
     end
 
@@ -113,7 +128,7 @@ Detailed contract gates required before their respective implementation slices:
 - Separate repository or isolated opt-in benchmark profile so third-party engine dependencies (Kogito, Camunda, Fluxnova, jDMN) never enter the core Maven reactor or transitive dependency graph.
 - Mandatory **pre-benchmark parity check**: every engine evaluates the full seeded corpus (`100,000` vectors or documented per-tier count) and matches the canonical oracle before timings are recorded.
 - Report throughput, latency percentiles (`p50`, `p99`, `p99.9`), allocation (`B/op`), GC overhead, and cold-start compilation time alongside full hardware, OS, JDK, and Rust toolchain provenance.
-- Spark SQL comparative suite compares generated pure-CTE SQL against equivalent PySpark/Scala UDF baselines on multi-table DMN models in both batch and structured-streaming modes, reporting exact plan/pushdown and parity evidence.
+- Spark SQL multi-table suite verifies generated pure-CTE SQL in both batch and structured-streaming modes with exact parity against `DmnRuntime` (pure Spark CTE only; no UDF benchmark).
 
 ### 4.2 Native CLI (`dmnc`) and `dmn-runtime` AOT contract
 - `dmnc` supports the full `DmnDslCli` command surface (`check`, `format`, `test`, `compile`, `export`) and produces byte-identical `.dmnir` artifacts, identical SHA-256 digests, identical DMN XML exports, and identical exit codes (`0`/`1`/`2`) as the JVM CLI.
@@ -140,7 +155,8 @@ Sizes are relative planning indicators (`S`/`M`/`L`), not dates. Assign an owner
 | --- | --- | --- | --- | --- |
 | `R14-00` | `1.3.0` exit-gate audit, spike review (`IDEA-021`, `IDEA-016`), and `1.4.0` scope lock | `1.3.0` shipped | S | Verified `1.3.0` baseline; native-CLI and 2-provider benchmark spike findings recorded; `1.4.0` go/no-go gates confirmed |
 | `R14-01` | Cross-provider benchmark methodology, parity oracle, and 3-tier corpus (`IDEA-016`) | `00` | M | Seeded Small/Medium/Big workloads and canonical parity oracle passing across Toolkit Interpreter, Generated Java, and Rust |
-| `R14-02` | Full cross-provider benchmark execution & Spark batch/streaming comparative suite | `01` | L | Reproducible parity-verified benchmark report (Kogito, Camunda, Fluxnova, jDMN vs. Toolkit) + Spark CTE vs. PySpark/Scala batch/streaming evidence |
+| `R14-02` | Full cross-provider benchmark execution & pure-CTE Spark batch/streaming integration | `01` | L | Reproducible parity-verified benchmark report (Kogito, Camunda, Fluxnova, jDMN vs. Toolkit) + pure-CTE Spark multi-table batch/streaming parity evidence |
+| `R14-02b` | Standalone Rust runtime & codegen optimization (`RUST-OPT-01`: typed `Inputs`/`Outputs` API, zero-alloc `FIRST`/`UNIQUE` tables, borrow-based `&Value` comparisons, compact `i128` decimal fast path) | `02` | M | Zero-dependency generated Rust crates pass 3,437/3,437 TCK ratchet with verified before/after throughput & latency gains recorded in `benchmarks/cross-provider/README.md` and `docs/todos/dmn-generator-rust.md` |
 | `R14-03` | `dmn-runtime` GraalVM reachability metadata & generated-Java native-image proof (`IDEA-021` Phase 3) | `00` | M | `META-INF/native-image/` descriptors shipped in `dmn-runtime`; automated native-image consumer test compiles and executes generated Java with exact parity |
 | `R14-04` | Standalone native CLI (`dmnc`) cross-platform build, parity suite, and release packaging (`IDEA-021` Phase 1) | `03` | L | Linux/macOS/Windows `dmnc` binaries pass full JVM-CLI parity suite (byte-identical `.dmnir`, identical digests/exit codes); measured startup, binary size, and RSS recorded |
 | `R14-05` | VS Code & `dmn-lsp` Phase 2: hover, cross-file go-to-definition, one-way DRG preview, and export commands (`IDEA-015`) | `00` | M | Automated LSP tests for hover/go-to-definition/DRG topology + packaged VSIX verified on multi-file adoption example |
@@ -153,6 +169,7 @@ Sizes are relative planning indicators (`S`/`M`/`L`), not dates. Assign an owner
 flowchart TD
     R00["R14-00<br/>1.3 audit & spike review"] --> R01["R14-01<br/>Benchmark corpus & oracle"]
     R01 --> R02["R14-02<br/>Cross-provider & Spark benchmarks"]
+    R02 --> R02b["R14-02b<br/>Rust codegen & runtime optimization"]
     R00 --> R03["R14-03<br/>dmn-runtime AOT metadata"]
     R03 --> R04["R14-04<br/>Cross-OS dmnc native CLI"]
     R00 --> R05["R14-05<br/>VS Code / LSP Phase 2"]
@@ -161,6 +178,7 @@ flowchart TD
     R04 --> R07
     R05 --> R07
     R02 --> R08["R14-08<br/>Release 1.4.0 readiness"]
+    R02b --> R08
     R04 --> R08
     R05 --> R08
     R06 --> R08
@@ -174,7 +192,7 @@ flowchart TD
 1. **Zero-JDK CLI parity:** On a clean machine/container with no JDK installed, `dmnc` executes `check`, `format`, `test`, `compile`, and `export` on the multi-file adoption example and produces byte-identical `.dmnir` artifacts, identical SHA-256 digests, and identical exit codes compared to `java -jar dmn-compiler-1.4.0-cli.jar`.
 2. **Generated-Java native image:** An external consumer compiles a `dmn-generator-java` engine + `dmn-runtime` into a GraalVM native executable using only the shipped `META-INF/native-image/` metadata (zero manual reflection config) and passes execution parity tests.
 3. **Parity-gated cross-provider benchmark:** Running the benchmark suite reproduces the differential parity check across all included engines and outputs hardware/version-stamped latency, throughput, allocation, and compilation metrics; any engine failing parity is explicitly flagged rather than silently included.
-4. **Spark comparative evidence:** The Spark SQL batch and structured-streaming multi-table harness executes with exact parity against `DmnRuntime` and produces reproducible comparative timings against PySpark/Scala UDF equivalents.
+4. **Pure-CTE Spark multi-table verification:** The Spark SQL batch and structured-streaming multi-table harness executes generated pure-CTE SQL with exact parity against `DmnRuntime` (no UDF fallback or UDF comparison).
 5. **Multi-file IDE navigation & DRG preview:** In VS Code, hovering an imported BKM or record field shows its resolved type/signature, `Go to Definition` jumps across `.decision` files, and clicking a node in the read-only DRG preview navigates to the corresponding declaration without modifying source files.
 6. **Continuous fuzzing & concurrency:** `FEEL-FUZZ-CI` completes within its configured CI budget with zero uncaught crashes or unbounded allocations, and multi-threaded stress tests across `DmnRuntime`, generated Java, portable DMNIR Java, and gRPC pass with zero cross-request state leakage.
 7. **TCK & compatibility non-regression:** All 7 execution backends pass the pinned official TCK regression ratchet (zero silent skips or denominator changes), and `1.3.0` retained `.dmnir` `v1` artifacts remain 100% compatible with `1.4.0` Java and Rust consumers.

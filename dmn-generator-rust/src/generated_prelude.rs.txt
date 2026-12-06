@@ -1,14 +1,125 @@
 // Generated from verified DMNIR. This crate has no dependencies.
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub type Key<'a> = (&'a str, &'a str);
+
+#[derive(Clone)]
+pub enum Coeff {
+    Inline { len: u8, buf: [u8; 22] },
+    Heap(String),
+}
+
+impl Coeff {
+    #[inline]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Coeff::Inline { len, buf } => {
+                // SAFETY: Coeff is only constructed from valid UTF-8 &str / ASCII digits.
+                unsafe { std::str::from_utf8_unchecked(&buf[..*len as usize]) }
+            }
+            Coeff::Heap(s) => s.as_str(),
+        }
+    }
+}
+
+impl std::ops::Deref for Coeff {
+    type Target = str;
+    #[inline]
+    fn deref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl AsRef<str> for Coeff {
+    #[inline]
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl std::fmt::Debug for Coeff {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self.as_str(), f)
+    }
+}
+
+impl std::fmt::Display for Coeff {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl PartialEq for Coeff {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for Coeff {}
+
+impl PartialEq<&str> for Coeff {
+    #[inline]
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+impl PartialEq<str> for Coeff {
+    #[inline]
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl PartialEq<String> for Coeff {
+    #[inline]
+    fn eq(&self, other: &String) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl From<&str> for Coeff {
+    #[inline]
+    fn from(s: &str) -> Self {
+        let b = s.as_bytes();
+        if b.len() <= 22 {
+            let mut buf = [0u8; 22];
+            buf[..b.len()].copy_from_slice(b);
+            Coeff::Inline {
+                len: b.len() as u8,
+                buf,
+            }
+        } else {
+            Coeff::Heap(s.to_owned())
+        }
+    }
+}
+
+impl From<String> for Coeff {
+    #[inline]
+    fn from(s: String) -> Self {
+        let b = s.as_bytes();
+        if b.len() <= 22 {
+            let mut buf = [0u8; 22];
+            buf[..b.len()].copy_from_slice(b);
+            Coeff::Inline {
+                len: b.len() as u8,
+                buf,
+            }
+        } else {
+            Coeff::Heap(s)
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Null,
     Boolean(bool),
-    Text(String),
-    Number { coefficient: String, scale: i32 },
+    Text(Coeff),
+    Number { coefficient: Coeff, scale: i32 },
     Record(BTreeMap<String, Value>),
     List(Vec<Value>),
     Date { year: i32, month: u32, day: u32 },
@@ -53,6 +164,46 @@ enum Type {
     Scalar(i32),
     Record(usize),
     Collection(usize),
+}
+
+fn can_borrow_bound(value: &Value, expected: Type) -> bool {
+    if matches!(value, Value::Null) {
+        return true;
+    }
+    if DYNAMIC_ANY && matches!(expected, Type::Scalar(1)) {
+        return true;
+    }
+    if let Type::Record(index) = expected {
+        return can_borrow_record(value, index);
+    }
+    if let Type::Collection(index) = expected {
+        let elem_ty = collection_element(index);
+        if let Value::List(elements) = value {
+            return elements.iter().all(|e| can_borrow_bound(e, elem_ty));
+        }
+        return false;
+    }
+    match (value, expected) {
+        (Value::Boolean(_), Type::Scalar(2))
+        | (Value::Text(_), Type::Scalar(4))
+        | (Value::Time(_), Type::Scalar(6))
+        | (Value::DateTime(_), Type::Scalar(7))
+        | (Value::Duration(_), Type::Scalar(8)) => true,
+        (Value::Number { coefficient, scale }, Type::Scalar(3)) => {
+            valid_decimal(coefficient, *scale)
+        }
+        (Value::Date { year, month, day }, Type::Scalar(5)) => valid_date(*year, *month, *day),
+        _ => false,
+    }
+}
+
+#[inline]
+fn bind_cow<'a>(value: &'a Value, expected: Type) -> Result<Cow<'a, Value>, &'static str> {
+    if can_borrow_bound(value, expected) {
+        Ok(Cow::Borrowed(value))
+    } else {
+        bind(value, expected).map(Cow::Owned)
+    }
 }
 
 fn bind(value: &Value, expected: Type) -> Result<Value, &'static str> {
