@@ -118,6 +118,34 @@ What this verifies:
 
 ---
 
+## 5b. Lightweight GraalVM Native gRPC Sidecar (`dmn-grpc-native`, `R15-04b`)
+
+`dmn-grpc` packages a standalone shaded sidecar JAR (`dmn-grpc-<version>-sidecar.jar`, main class `io.finmsg.dmn.grpc.DmnGrpcSidecarMain`) that serves one or more `.decision`, `.dmn`, or portable `.dmnir` models over Netty HTTP/2 gRPC (`DmnEvaluationService`) with default-deny `ExternalJavaPolicy`:
+
+```bash
+# 1. Build the shaded sidecar JAR
+mvn -pl dmn-grpc -am -DskipTests package
+
+# 2. Run on JVM or collect GraalVM reachability metadata via built-in --self-test
+java -agentlib:native-image-agent=config-merge-dir=dmn-grpc/target/native-agent-config \
+  -jar dmn-grpc/target/dmn-grpc-1.4.0-sidecar.jar \
+  --model examples/pattern-catalog/payment-routing-and-fees.decision \
+  --self-test
+
+# 3. Compile the standalone native gRPC sidecar (--no-fallback)
+native-image --no-fallback -O2 --initialize-at-build-time=org.slf4j \
+  -H:ConfigurationFileDirectories=dmn-grpc/target/native-agent-config \
+  -jar dmn-grpc/target/dmn-grpc-1.4.0-sidecar.jar \
+  -o dmn-grpc/target/dmn-grpc-native
+
+# 4. Serve a DMN model (or portable .dmnir) with zero JDK
+./dmn-grpc-native --model examples/pattern-catalog/payment-routing-and-fees.decision --port 50051
+```
+
+`.github/workflows/native-cli.yml` (`build-dmn-grpc-native` job) automates steps 1–3 and verifies zero-JDK loopback HTTP/2 execution (`env -i PATH="/usr/bin:/bin" dmn-grpc-native --model ... --self-test`).
+
+---
+
 ## 6. Embedding `dmn-generator-java` Engines in Native Applications
 
 Downstream Spring Boot, Quarkus, Micronaut, or plain Java applications that depend on `io.finmsg.dmn:dmn-runtime` and compile generated Java decision engines with `native-image` automatically pick up `dmn-runtime`'s packaged `META-INF/native-image/` descriptors:

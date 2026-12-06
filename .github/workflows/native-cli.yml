@@ -12,6 +12,7 @@ on:
       - "dmn-compiler/**"
       - "dmn-runtime/**"
       - "dmn-frontend-dsl/**"
+      - "dmn-grpc/**"
       - "tools/verify_dmnc_parity.py"
       - ".github/workflows/native-cli.yml"
 
@@ -120,4 +121,62 @@ jobs:
             dist/${{ matrix.archive }}
             dist/dmnc-${{ matrix.target }}.checksums.txt
             dist/dmnc-parity-${{ matrix.target }}.json
+          if-no-files-found: error
+
+  build-dmn-grpc-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up GraalVM CE JDK 25 (native-image)
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: "graalvm-community"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: "maven"
+
+      - name: Build shaded dmn-grpc sidecar JAR
+        run: mvn --batch-mode -pl dmn-grpc -am -DskipTests package
+
+      - name: Collect Netty + gRPC reachability metadata via native-image-agent
+        shell: bash
+        run: |
+          SIDECAR_JAR=$(ls dmn-grpc/target/dmn-grpc-*-sidecar.jar | head -n 1)
+          AGENT_DIR="dmn-grpc/target/native-agent-config"
+          mkdir -p "$AGENT_DIR"
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" \
+            -jar "$SIDECAR_JAR" \
+            --model examples/pattern-catalog/payment-routing-and-fees.decision \
+            --self-test
+
+      - name: Compile standalone native dmn-grpc-native sidecar
+        shell: bash
+        run: |
+          SIDECAR_JAR=$(ls dmn-grpc/target/dmn-grpc-*-sidecar.jar | head -n 1)
+          AGENT_DIR="dmn-grpc/target/native-agent-config"
+          native-image \
+            --no-fallback \
+            -O2 \
+            --initialize-at-build-time=org.slf4j \
+            -H:+ReportExceptionStackTraces \
+            -H:ConfigurationFileDirectories="$AGENT_DIR" \
+            -jar "$SIDECAR_JAR" \
+            -o dmn-grpc/target/dmn-grpc-native
+
+      - name: Verify zero-JDK loopback HTTP/2 gRPC execution
+        shell: bash
+        run: |
+          env -i PATH="/usr/bin:/bin" dmn-grpc/target/dmn-grpc-native \
+            --model examples/pattern-catalog/payment-routing-and-fees.decision \
+            --self-test
+
+      - name: Upload native dmn-grpc-native binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: dmn-grpc-native-linux-x86_64
+          path: dmn-grpc/target/dmn-grpc-native
           if-no-files-found: error
