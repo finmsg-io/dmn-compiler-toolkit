@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "calibratedDate": "2026-12-06",
+  "scope": "Default 16-module Maven reactor (handwritten Java; generated Protobuf/ANTLR/gRPC classes excluded by JaCoCo config). Floors are set ~5 percentage points below measured baselines to prevent regressions without flaky threshold noise.",
+  "modules": [
+    {
+      "module": "dmn-protobuf",
+      "minLinePercent": null,
+      "reason": "Generated-only Protobuf module (no handwritten Java under src/main/java)"
+    },
+    {
+      "module": "dmn-ir-protobuf",
+      "minLinePercent": null,
+      "reason": "Generated-only Protobuf module (no handwritten Java under src/main/java)"
+    },
+    {
+      "module": "dmn-ir-codec",
+      "measuredLinePercent": 87.88,
+      "minLinePercent": 82.0
+    },
+    {
+      "module": "dmn-frontend-xml",
+      "measuredLinePercent": 70.53,
+      "minLinePercent": 65.0
+    },
+    {
+      "module": "dmn-frontend-dsl",
+      "measuredLinePercent": 82.70,
+      "minLinePercent": 77.0
+    },
+    {
+      "module": "dmn-feel-parser",
+      "measuredLinePercent": 70.06,
+      "minLinePercent": 65.0
+    },
+    {
+      "module": "dmn-semantic-analysis",
+      "measuredLinePercent": 71.85,
+      "minLinePercent": 66.0
+    },
+    {
+      "module": "dmn-runtime-ir",
+      "measuredLinePercent": 74.23,
+      "minLinePercent": 69.0
+    },
+    {
+      "module": "dmn-runtime",
+      "measuredLinePercent": 15.35,
+      "minLinePercent": 12.0,
+      "note": "Module-own unit tests only; full 3,437-case behavioral coverage runs in opt-in dmn-tck-runner"
+    },
+    {
+      "module": "dmn-optimizer",
+      "measuredLinePercent": 15.88,
+      "minLinePercent": 12.0,
+      "note": "Module-own unit tests only; full 3,437-case differential parity runs in opt-in dmn-tck-runner"
+    },
+    {
+      "module": "dmn-compiler",
+      "measuredLinePercent": 61.53,
+      "minLinePercent": 56.0
+    },
+    {
+      "module": "dmn-lsp",
+      "measuredLinePercent": 69.25,
+      "minLinePercent": 64.0
+    },
+    {
+      "module": "dmn-generator-java",
+      "measuredLinePercent": 72.25,
+      "minLinePercent": 67.0
+    },
+    {
+      "module": "dmn-generator-sparksql",
+      "measuredLinePercent": 76.47,
+      "minLinePercent": 71.0
+    },
+    {
+      "module": "dmn-grpc",
+      "measuredLinePercent": 73.43,
+      "minLinePercent": 68.0
+    },
+    {
+      "module": "dmn-smoke-test",
+      "minLinePercent": null,
+      "reason": "Test-only consumer smoke module (no handwritten Java under src/main/java)"
+    }
+  ]
+}

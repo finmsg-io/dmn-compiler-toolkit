@@ -68,6 +68,10 @@ jobs:
         if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         run: mvn --batch-mode -Pformat,tck -Dtck.backend=all -Dtck.requireFull=true -Dtck.timeoutSeconds=120 verify
 
+      - name: Enforce per-module JaCoCo coverage floors
+        if: steps.impact.outputs.heavy == 'true'
+        run: python tools/verify_coverage_floors.py
+
       - name: Verify tracked sources remain unchanged
         run: git diff --check && git diff --exit-code
 

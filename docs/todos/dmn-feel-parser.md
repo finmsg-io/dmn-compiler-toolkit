@@ -7,7 +7,7 @@
 - [Next planned work](#contents-section-2)
 <!-- generated-toc:end -->
 
-Last reviewed: 2026-10-24
+Last reviewed: 2026-12-06
 
 The module provides ANTLR4 FEEL 1.5 grammars (`FeelLexer.g4`, `FeelParser.g4`), `FeelAstBuilder` (Protobuf AST builder), `DmnFeelParser` (immutable depth-first model pass), structured syntax diagnostics, and full integration into the `DmnCompiler` facade.
 
@@ -21,10 +21,9 @@ The module provides ANTLR4 FEEL 1.5 grammars (`FeelLexer.g4`, `FeelParser.g4`), 
 | P1 | Multi-file DMN parsing integration in `DmnCompiler` | `done` | Facade parses imported models with source/model-aware diagnostics |
 | P6 | Official CL2/CL3 FEEL syntax conformance | `done` | 100% strict self-verified conformance across all 3,391 OMG DMN TCK test cases |
 | P14.11 | Hostile input resilience & parser fuzzing | `done` | `FeelParserFuzzAndHostileInputTest` verifies 200-depth recursion, safe recovery, and adversarial Unicode |
+| FEEL-FUZZ-CI | Continuous seeded grammar fuzzing in CI (`R14-06`) | `done` | `FeelContinuousFuzzTest` (deterministically seeded, prints exact repro command) + nightly/PR `.github/workflows/feel-fuzz.yml` |
 
 <a id="contents-section-2"></a>
 ## Next planned work
 
-| Priority | Work item | Status | Target / Evidence |
-| --- | --- | --- | --- |
-| FEEL-FUZZ-CI | Continuous grammar fuzzing harness in CI | `planned` | Existing bounded fuzz tests do not establish continuous randomized CI execution; verify generator, schedule and failure artifacts |
+No open P0–P2 parser items. Nightly fuzzing runs automatically via `.github/workflows/feel-fuzz.yml`.
