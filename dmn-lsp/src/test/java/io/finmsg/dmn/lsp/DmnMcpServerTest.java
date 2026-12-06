@@ -98,10 +98,10 @@ class DmnMcpServerTest {
 		Map<String, Object> initRes = (Map<String, Object>) byId.get(1L).get("result");
 		assertEquals(DmnMcpServer.PROTOCOL_VERSION, initRes.get("protocolVersion"));
 
-		// id=2: tools/list has all 6 tools
+		// id=2: tools/list has all 7 tools
 		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L).get("result"))
 				.get("tools");
-		assertEquals(6, tools.size());
+		assertEquals(7, tools.size());
 
 		// id=3: dmn_check ok
 		assertEquals(Boolean.TRUE, parseToolPayload(byId.get(3L)).get("ok"));
@@ -163,8 +163,12 @@ class DmnMcpServerTest {
 				Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/call", "params",
 						Map.of("name", DmnMcpServer.TOOL_TEST, "arguments",
 								Map.of("path", "tiered-fee-schedule.decision"))),
-				Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/call", "params", Map.of("name",
-						DmnMcpServer.TOOL_TEST, "arguments", Map.of("path", "date-window-eligibility.decision")))));
+				Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_TEST, "arguments",
+								Map.of("path", "date-window-eligibility.decision"))),
+				Map.of("jsonrpc", "2.0", "id", 3, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_SYNTHESIZE_SCENARIOS, "arguments",
+								Map.of("path", "tiered-fee-schedule.decision")))));
 
 		Map<String, Object> feeTest = parseToolPayload(responses.get(0));
 		assertEquals(Boolean.TRUE, feeTest.get("ok"), feeTest.toString());
@@ -173,5 +177,10 @@ class DmnMcpServerTest {
 		Map<String, Object> dateTest = parseToolPayload(responses.get(1));
 		assertEquals(Boolean.TRUE, dateTest.get("ok"), dateTest.toString());
 		assertEquals(2L, dateTest.get("passed"));
+
+		Map<String, Object> synthRes = parseToolPayload(responses.get(2));
+		assertEquals(Boolean.TRUE, synthRes.get("ok"), synthRes.toString());
+		assertEquals(5L, synthRes.get("reachableRules"));
+		assertTrue(((String) synthRes.get("renderedDslTests")).contains("test \"synth: FeeBps rule 1\""));
 	}
 }

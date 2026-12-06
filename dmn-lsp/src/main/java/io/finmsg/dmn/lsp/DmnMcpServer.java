@@ -2,6 +2,7 @@ package io.finmsg.dmn.lsp;
 
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
+import io.finmsg.dmn.compiler.cli.DmnScenarioSynthesizer;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
@@ -42,6 +43,7 @@ public final class DmnMcpServer {
 	public static final String TOOL_DRG_GRAPH = "dmn_drg_graph";
 	public static final String TOOL_COMPILE_DMNIR = "dmn_compile_dmnir";
 	public static final String TOOL_EXPORT_DMN_XML = "dmn_export_dmn_xml";
+	public static final String TOOL_SYNTHESIZE_SCENARIOS = "dmn_synthesize_scenarios";
 
 	private final InputStream in;
 	private final OutputStream out;
@@ -50,6 +52,7 @@ public final class DmnMcpServer {
 	private final DmnCompiler compiler = new DmnCompiler();
 	private final DmnDslReader dslReader = new DmnDslReader();
 	private final DmnDslTestRunner testRunner = new DmnDslTestRunner();
+	private final DmnScenarioSynthesizer scenarioSynthesizer = new DmnScenarioSynthesizer();
 
 	public DmnMcpServer(InputStream in, OutputStream out, Path workspaceRoot, boolean allowWrite) {
 		this.in = Objects.requireNonNull(in, "in");
@@ -121,6 +124,7 @@ public final class DmnMcpServer {
 				case TOOL_DRG_GRAPH -> runDrgGraph(args);
 				case TOOL_COMPILE_DMNIR -> runCompileDmnIr(args);
 				case TOOL_EXPORT_DMN_XML -> runExportDmnXml(args);
+				case TOOL_SYNTHESIZE_SCENARIOS -> runSynthesizeScenarios(args);
 				default -> throw new IllegalArgumentException("Unknown MCP tool: " + toolName);
 			};
 			sendResult(id, toolSuccess(payload));
@@ -281,6 +285,31 @@ public final class DmnMcpServer {
 		return out;
 	}
 
+	private Map<String, Object> runSynthesizeScenarios(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		DmnScenarioSynthesizer.SynthesisReport report = scenarioSynthesizer.synthesize(input.source(),
+				input.resolver());
+		List<Map<String, Object>> scenarios = new ArrayList<>();
+		for (var s : report.scenarios()) {
+			Map<String, Object> sm = new LinkedHashMap<>();
+			sm.put("name", s.name());
+			sm.put("targetDecision", s.targetDecision());
+			sm.put("ruleIndex", s.ruleIndex());
+			sm.put("ruleOutputMatched", s.ruleOutputMatched());
+			sm.put("dslTestBlock", s.dslTestBlock());
+			scenarios.add(sm);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("modelName", report.modelName());
+		out.put("totalRules", report.totalRules());
+		out.put("reachableRules", report.reachableRules());
+		out.put("scenarioCount", report.scenarios().size());
+		out.put("scenarios", scenarios);
+		out.put("renderedDslTests", report.renderedDslTests());
+		return out;
+	}
+
 	private record LoadedInput(String uri, String text, DmnSource source, DmnModelResolver resolver) {
 	}
 
@@ -363,7 +392,11 @@ public final class DmnMcpServer {
 						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
 								prop("string", "Optional inline source text"), "dmnVersion",
 								prop("string", "Target DMN XML version: 1.6 (default), 1.5, or 1.3"), "outDir",
-								prop("string", "Optional workspace-relative output directory"))));
+								prop("string", "Optional workspace-relative output directory"))),
+				toolSchema(TOOL_SYNTHESIZE_SCENARIOS,
+						"Synthesize minimal concrete input witnesses for decision-table rules and boundary conditions, verified via DmnRuntime, and emit runnable .decision test blocks.",
+						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
+								prop("string", "Optional inline .decision source text"))));
 	}
 
 	private static Map<String, Object> toolSchema(String name, String description, Map<String, Object> properties) {

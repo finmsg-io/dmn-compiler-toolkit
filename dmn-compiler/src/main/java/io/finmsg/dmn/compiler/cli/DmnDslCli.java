@@ -88,6 +88,7 @@ public final class DmnDslCli {
 				case "check" -> runCheck(cleanArgs, json);
 				case "format" -> runFormat(cleanArgs, json);
 				case "test" -> runTest(cleanArgs, json);
+				case "synthesize" -> runSynthesize(cleanArgs, json);
 				case "compile" -> runCompile(cleanArgs, json);
 				case "export" -> runExport(cleanArgs, json);
 				default -> {
@@ -209,6 +210,30 @@ public final class DmnDslCli {
 			out.println("Tests: " + report.passed() + "/" + report.total() + " passed, " + report.failed() + " failed");
 		}
 		return report.allPassed() ? EXIT_OK : EXIT_FAILURE;
+	}
+
+	private int runSynthesize(String[] args, boolean json) throws Exception {
+		if (args.length != 2) {
+			return usageError("synthesize", json, "Usage: synthesize <file.decision> [--format text|json]");
+		}
+		Path file = Path.of(args[1]).toAbsolutePath().normalize();
+		DmnSource src = readSource(file);
+		DmnModelResolver resolver = new FilesystemDmnModelResolver(file.getParent());
+		DmnScenarioSynthesizer.SynthesisReport report = new DmnScenarioSynthesizer().synthesize(src, resolver);
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"synthesize\",\"ok\":true,\"exitCode\":0,\"modelName\":")
+					.append(jsonStr(report.modelName())).append(",\"totalRules\":").append(report.totalRules())
+					.append(",\"reachableRules\":").append(report.reachableRules()).append(",\"scenarioCount\":")
+					.append(report.scenarios().size()).append(",\"renderedDslTests\":")
+					.append(jsonStr(report.renderedDslTests())).append("}");
+			out.println(sb);
+		} else {
+			out.println("// Synthesized " + report.scenarios().size() + " scenario(s) for " + report.modelName() + " ("
+					+ report.reachableRules() + "/" + report.totalRules() + " table rules matched)");
+			out.print(report.renderedDslTests());
+		}
+		return EXIT_OK;
 	}
 
 	private int runCompile(String[] args, boolean json) throws Exception {
