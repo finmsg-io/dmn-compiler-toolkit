@@ -2,6 +2,7 @@ import * as cp from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
+import { DrgGraph, DrgPreviewController } from "./drgPreview";
 
 interface JsonRpcMessage {
   jsonrpc: "2.0";
@@ -24,13 +25,14 @@ class DmnLspClient {
   private buffer = Buffer.alloc(0);
 
   constructor(
+    private readonly extensionPath: string,
     private readonly diagnostics: vscode.DiagnosticCollection,
     private readonly output: vscode.OutputChannel
   ) {}
 
   async start(): Promise<void> {
     const javaExe = resolveJavaExecutable();
-    const jarPath = resolveServerJar();
+    const jarPath = resolveServerJar(this.extensionPath);
     if (!jarPath) {
       throw new Error(
         "dmn-lsp server JAR not found. Build it with `mvn -pl dmn-lsp -am package -DskipTests` or configure `dmn.serverJar`."
@@ -159,10 +161,17 @@ function resolveJavaExecutable(): string {
   return "java";
 }
 
-function resolveServerJar(): string | undefined {
+function resolveServerJar(extensionPath: string): string | undefined {
   const configured = vscode.workspace.getConfiguration("dmn").get<string>("serverJar")?.trim();
   if (configured && fs.existsSync(configured)) {
     return configured;
+  }
+  const bundledDir = path.join(extensionPath, "server");
+  if (fs.existsSync(bundledDir)) {
+    const bundled = fs.readdirSync(bundledDir).find((f) => f.startsWith("dmn-lsp-") && f.endsWith("-server.jar"));
+    if (bundled) {
+      return path.join(bundledDir, bundled);
+    }
   }
   for (const folder of vscode.workspace.workspaceFolders || []) {
     const targetDir = path.join(folder.uri.fsPath, "dmn-lsp", "target");
@@ -183,7 +192,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const output = vscode.window.createOutputChannel("DMN Language Server");
   context.subscriptions.push(diagnostics, output);
 
-  client = new DmnLspClient(diagnostics, output);
+  client = new DmnLspClient(context.extensionPath, diagnostics, output);
   try {
     await client.start();
   } catch (e: any) {
@@ -200,6 +209,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   vscode.workspace.textDocuments.forEach(syncOpen);
 
+  const drgPreview = new DrgPreviewController(
+    async (uri: string): Promise<DrgGraph | null> => {
+      return (await client?.request("dmn/drgGraph", { textDocument: { uri } })) ?? null;
+    },
+    output
+  );
+  context.subscriptions.push(drgPreview);
+
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(syncOpen),
     vscode.workspace.onDidChangeTextDocument((e) => {
@@ -208,11 +225,56 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           textDocument: { uri: e.document.uri.toString(), version: e.document.version },
           contentChanges: [{ text: e.document.getText() }]
         });
+        drgPreview.scheduleRefresh(e.document.uri.toString());
+      }
+    }),
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (editor?.document.languageId === "decision") {
+        drgPreview.scheduleRefresh(editor.document.uri.toString());
       }
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
       if (doc.languageId === "decision") {
         client?.notify("textDocument/didClose", { textDocument: { uri: doc.uri.toString() } });
+      }
+    }),
+    vscode.languages.registerHoverProvider("decision", {
+      async provideHover(doc, pos, token) {
+        const res = await client?.request(
+          "textDocument/hover",
+          {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: pos.line, character: pos.character }
+          },
+          token
+        );
+        if (!res?.contents?.value) {
+          return undefined;
+        }
+        const md = new vscode.MarkdownString(res.contents.value);
+        const range = res.range
+          ? new vscode.Range(res.range.start.line, res.range.start.character, res.range.end.line, res.range.end.character)
+          : undefined;
+        return new vscode.Hover(md, range);
+      }
+    }),
+    vscode.languages.registerDefinitionProvider("decision", {
+      async provideDefinition(doc, pos, token) {
+        const res = await client?.request(
+          "textDocument/definition",
+          {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: pos.line, character: pos.character }
+          },
+          token
+        );
+        if (!res?.uri || !res?.range) {
+          return undefined;
+        }
+        return new vscode.Location(
+          vscode.Uri.parse(res.uri),
+          new vscode.Range(res.range.start.line, res.range.start.character, res.range.end.line, res.range.end.character)
+        );
       }
     }),
     vscode.languages.registerDocumentFormattingEditProvider("decision", {
@@ -291,7 +353,63 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   testController.createRunProfile("Run DMN Tests", vscode.TestRunProfileKind.Run, runHandler, true);
   context.subscriptions.push(
-    vscode.commands.registerCommand("dmn.runTests", () => runHandler(new vscode.TestRunRequest()))
+    vscode.commands.registerCommand("dmn.runTests", () => runHandler(new vscode.TestRunRequest())),
+    vscode.commands.registerCommand("dmn.showDrgPreview", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to view its Decision Graph (DRG).");
+        return;
+      }
+      await drgPreview.show(doc);
+    }),
+    vscode.commands.registerCommand("dmn.compileDmnIr", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to compile to DMNIR v1.");
+        return;
+      }
+      try {
+        const res = await client?.request("workspace/executeCommand", {
+          command: "dmn.compileDmnIr",
+          arguments: [doc.uri.toString()]
+        });
+        vscode.window.showInformationMessage(
+          `Compiled DMNIR v1: ${path.basename(res.outputPath)} (${res.bytes} bytes, sha256=${String(res.sha256).slice(0, 12)}…)`
+        );
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`DMNIR compile failed: ${err?.message ?? err}`);
+      }
+    }),
+    vscode.commands.registerCommand("dmn.exportDmnXml", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to export to DMN XML.");
+        return;
+      }
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: "1.6", description: "DMN 1.6 (Default)" },
+          { label: "1.5", description: "DMN 1.5" },
+          { label: "1.3", description: "DMN 1.3" }
+        ],
+        { placeHolder: "Select target DMN XML specification version" }
+      );
+      if (!picked) {
+        return;
+      }
+      try {
+        const res = await client?.request("workspace/executeCommand", {
+          command: "dmn.exportDmnXml",
+          arguments: [doc.uri.toString(), null, picked.label]
+        });
+        const count = Array.isArray(res.files) ? res.files.length : 0;
+        vscode.window.showInformationMessage(
+          `Exported ${count} DMN ${picked.label} XML file(s) to ${res.outDir} (root: ${res.rootDocument})`
+        );
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`DMN XML export failed: ${err?.message ?? err}`);
+      }
+    })
   );
 }
 
