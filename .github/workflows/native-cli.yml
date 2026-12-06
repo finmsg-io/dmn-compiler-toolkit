@@ -1,0 +1,102 @@
+name: Native CLI (dmnc) 3-OS Build & Parity
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "dmn-compiler/**"
+      - "dmn-runtime/**"
+      - "dmn-frontend-dsl/**"
+      - "tools/verify_dmnc_parity.py"
+      - ".github/workflows/native-cli.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-dmnc:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            binary: dmnc
+            archive: dmnc-linux-x86_64.tar.gz
+          - os: macos-14
+            target: macos-arm64
+            binary: dmnc
+            archive: dmnc-macos-arm64.tar.gz
+          - os: windows-latest
+            target: windows-x86_64
+            binary: dmnc.exe
+            archive: dmnc-windows-x86_64.zip
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up GraalVM CE JDK 25 (native-image)
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: "graalvm-community"
+          components: "native-image"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: "maven"
+
+      - name: Build shaded dmn-compiler CLI JAR
+        run: mvn --batch-mode -pl dmn-compiler -am -DskipTests package
+
+      - name: Compile standalone native dmnc executable
+        shell: bash
+        run: |
+          CLI_JAR=$(ls dmn-compiler/target/dmn-compiler-*-cli.jar | head -n 1)
+          echo "Compiling native image from $CLI_JAR"
+          native-image \
+            --no-fallback \
+            -O2 \
+            --initialize-at-build-time=org.slf4j \
+            -H:+ReportExceptionStackTraces \
+            -jar "$CLI_JAR" \
+            -o "dmn-compiler/target/dmnc"
+
+      - name: Verify JVM-vs-native parity and zero-JDK execution
+        shell: bash
+        run: |
+          python3 tools/verify_dmnc_parity.py \
+            --dmnc "dmn-compiler/target/${{ matrix.binary }}" \
+            --zero-jdk \
+            --report "dmn-compiler/target/dmnc-parity-${{ matrix.target }}.json" \
+            --checksums "dmn-compiler/target/dmnc-${{ matrix.target }}.checksums.txt"
+
+      - name: Package release archive with checksums
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "dmn-compiler/target/${{ matrix.binary }}" dist/
+          cp "dmn-compiler/target/dmnc-${{ matrix.target }}.checksums.txt" dist/
+          cp "dmn-compiler/target/dmnc-parity-${{ matrix.target }}.json" dist/
+          if [[ "${{ matrix.archive }}" == *.zip ]]; then
+            7z a "dist/${{ matrix.archive }}" "dist/${{ matrix.binary }}" "dist/dmnc-${{ matrix.target }}.checksums.txt"
+          else
+            tar -czf "dist/${{ matrix.archive }}" -C dist "${{ matrix.binary }}" "dmnc-${{ matrix.target }}.checksums.txt"
+          fi
+
+      - name: Upload native dmnc artifact & parity report
+        uses: actions/upload-artifact@v7
+        with:
+          name: dmnc-${{ matrix.target }}
+          path: |
+            dist/${{ matrix.archive }}
+            dist/dmnc-${{ matrix.target }}.checksums.txt
+            dist/dmnc-parity-${{ matrix.target }}.json
+          if-no-files-found: error

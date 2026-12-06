@@ -113,4 +113,40 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Opt-in GraalVM Native Image profile for standalone zero-JDK `dmnc` CLI (R14-04 / IDEA-021 Phase 1).
+             Requires GraalVM JDK 25+ with `native-image` on PATH.
+             Usage: mvn -pl dmn-compiler -am -Pnative-cli -DskipTests package -->
+        <profile>
+            <id>native-cli</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <version>0.10.6</version>
+                        <executions>
+                            <execution>
+                                <id>build-dmnc-native</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <imageName>dmnc</imageName>
+                            <mainClass>io.finmsg.dmn.compiler.cli.DmnDslCli</mainClass>
+                            <fallback>false</fallback>
+                            <buildArgs>
+                                <buildArg>--no-fallback</buildArg>
+                                <buildArg>-O2</buildArg>
+                            </buildArgs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
