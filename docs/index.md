@@ -11,7 +11,7 @@ The DMN Compiler Toolkit is a performance-oriented compiler infrastructure for D
 
 It parses DMN XML once, creates an immutable protobuf semantic model, parses FEEL into protobuf AST nodes, performs semantic analysis, and lowers the validated model into an execution-oriented Runtime IR.
 
-Start with the [architecture overview](architecture.md), review our verified [Java, Rust & Spark SQL performance benchmarks](guides/performance-and-benchmarks.md), explore our [toolkit assets and evidence](architecture/toolkit-assets-and-differentiators.md), consult the normative
+Start with the [architecture overview](architecture.md), review our verified [Java, Rust & Spark SQL performance benchmarks](guides/performance-and-benchmarks.md), explore the [WebAssembly (`wasm32`) usage guide](guides/webassembly-guide.md), [LSP, VS Code & MCP server guide](guides/lsp-and-vscode-guide.md), and [toolkit assets and evidence](architecture/toolkit-assets-and-differentiators.md), or consult the normative
 [architecture specification](architecture/architecture-spec.md) for the intended system, the
 [ADR index](architecture/adr/generall-adr.md) for design rationale, the
 [glossary](glossary.md) for shared terminology, and the
@@ -50,16 +50,16 @@ public-production maturity or identical backend coverage; consult the
 [capability maturity page](capabilities.md), [TCK conformance record](tck-conformance.md), and
 [roadmap](roadmap.md) for the verified boundaries and current work.
 
-All **7 execution backends** achieve **100.00% self-verified conformance (3,407 / 3,407 pinned official TCK cases each; 23,849 / 23,849 total executions, zero failures, errors or compilation blocks)** on official TCK revision `5cd912f281831bc535e710aba435e16de198028a` (2026-11-24):
+All **7 execution backends** achieve **100.00% self-verified conformance (3,437 / 3,437 pinned official TCK cases each; 24,059 / 24,059 total executions, zero failures, errors or compilation blocks)** on official TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`:
 
-- **Portable DMNIR Java (`dmnir -> java`)**: **3,407/3,407 (100.00%)** in `75.58 s` via `151` deduplicated `.dmnir` Protobuf artifacts + batch `javac`.
-- **Standalone Rust (`dmnir -> rust`)**: **3,407/3,407 (100.00%)** across all `151` deduplicated `.dmnir` Protobuf artifacts with zero JVM dependency at runtime.
-- **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,407/3,407 (100.00%)** each.
-- **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,407/3,407 native (100.00%, 0 fallback)** in `409.2 s`.
-- **Generic gRPC (`optimized-generated-grpc`)**: **3,407/3,407 (100.00%)** over real HTTP/2 and binary Protobuf (`3,407` completed RPCs in `84.20 s`).
-- **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,407/3,407 (100.00%)** across **3,510 completed typed RPCs** with zero unsupported cases or compilation blocks.
+- **Portable DMNIR Java (`dmnir -> java`)**: **3,437 / 3,437 (100.00%)** via `172` deduplicated `.dmnir` Protobuf artifacts + batch `javac`.
+- **Standalone Rust (`dmnir -> rust`)**: **3,437 / 3,437 (100.00%)** across all `172` deduplicated `.dmnir` Protobuf artifacts with zero JVM dependency at runtime (also targeting WebAssembly via `--target wasm`).
+- **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,437 / 3,437 (100.00%)** each.
+- **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**.
+- **Generic gRPC (`optimized-generated-grpc`)**: **3,437 / 3,437 (100.00%)** over real HTTP/2 and binary Protobuf.
+- **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,437 / 3,437 (100.00%)** across **3,540 completed typed RPCs** with zero unsupported cases or compilation blocks.
 
-See the [TCK conformance record](tck-conformance.md) for full provenance, reproduction commands, and retained historical 3,391-case checkpoints.
+See the [TCK conformance record](tck-conformance.md) for full provenance, reproduction commands, and retained historical checkpoints.
 
 <a id="contents-section-2"></a>
 ## Design goals

@@ -45,7 +45,7 @@ uses dedicated encoded original inputs when their declared types contain numbers
 and encoded numeric-bearing results, avoiding that DOUBLE boundary. Callers must
 retain exact source values, supply the generated schema's projection columns and
 decode FEEL results; an already rounded external DOUBLE cannot recover its
-original precision. See the [numeric fallback transport contract](dev/slices/lossless-numeric-fallback-transport-2026-10-23.md).
+original precision (see `SparkSqlFallbackTransport` and `SparkSqlFeelValueCodec`).
 These guarantees must not be generalized to all ordinary native numeric expressions.
 
 Broad production coverage requires validation beyond the official fixtures:

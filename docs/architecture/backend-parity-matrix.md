@@ -1,6 +1,6 @@
 # Backend Capability and Parity Matrix
 
-Status: implementation-aligned reference. Reviewed: 2026-12-03 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
+Status: implementation-aligned reference. Reviewed: 2026-12-06 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
 This page describes representations, verified behavior and capability boundaries;
 it does not turn aggregate TCK results into guarantees for every possible model.
 
@@ -8,17 +8,17 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 
 | Component | Execution | Reflection and fallback boundary |
 | --- | --- | --- |
-| Interpreter (`dmn-runtime`) | JVM Runtime IR evaluation with lexical frames | Model-defined Java descriptors use the explicit, default-deny external Java policy. |
+| Interpreter (`dmn-runtime`) | JVM Runtime IR evaluation with lexical frames | Model-defined Java descriptors use the explicit, default-deny `ExternalJavaPolicy`. |
 | Java generator (`dmn-generator-java`) | Direct or portable DMNIR Java source compiled to a JVM engine | Comparator calls use generated `FeelCallable` or the two-argument BKM adapter. External Java calls retain the runtime policy boundary. |
-| Standalone Rust generator (`dmn-generator-rust`) | Standalone Rust crate generated from portable `.dmnir` Protobuf | Zero JVM dependency, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. |
+| Standalone Rust & WebAssembly generator (`dmn-generator-rust`) | Native Rust crate (`pub mod typed`, `pub mod arrow_ffi`) or `wasm32-unknown-unknown` `.wasm` (`--target wasm`, `pub mod wasm_abi`) generated from `.dmnir` | Zero JVM dependency, zero external Cargo crates, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. Dynamic `evaluate(&BTreeMap)` API is verified on all `3,437` TCK cases; `typed`, `arrow_ffi`, and `wasm_abi` carry dedicated parity tests. |
 | Generic & Typed gRPC (`dmn-grpc`) | Generated Java engines served over real Netty HTTP/2 Protobuf RPCs | Generic `Evaluate` API and model-specific typed Protobuf/gRPC services share the generated Java engine and policy boundary. |
 | Spark generator (`dmn-generator-sparksql`) | Native CTE queries with optional decision-level JVM fallback | Routing is chosen before execution. Native temporal SQL uses Spark `try_reflect` with generator-selected JDK factories; permitted model-selected literal Java calls have a separate policy check. |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).
-The [external Java and comparator hardening evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md)
-distinguishes generated comparator dispatch from policy-controlled host reflection.
-No blanket reflection-free runtime claim is made.
+Generated comparator dispatch (`HARD-03`) is distinct from policy-controlled host
+reflection (`ExternalJavaPolicy`, verified under 16-thread isolation in
+`DmnRuntimeAndBackendConcurrencyTest`). No blanket reflection-free runtime claim is made.
 
 ## FEEL values and transport
 
@@ -41,9 +41,8 @@ decoding described in the [Spark architecture](../sparksql-architecture.md).
 | Function | Runtime/generated closures and lexical bindings | Functions are not exported as Spark values. Statically resolved bounded consumers can lower to native SQL; unsupported subgraphs retain fallback. |
 
 Implementation references: `SparkSqlSchemaGenerator.mapType`,
-`SparkSqlFeelValueCodec`, `SparkSqlExactArithmeticInput`, and the individual native
-lowering proofs. [Numeric transport evidence](../dev/slices/lossless-numeric-fallback-transport-2026-10-23.md)
-explains the distinction between native numeric columns and original FEEL inputs.
+`SparkSqlFeelValueCodec`, `SparkSqlFallbackTransport`, `SparkSqlExactArithmeticInput`,
+and the individual native lowering proofs.
 
 ## Decision tables and error behavior
 
@@ -58,23 +57,22 @@ explains the distinction between native numeric columns and original FEEL inputs
 | Host policy denial / SQL failure | Denial and unexpected execution failures remain failures. | Native errors and null results do not trigger a fallback retry. |
 
 The executing suites include `OfficialTckSuiteTest`, `SparkSqlDmnIntegrationTest`,
-`SparkSqlHybridIntegrationTest`, and generated-Java parity/comparator regressions.
-See [hardening evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md)
-for the applicable tests rather than interpreting this table as a new certification.
+`SparkSqlHybridIntegrationTest`, `DmnRuntimeAndBackendConcurrencyTest`, and
+generated-Java parity/comparator regressions.
 
 ## Conformance evidence
 
-The [public TCK record](../tck-conformance.md) owns current figures and provenance (2026-12-03, pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 cases**):
+The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 cases**):
 
 - **All 7 backends pass 3,437 / 3,437 (100.00%)** (`24,059 / 24,059` total executions, `0` failures, `0` errors):
-  - Standalone Rust (`dmnir -> rust`): **3,437 / 3,437 (100.00%)**
+  - Standalone Rust (`dmnir -> rust`, dynamic API): **3,437 / 3,437 (100.00%)**
   - Portable DMNIR Java (`dmnir -> java`): **3,437 / 3,437 (100.00%)** (`73.31 s`)
   - Java Interpreter (`optimized-interpreter`): **3,437 / 3,437 (100.00%)** (`28.57 s`)
   - Direct Generated Java (`optimized-generated-java`): **3,437 / 3,437 (100.00%)** (`67.25 s`)
   - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `370.0 s`)
   - Generic gRPC (`optimized-generated-grpc`): **3,437 / 3,437 (100.00%)** (`3,437` RPCs, `101.2 s`)
   - Typed gRPC (`optimized-generated-typed-grpc`): **3,437 / 3,437 (100.00%)** (`3,540` RPCs, `0` unsupported, `905.6 s`)
-- [Historical retained Spark ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `20274cd2ba9cad805db6114f331c743f4b2603a1` (3,391 cases), Spark 4.2.0 and JDK 25.
+- [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` (`3,437` cases), Spark `4.2.0` and JDK `25`.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,
 Photon, streaming deployments, arbitrary model combinations and performance need

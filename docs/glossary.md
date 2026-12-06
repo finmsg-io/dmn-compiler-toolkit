@@ -572,6 +572,22 @@ Throughout this specification, the following naming conventions are used consist
 
 ---
 
+<a id="contents-section-22b"></a>
+### Platform & Release 1.2–1.5 Terms
+
+| Term | Normative Definition |
+| --- | --- |
+| **`.decision` Authoring DSL** | Concise, Git-friendly textual DMN syntax (`dmn-frontend-dsl`, ANTLR4 `DecisionDsl.g4`) that lowers into the exact same DMN 1.6 `Definitions` protobuf model as `dmn-frontend-xml` and supports inline `test "..."` blocks. |
+| **Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`)** | Zero-dependency columnar ABI emitted by `dmn-generator-rust` (`ArrowSchema`, `ArrowArray`) enabling zero-copy batch evaluation from Python (PyArrow/Polars), DuckDB, Spark, and Java Panama FFM. |
+| **Decision Scenario Synthesizer (`DmnScenarioSynthesizer`)** | Compiler analysis tool (`synthesize` CLI and `dmn_synthesize_scenarios` MCP tool) that derives minimal concrete input witnesses covering decision-table rules and emits runnable `.decision` `test "..."` blocks. |
+| **DMNIR (`v1.0`)** | Authoritative portable structured Protobuf intermediate representation (`dmn-ir-protobuf`, `dmn-ir-codec`, [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)) with canonical-wire SHA-256 digests shared across Java, Rust, WebAssembly, and DMN XML export. |
+| **`dmnc` (GraalVM Native CLI)** | Ahead-of-time native executable built from `dmn-compiler` via GraalVM `native-image` (`-Pnative-cli`), providing sub-second cold-start `check`, `format`, `test`, `synthesize`, `compile`, and `export` without a JVM. |
+| **LSP (`dmn-lsp`)** | Pure-Java Language Server Protocol 3.17 server (`dmn-lsp-*-server.jar`) providing live diagnostics, formatting, completion, hover, cross-file go-to-definition, and read-only DRG previews (`dmn/drgGraph`) for VS Code and other editors. |
+| **MCP Server (`--mcp`)** | Bounded, workspace-sandboxed Model Context Protocol stdio server hosted by `dmn-lsp-*-server.jar --mcp --workspace <dir>`, exposing read-only-by-default compiler tools (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_drg_graph`, `dmn_synthesize_scenarios`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`) to AI coding agents. |
+| **WebAssembly Target (`--target wasm`)** | Zero-dependency `wasm32-unknown-unknown` `cdylib` output emitted by `dmn-generator-rust` (`pub mod wasm_abi` + `dmn_wasm_host.mjs`) for browser, Node.js, edge, and polyglot Wasm runtimes. |
+
+---
+
 <a id="contents-section-23"></a>
 ### Summary
 

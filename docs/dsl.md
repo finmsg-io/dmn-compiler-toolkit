@@ -118,12 +118,12 @@ The `dmn-compiler` module packages a standalone runnable CLI JAR (`dmn-compiler-
 mvn package -pl dmn-compiler -am -DskipTests
 ```
 
-This produces `dmn-compiler/target/dmn-compiler-1.2.0-cli.jar` without modifying the thin library artifact `dmn-compiler-1.2.0.jar`.
+This produces `dmn-compiler/target/dmn-compiler-<version>-cli.jar` without modifying the thin library artifact `dmn-compiler-<version>.jar`.
 
 ### CLI commands
 
 ```bash
-CLI="dmn-compiler/target/dmn-compiler-1.2.0-cli.jar"
+CLI="dmn-compiler/target/dmn-compiler-1.4.0-cli.jar"
 
 # 1. Parse, resolve imports, and compile
 java -jar "$CLI" check dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision
@@ -135,10 +135,14 @@ java -jar "$CLI" format path/to/model.decision --write
 # 3. Execute inline test blocks
 java -jar "$CLI" test dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision
 
-# 4. Compile to a portable .dmnir binary artifact
+# 4. Synthesize minimal concrete input witnesses & runnable .decision test blocks
+java -jar "$CLI" synthesize examples/pattern-catalog/tiered-fee-schedule.decision
+java -jar "$CLI" synthesize examples/pattern-catalog/tiered-fee-schedule.decision --format json
+
+# 5. Compile to a portable .dmnir binary artifact
 java -jar "$CLI" compile dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision --out build/loan.dmnir
 
-# 5. Export conforming DMN XML (1.6 default, or 1.5 / 1.3) from .decision or .dmnir
+# 6. Export conforming DMN XML (1.6 default, or 1.5 / 1.3) from .decision or .dmnir
 java -jar "$CLI" export build/loan.dmnir --out build/dmn-xml --dmn-version 1.6
 java -jar "$CLI" export dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision --out build/dmn-1.5 --dmn-version 1.5
 ```

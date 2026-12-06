@@ -57,6 +57,9 @@ ADRs provide historical context, improve maintainability, and help future contri
 | [ADR-0017](adr-0017-runtime-independence-and-minimal-dependency-boundary.md) | Runtime independence and minimal dependency boundary |
 | [ADR-0018](adr-0018-protobuf-schema-evolution-and-compatibility-contract.md) | Protobuf schema evolution and compatibility contract |
 | [ADR-0019](adr-0019-generic-grpc-dynamic-value-schema.md) | Generic gRPC dynamic-value schema |
+| [ADR-0020](adr-0020-distributed-sql-execution-model.md) | Distributed SQL execution model (pure-CTE lowering for Spark & Flink) |
+| [ADR-0021](adr-0021-webassembly-backend-via-rust.md) | WebAssembly backend (`wasm32-unknown-unknown`) via `dmn-generator-rust` |
+| [ADR-0024](adr-0024-lsp-and-bounded-mcp-integration.md) | Pure-Java LSP 3.17 server, VS Code extension & bounded MCP integration |
 | [ADR-0025](adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) | Runtime IR persistence and compatibility boundary |
 | [ADR-0026](adr-0026-structured-portable-dmnir.md) | One authoritative structured portable DMNIR |
 | [ADR-0027](adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) | DMNIR `v1` wire compatibility, evolution policy, and canonical-wire digest |
@@ -100,23 +103,7 @@ References
 <a id="contents-section-5"></a>
 ## Future ADRs
 
-The following IDs are reserved for future decisions. They must not be reused, even though
-standalone ADR documents have not yet been added to this checkout.
-
-| Reserved ADR | Topic | Status |
-| --- | --- | --- |
-| ADR-0020 | Distributed execution model (Spark/Flink) | Future topic; not accepted |
-| ADR-0021 | WebAssembly backend | Future topic; not accepted |
-| ADR-0022 | Plugin and extension loading mechanism | Future topic; not accepted |
-| ADR-0023 | Compiler observability and metrics | Future topic; not accepted |
-| ADR-0024 | Language Server Protocol (LSP) integration | Future topic; not accepted |
-
-Other future topics remain unnumbered: incremental compilation strategy, runtime caching,
-bytecode versus source generation, and GraalVM native image support. The old placeholder
-IDs 0016–0019 for these topics conflict with the accepted decisions above and are not reservations.
-
-ADR-0025 and ADR-0026 are accepted decisions listed above. Allocate subsequent IDs after both
-the accepted records and all reservations; do not infer availability from filenames alone.
+Unnumbered future topics (such as incremental compilation strategy, runtime caching, bytecode versus source generation, and GraalVM native image sidecar topology) will be allocated sequential IDs starting from `ADR-0029` when formal architectural decisions are made. Do not reuse retired or previously accepted ADR numbers.
 
 ---
 

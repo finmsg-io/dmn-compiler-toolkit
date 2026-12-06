@@ -5,7 +5,7 @@ dated source states; earlier rejection-as-pass totals are not runtime conformanc
 The [public TCK record](../../tck-conformance.md) owns current verified results.
 Only local link paths were rebased; historical metrics are preserved.
 
-Current Spark execution checkpoint - 2026-10-26: [hardening evidence](../slices/security-correctness-hardening-task-2026-10-24.md).
+Current Spark execution checkpoint - 2026-10-26: hardening evidence (archived in Git history).
 All 3,391 official cases executed natively and produced expected results:
 **3,391 native passes (100%), zero fallback (0%), zero failures, compilation
 blocks, errors or unknown routes**. Denominator: all 3,391 cases; no static
@@ -734,7 +734,7 @@ Preserve exact arithmetic, temporal precision/offset/duration identity, list typ
 and lexical binding. Never promote dynamic FEEL division through Spark doubles.
 Restart cadence here: 45 minutes work, remaining usage below 20%, or twenty
 further verified conversions, whichever comes first. Verified evidence is retained in this handover.
-Details: [handover](../slices/native-closed-collections-2026-10-19.md).
+Details: handover (archived in Git history).
 
 2026-10-19 earlier FULL date-comparison checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,664 native (98.12%), 51 fallback (1.88%);
@@ -757,7 +757,7 @@ precision/offset/duration identity and exact arithmetic. Remaining leading group
 chapter 11 five; function libraries and table-variable inputs three each.
 Restart cadence here: 45 minutes work, remaining usage below 20%, or twenty
 further verified conversions, whichever comes first. Verified evidence is retained in this handover.
-Details: [handover](../slices/native-date-comparisons-2026-10-19.md).
+Details: handover (archived in Git history).
 
 2026-10-19 earlier FULL nested-type/score-list checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,661 native (98.01%), 54 fallback (1.99%);
@@ -787,7 +787,7 @@ three each. Preserve exact arithmetic, temporal precision/offset/duration identi
 shared list typing and lexical binding. Dynamic FEEL library division stays fallback.
 Restart full-run cadence here: 45 minutes work, usage remaining below 20%, or
 twenty further verified conversions, whichever comes first.
-Details: [handover](../slices/native-nested-score-lists-2026-10-19.md).
+Details: handover (archived in Git history).
 
 2026-10-19 earlier FULL string/boxed-Java checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,658 native (97.90%), 57 fallback (2.10%);
@@ -811,7 +811,7 @@ and heterogeneous/untyped list expressions. Next work should preserve temporal
 precision/offset/duration identity, shared list typing and lexical binding.
 Restart full-run cadence here: 45 minutes work, usage remaining below 20%, or
 twenty further verified conversions, whichever comes first.
-Details: [handover](../slices/native-string-boxed-2026-10-19.md).
+Details: handover (archived in Git history).
 
 2026-10-19 earlier FULL partial-loop checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,652 native (97.68%), 63 fallback (2.32%);
@@ -836,7 +836,7 @@ overridable decision inputs with their default expressions. Date-valued loop
 results still require lossless typed transport. Retain temporal/list/binding priorities.
 Restart full-run cadence here: 45 minutes work, usage remaining below 20%, or
 twenty further verified conversions, whichever comes first.
-Details: [handover](../slices/native-partial-loops-2026-10-19.md).
+Details: handover (archived in Git history).
 
 2026-10-18 earlier FULL flatten/quantifier/literal-JDK checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,651 native (97.64%), 64 fallback (2.36%);
@@ -860,7 +860,7 @@ The 100% native goal and semantic rejection audit remain open. Preserve temporal
 precision/offset/duration identity, list validation, and lexical binding priorities.
 Restart full-run cadence here: 45 minutes work, usage remaining below 20%, or
 twenty further verified fallback conversions, whichever comes first.
-Details: [handover](../slices/native-flatten-quantifiers-java-2026-10-18.md).
+Details: handover (archived in Git history).
 
 2026-10-16 earlier FULL list/coercion checkpoint: 3,391/3,391 passed.
 Of 2,715 executable cases: 2,628 native (96.80%), 87 fallback (3.20%);
@@ -876,7 +876,7 @@ Target and installed JAR hash: E02EE9F946757AF1A4533FEA7DD3B0ECBE257C7CF3619C4C3
 Saved full runner baseline: native-list-coercion-full-accounting-2026-10-16.json;
 log: native-list-coercion-full-tck-2026-10-16.log. This full run was explicitly
 requested and reaches the twenty-conversion checkpoint. Details:
-[handover](../slices/native-list-typing-coercion-2026-10-16.md).
+handover (archived in Git history).
 Remaining 87 fallbacks and the semantic rejection audit stay open. Largest
 groups: external Java 18, chapter 11 example 8, decision services 5, listGen 5.
 Next candidates include bounded flatten lowering (five listGen plus one 0012).
@@ -906,7 +906,7 @@ Final generator: 97/97 tests passed; 994 native SQL actions (96.79%),
 The full checkpoint was triggered by 5% usage remaining. Saved runner evidence:
 `native-context-statistics-full-accounting-2026-10-16.json` and
 `native-context-statistics-full-tck-2026-10-16.log`. Details:
-[context/statistics handover](../slices/native-context-statistics-2026-10-16.md).
+context/statistics handover (archived in Git history).
 Next: investigate the context-put 004 reverse route and reduce the remaining
 107 fallbacks. The 100% native goal and semantic rejection audit remain open.
 Restart full-run cadence here: 45 minutes working, usage remaining below 20%,

@@ -36,19 +36,19 @@ to depend exclusively on the JDK.
 Comparator dispatch uses generated typed calls. Model-defined external Java calls
 retain an explicit, default-deny runtime policy and can use reflection when the
 host permits the exact target. Spark temporal SQL uses generator-selected JDK
-factories through Spark built-ins. See [hardening evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md)
-and the [backend matrix](backend-parity-matrix.md). There is no blanket
-reflection-free-runtime claim.
+factories through Spark built-ins. See the [backend matrix](backend-parity-matrix.md)
+and `DmnRuntimeAndBackendConcurrencyTest` for verified isolation boundaries. There is
+no blanket reflection-free-runtime claim.
 
-GraalVM/native-image deployment, Databricks/Photon execution and streaming
+GraalVM/native-image deployment (`dmnc` CLI), Databricks/Photon execution and streaming
 performance need their own compatibility tests and measurements. Java source
 generation alone does not establish those deployment properties.
 
 ## Verified conformance
 
-Optimized generated Spark SQL executed **3,391/3,391 pinned official TCK cases
-natively (100%)** and matched expected results. Fallback passes, failed cases,
-compilation blocks, unexpected errors and unknown routes were all **zero**.
+All 7 execution backends — including optimized generated Spark SQL (`0` fallback) —
+executed **3,437 / 3,437 pinned official TCK cases (100.00%)** and matched expected
+results on pinned revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`.
 
 The [public conformance record](../tck-conformance.md) gives the pinned suite,
 configuration, retained per-case ledger and reproduction command. Interpreter and

@@ -47,6 +47,7 @@ nav:
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
       - GraalVM Native Image & dmnc CLI: guides/graalvm-native-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
+      - WebAssembly (wasm32): guides/webassembly-guide.md
       - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
@@ -82,6 +83,9 @@ nav:
           - ADR-0017 Runtime Independence: architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md
           - ADR-0018 Protobuf Evolution: architecture/adr/adr-0018-protobuf-schema-evolution-and-compatibility-contract.md
           - ADR-0019 Generic gRPC Schema: architecture/adr/adr-0019-generic-grpc-dynamic-value-schema.md
+          - ADR-0020 Distributed SQL Execution: architecture/adr/adr-0020-distributed-sql-execution-model.md
+          - ADR-0021 WebAssembly via Rust: architecture/adr/adr-0021-webassembly-backend-via-rust.md
+          - ADR-0024 LSP & Bounded MCP: architecture/adr/adr-0024-lsp-and-bounded-mcp-integration.md
           - ADR-0025 Runtime IR Persistence: architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md
           - ADR-0026 Structured Portable DMNIR: architecture/adr/adr-0026-structured-portable-dmnir.md
           - ADR-0027 DMNIR v1 & Canonical Digest: architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md
@@ -122,7 +126,6 @@ nav:
 
   - Modules: modules.md
   - Development:
-      - "P0: Full TCK Conformance Recovery": improvements/examples/conformance-accelerator/full-tck-conformance-recovery-spec.md
       - Documentation Structure: documentation-structure.md
       - Documentation and Positioning Improvement Proposal: improvements/documentation-and-positioning.md
       - Reusable Spec-Driven Delivery Proposal: improvements/spec-driven-delivery-system.md
@@ -153,9 +156,6 @@ nav:
           - Models: todos/dmn-models.md
       - Style Guide: dev/style.md
       - Evidence-Backed Spec-Driven Development: dev/evidence-backed-spec-driven-development.md
-      - Development Slices:
-          - Overview: dev/slices/index.md
-          - S-SPARK-01 Numeric Native Promotion: dev/slices/S-SPARK-01-numeric-native-promotion.md
       - CI and Publishing: ci-and-publishing.md
   - Roadmap: roadmap.md
 markdown_extensions:

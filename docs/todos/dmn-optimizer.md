@@ -26,4 +26,4 @@ Provides static constant folding (`ConstantFoldingPass`), algebraic identity sim
 HARD-01's trace found no model-selected reflective dispatch in the optimizer.
 Spark's separate bounded Java literal folding now checks explicit permission;
 runtime evaluation denies by default. Generated artifacts remain specific to their
-generation policy. See the verified [policy boundary](../dev/slices/security-correctness-hardening-task-2026-10-24.md).
+generation policy (see `ExternalJavaPolicy` and [backend parity matrix](../architecture/backend-parity-matrix.md)).

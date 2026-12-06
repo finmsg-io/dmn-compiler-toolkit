@@ -1,19 +1,26 @@
 # Performance & Cross-Provider Benchmarks (Java, Rust & Spark SQL)
 
-Last verified: 2026-12-06 (`feature/prep-rel-v1_4`, OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`).
+Last verified: 2026-12-06 (OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`).
 
-The **DMN Compiler Toolkit** delivers category-defining execution speed on **both the JVM (`dmn-generator-java`) and Native Rust (`dmn-generator-rust`)**, backed by **100.00% (`3,437 / 3,437`) official OMG DMN TCK conformance** across all execution backends (`optimized-generated-java`, `optimized-interpreter`, and `dmn-generator-rust` — **10,311 / 10,311** verified outcomes) and **differential parity gates** on every benchmark tier.
+The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughput across **Generated Java (`dmn-generator-java`)**, **Standalone Rust (`dmn-generator-rust`)**, and **Pure-CTE Spark SQL (`dmn-generator-sparksql`)**, paired with **100.00% (`3,437 / 3,437`) official OMG DMN TCK conformance** on `optimized-generated-java`, `optimized-interpreter`, and `dmn-generator-rust`'s dynamic `evaluate(&BTreeMap)` API, plus differential parity gates on every benchmark tier.
+
+> **Methodology & Scope Boundaries:**
+> - **Tested scope:** Results cover **3 reference models** (`Traffic Violation`, `abigone`, `OMG Ch. 11 Loan Origination`) on one **4-physical-core (8 logical CPU) x86_64 host**. They support **"fastest among the tested configurations on this host and corpus"**, not a universal claim across all engines or workloads.
+> - **Interface overhead:** Java slot inputs (`evaluateSlots`) and Rust `pub mod typed` batch slices avoid dynamic `Map` lookups and boxing that map-based engines perform; comparisons therefore measure both execution architecture and interface overhead.
+> - **Amortized cost vs. latency:** All `µs/op` and `ns` values are **amortized per-evaluation loop/batch cost** (`1 / ops_per_sec`), **not** individual-request p99 tail latency, linear multi-socket scaling, or proportional cloud vCPU savings.
+> - **TCK vs. typed-API parity:** The `3,437 / 3,437` official OMG DMN TCK pass covers the dynamic Rust `evaluate(&BTreeMap)` API. `pub mod typed` and `pub mod arrow_ffi` are separately verified by `1,000`-case and `10,000`-case exact parity gates against `evaluate(&BTreeMap)`.
+> - **JMH measurement window:** Single-fork JMH runs support the large directional speedups better than exact fractional ratios.
 
 ---
 
 ## Executive Highlights
 
-| Asset | Verified Proof Point | Strategic Value |
+| Asset | Verified Proof Point (Measured Host & 3-Model Corpus) | Engineering Value |
 | --- | --- | --- |
-| **Generated Java (`dmn-generator-java`, `JAVA-OPT-02`)** | **#1 JVM DMN Engine (1 Thread, Forked JMH `1.37`):** Small **`13.70M ops/s`** (`0.073 µs`), Medium **`3.44M ops/s`** (`0.291 µs`), Big OMG Ch. 11 **`209.5k ops/s`** (`4.77 µs`) | **185×–552× faster** than Apache KIE `10.2.0`, **10.1×–52.4× faster** than Goldman Sachs jDMN AOT `10.2.0`, **26,298× faster** than FINOS Fluxnova `3.1.1`; **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS; passes OMG Ch. 11 where jDMN and Fluxnova fail |
-| **Standalone Rust (`dmn-generator-rust`, `RUST-OPT-03`)** | **#1 Overall (1 Thread):** Small **`68.99M ops/s`** (`0.014 µs`), Medium **`263.2M ops/s`** (`0.004 µs` native / `144.9M` portable), Big OMG Ch. 11 **`1,384,766 ops/s`** (`0.722 µs` — sub-microsecond!) | **5.0×–76.6× faster** than post-`JAVA-OPT-02` JMH Java, **1,222×–42,251× faster** than Apache KIE `10.2.0`; **zero JVM**, **zero external crates**, **zero heap allocations**, **3,437 / 3,437 (100.00%)** TCK PASS |
-| **Zero-Copy Arrow FFI (`pub mod arrow_ffi`)** | **31.07M rows/s** (Small) and **756.8k rows/s** (Big OMG Ch. 11, 4 nested `Struct`s, 11 output cols) on 1 core | Zero-dependency Apache Arrow C Data Interface for **Python/PyArrow, Polars, DuckDB, Spark, and Java Panama FFM** with `10,000 / 10,000` parity |
-| **Multi-Core Rust Scaling (4–8 Threads / 4 Physical Cores)** | **2.56M OMG Ch. 11 loan originations/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling cleanly across physical cores (**~35M–40M+ OMG Ch. 11 ops/sec** projected on a 64-core server node) |
+| **Generated Java (`dmn-generator-java`, `JAVA-OPT-02`)** | **Fastest tested JVM configuration (1 Thread, Forked JMH `1.37`):** Small **`13.70M ops/s`** (`0.073 µs` amortized), Medium **`3.44M ops/s`** (`0.291 µs` amortized), Big OMG Ch. 11 **`209.5k ops/s`** (`4.77 µs` amortized) | **~3.4×–5.2× faster** than our earlier Java baseline; **~10× Small / ~52× Medium** vs. tested jDMN AOT `10.2.0` and **~185×–552×** vs. tested Apache KIE `10.2.0`; **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS; passes OMG Ch. 11 where tested jDMN and Fluxnova fail |
+| **Standalone Rust (`dmn-generator-rust`, `RUST-OPT-03`)** | **Fastest tested configuration overall (1 Thread, batch/typed):** Small **`68.99M ops/s`** (`0.014 µs` amortized), Medium **`263.2M ops/s`** (`0.004 µs` amortized native / `144.9M` portable), Big OMG Ch. 11 **`1,384,766 ops/s`** (`0.722 µs` amortized) / **`1.21M ops/s`** full (`0.825 µs` amortized) | **~5.0× Small, ~76.6× Medium, ~6.6× Big** vs. post-`JAVA-OPT-02` JMH Java; survives 100k unique worst-case payloads at **`495k ops/s`** (`2.02 µs` amortized); **zero JVM**, **zero external crates**, dynamic API verified at **3,437 / 3,437** TCK PASS |
+| **Zero-Copy Arrow FFI (`pub mod arrow_ffi`)** | **31.07M rows/s** (Small) and **756.8k rows/s** (Big OMG Ch. 11, 4 nested `Struct`s, 11 output cols) on 1 core | Zero-dependency Apache Arrow C Data Interface for **Python/PyArrow, Polars, DuckDB, Spark, and Java Panama FFM** with `10,000 / 10,000` exact parity |
+| **Multi-Core Rust Scaling (4–8 Threads / 4 Physical Cores)** | **2.56M OMG Ch. 11 routing ops/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling across the 4 measured physical cores (`2.37×–3.98×`) |
 | **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | **946k rows/s** (Small), **358k rows/s** (Medium), **52k rows/s** (Big OMG Ch. 11) with **0 UDFs** | 100% native Catalyst Whole-Stage CodeGen SQL (`native=100%, fallback=0`), **600/600 exact parity**, zero JVM/Python UDF serialization tax |
 
 > **Downloadable Executive PDF Report:** [dmn-compiler-toolkit-performance-executive-report.pdf](../reports/dmn-compiler-toolkit-performance-executive-report.pdf)
@@ -24,32 +31,32 @@ The **DMN Compiler Toolkit** delivers category-defining execution speed on **bot
 
 Enterprise JVM platforms (Spring Boot, Quarkus, Kafka Streams, Flink, high-throughput payment and underwriting microservices) need **zero-compromise DMN 1.5/1.6 compliance** inside the JVM without paying interpreter overhead:
 
-- **#1 on every tier among all JVM engines** (measured under true forked JMH `1.37`, zero JaCoCo, full HotSpot C2 Tier-4 warmup, after `JAVA-OPT-01` + `JAVA-OPT-02`):
-  - **Small (`Traffic Violation`):** **13,701,235 ops/s (0.073 µs = 73 ns)** — **10.1×** faster than jDMN AOT `10.2.0`, **261.1×** faster than Apache KIE `10.2.0`, **26,298×** faster than FINOS Fluxnova `3.1.1`.
-  - **Medium (`abigone.dmn`, 21 decisions):** **3,436,324 ops/s (0.291 µs)** full DRG / **2,722,893 ops/s (0.367 µs)** demand — **52.4×** faster than jDMN AOT `10.2.0`, **551.6×** faster than Apache KIE `10.2.0` (Fluxnova fails with `DMN-02003`).
-  - **Big (`OMG Ch. 11 Loan Origination`, 11 decisions, 10 BKMs, nested structs, exact `DECIMAL128`):** **209,453 ops/s (4.774 µs)** demand-driven / **199,100 ops/s (5.023 µs)** full DRG — **184.9×** faster than Apache KIE `10.2.0`, while Goldman Sachs jDMN AOT, jDMN Interpreter, and FINOS Fluxnova all fail or mismatch.
-- **Even our Toolkit Interpreter (`dmn-runtime`) beats every third-party interpreter:** `532.8k ops/s` (Small), `51.5k ops/s` (Medium), and `30.1k ops/s` (Big OMG Ch. 11 — **26.5×** faster than Apache KIE `10.2.0`), with **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS.
+- **Fastest among the tested JVM configurations across all 3 tiers** (measured under forked JMH `1.37`, zero JaCoCo, HotSpot C2 warmup, after `JAVA-OPT-01` + `JAVA-OPT-02`; `µs` values are amortized per-evaluation cost):
+  - **Small (`Traffic Violation`):** **13,701,235 ops/s (0.073 µs amortized)** — ~**10.1×** faster than tested jDMN AOT `10.2.0`, ~**261×** faster than tested Apache KIE `10.2.0`, ~**26,298×** faster than tested FINOS Fluxnova `3.1.1`.
+  - **Medium (`abigone.dmn`, 21 decisions):** **3,436,324 ops/s (0.291 µs amortized)** full DRG / **2,722,893 ops/s (0.367 µs amortized)** demand — ~**52.4×** faster than tested jDMN AOT `10.2.0`, ~**552×** faster than tested Apache KIE `10.2.0` (Fluxnova fails with `DMN-02003`).
+  - **Big (`OMG Ch. 11 Loan Origination`, 11 decisions, 10 BKMs, nested structs, exact `DECIMAL128`):** **209,453 ops/s (4.774 µs amortized)** demand-driven / **199,100 ops/s (5.023 µs amortized)** full DRG — ~**185×** faster than tested Apache KIE `10.2.0`, while tested Goldman Sachs jDMN AOT, jDMN Interpreter, and FINOS Fluxnova fail or mismatch.
+- **Toolkit Interpreter (`dmn-runtime`) also leads the tested interpreters:** `532.8k ops/s` (Small), `51.5k ops/s` (Medium), and `30.1k ops/s` (Big OMG Ch. 11 — ~**26.5×** faster than tested Apache KIE `10.2.0`), with **3,437 / 3,437 (100.00%)** OMG DMN TCK PASS.
 - **Architectural edge (`JAVA-OPT-01` + `JAVA-OPT-02`):** Compiles DMN XML / `.decision` DSL once into flat `int`-indexed slot IR, hoists all `RuntimeType` and `BigDecimal` literals into `static final` constants, emits demand-driven `evaluateDecision` sub-DAG entrypoints and zero-allocation `COLLECT SUM/COUNT/MIN/MAX` decision tables, elides `checkFieldConstraints` for unconstrained types, and inlines unboxed `BigDecimal`/`String` arithmetic & comparisons.
 
 ---
 
-## 2. Why Standalone Rust (`dmn-generator-rust` `pub mod typed`) Is a Category Breakthrough
+## 2. Standalone Rust (`dmn-generator-rust` `pub mod typed`)
 
-For ultra-low-latency trading, payment screening, fraud scoring, edge/sidecar microservices, WebAssembly, and cost-sensitive cloud deployments where JVM startup, memory footprint, and GC tail latency are unacceptable:
+For ultra-low-latency trading, payment screening, fraud scoring, edge/sidecar microservices, WebAssembly, and deployments where JVM startup, memory footprint, or GC pauses are undesirable:
 
-- **8.6× to 114.3× faster than post-`JAVA-OPT-01` forked JMH Generated Java on a single core:**
-  - **Small (`Traffic Violation`):** **68,986,546 ops/s (0.014 µs = 14 ns)** — **12.9×** faster than post-`JAVA-OPT-01` JMH Java, **1,314.5×** faster than Apache KIE `10.2.0`.
-  - **Medium (`abigone.dmn`, 21 decisions):** **263,224,394 ops/s (0.004 µs = 4 ns)** with `-C target-cpu=native` (**144.86M ops/s** portable) — **114.3×** faster than post-`JAVA-OPT-01` JMH Java, **42,251×** faster than Apache KIE `10.2.0`.
-  - **Big (`OMG Ch. 11 Loan Origination`, 11 decisions, 10 BKMs):** **1,384,766 ops/s (0.722 µs)** demand-driven (`typed::evaluate_routing_batch`, **8.64×** faster than post-`JAVA-OPT-01` JMH Java, **1,222.2×** faster than Apache KIE `10.2.0`) and **1,211,640 ops/s (0.825 µs)** full 11-decision model (`typed::evaluate_batch`).
+- **~5.0× to ~76.6× higher single-core throughput than post-`JAVA-OPT-02` forked JMH Generated Java on the measured batch/typed corpus:**
+  - **Small (`Traffic Violation`):** **68,986,546 ops/s (0.014 µs amortized batch cost)** — ~**5.0×** vs. post-`JAVA-OPT-02` JMH Java, ~**1,315×** vs. tested Apache KIE `10.2.0`.
+  - **Medium (`abigone.dmn`, 21-decision Boolean graph):** **263,224,394 ops/s (0.004 µs amortized batch cost)** with `-C target-cpu=native` (**144.86M ops/s** portable) — ~**76.6×** vs. post-`JAVA-OPT-02` JMH Java. Note that `4 ns/row` reflects vectorized batch amortization on a compact Boolean graph, not individual request latency.
+  - **Big (`OMG Ch. 11 Loan Origination`, 11 decisions, 10 BKMs):** **1,384,766 ops/s (0.722 µs amortized)** demand-driven (`typed::evaluate_routing_batch`, ~**6.6×** vs. post-`JAVA-OPT-02` JMH Java) and **1,211,640 ops/s (0.825 µs amortized)** full 11-decision model (`typed::evaluate_batch`). On 100,000 unique, never-repeated worst-case payloads, throughput remains **495,385 ops/s (2.019 µs amortized)**.
 - **Zero-allocation, zero-dependency architecture (`RUST-OPT-02` + `RUST-OPT-03`):**
   - Emits native `Copy` Rust structs (`Rec0..RecN`, `Inputs`, `Outputs`), binary `Dec { m: i128, s: i32 }` registers, Möller-Granlund 2-by-1 preinverted integer division (zero `__udivti3`), 2-iteration 17-digit `DECIMAL128` division, static `i64` decision-table specialization, zero-bounds-check `evaluate_batch` slices, and zero-copy **`pub mod arrow_ffi`**.
-  - Generated crates have **empty `[dependencies]`** (zero third-party Cargo crates), **zero JVM**, and retain the full `evaluate(&BTreeMap)` API verified at **3,437 / 3,437 (100.00%)** on the official OMG DMN TCK.
+  - Generated crates have **empty `[dependencies]`** (zero third-party Cargo crates), **zero JVM**, and retain the full dynamic `evaluate(&BTreeMap)` API verified at **3,437 / 3,437 (100.00%)** on the official OMG DMN TCK (with `1,000`-case exact parity checks between `pub mod typed` and `evaluate(&BTreeMap)` per tier).
 
 ---
 
 ## 3. Complete Cross-Provider Shootout (Single-Threaded)
 
-| Tier | Engine | Category | Parity Gate | Throughput | Latency (µs/op) | vs. JMH Java (`JAVA-OPT-01`) | vs. Apache KIE `10.2.0` |
+| Tier | Engine | Category | Parity Gate | Throughput | Amortized Cost (µs/op) | vs. JMH Java (`JAVA-OPT-02`) | vs. Apache KIE `10.2.0` |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | **Small** | **`toolkit-generated-rust` (`RUST-OPT-03` batch)** | COMPILER (Native) | PASSED (`1,000` + TCK `3,437`) | **68,986,546 ops/s** | **0.014** | **5.04×** | **1,314.5×** |
 | Small | `toolkit-generated-rust` (`pub mod arrow_ffi`) | COMPILER (Native FFI) | PASSED (`10,000` + TCK `3,437`) | 31,066,369 rows/s | 0.032 | 2.27× | 592.0× |
@@ -142,12 +149,12 @@ Every optimization across Java, Rust, and Spark SQL was engineered under three n
 
 ### Architect & Engineering Manager Deployment Matrix
 
-| Target Runtime | When to Choose It | Cloud / Infrastructure Impact | Governance & Risk Profile |
+| Target Runtime | When to Choose It | Operational Characteristics | Governance & Verification Profile |
 | --- | --- | --- | --- |
-| **Generated Java (`dmn-generator-java`)** | Existing JVM microservices (Spring Boot, Quarkus, Kafka Streams, Flink) needing **5.36M S / 160k Big ops/s** with zero native FFI friction. | **100×–370× fewer vCPUs** than Apache KIE `10.2.0`; drop-in JAR with zero reflection. | **3,437 / 3,437 (100%)** OMG DMN TCK PASS (`optimized-generated-java` & `optimized-interpreter`). |
-| **Standalone Rust (`dmn-generator-rust`)** | Ultra-low-latency trading, payment screening, fraud scoring, edge/WASM, or GC-free sidecars needing **sub-microsecond p99** (`14 ns` S / `722 ns` Big). | **8×–114× fewer vCPUs** than even our own optimized Java; `< 5 MB` binary, zero JVM warmup or GC pauses. | **3,437 / 3,437 (100%)** OMG DMN TCK PASS; **0 external crates** (zero supply-chain bloat); verified on 100k unique worst-case payloads (`495k ops/s`). |
-| **Rust Arrow FFI (`pub mod arrow_ffi`)** | Python (PyArrow/Polars), DuckDB, or Java Panama FFM batch scoring pipelines replacing slow Python/JVM UDFs. | **14×–33× faster** than Spark SQL on 1 core with **zero serialization overhead**. | Spec-compliant Apache Arrow C Data Interface (`release` callbacks verified, `10,000 / 10,000` parity). |
-| **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Petabyte-scale Lakehouse ETL (Delta Lake, Iceberg, Parquet) governed purely in SQL without deploying native binaries to executors. | 100% Catalyst Whole-Stage CodeGen (`0` UDFs, `0` Python/JVM ser-de). | Exact parity (`600/600`) with Java & Rust across all 3 tiers. |
+| **Generated Java (`dmn-generator-java`)** | Existing JVM microservices (Spring Boot, Quarkus, Kafka Streams, Flink) needing **13.70M S / 209k Big ops/s** with zero native FFI friction. | Drop-in JAR with zero reflection in generated hot paths; ~3.4×–5.2× faster than our earlier Java baseline. | **3,437 / 3,437 (100%)** OMG DMN TCK PASS (`optimized-generated-java` & `optimized-interpreter`). |
+| **Standalone Rust (`dmn-generator-rust`)** | Ultra-low-latency trading, payment screening, fraud scoring, edge/WASM, or GC-free sidecars needing sub-microsecond amortized complex evaluation (`0.722–0.825 µs` Big on measured corpus). | Small native binary (or `~60 KB` `.wasm` module via `--target wasm`), zero JVM warmup, zero GC pauses. | Dynamic API **3,437 / 3,437 (100%)** OMG DMN TCK PASS; `pub mod typed` `1,000`-case parity per tier; **0 external crates**; verified on 100k unique worst-case payloads (`495k ops/s`, `2.02 µs` amortized). |
+| **Rust Arrow FFI (`pub mod arrow_ffi`)** | Python (PyArrow/Polars), DuckDB, or Java Panama FFM batch scoring pipelines replacing slow Python/JVM UDFs. | **757k Big / 31.1M Small rows/s** on 1 core with **zero serialization overhead**. | Spec-compliant Apache Arrow C Data Interface (`release` callbacks verified, `10,000 / 10,000` parity). |
+| **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Petabyte-scale Lakehouse ETL (Delta Lake, Iceberg, Parquet) governed purely in SQL without deploying native binaries to executors. | 100% Catalyst Whole-Stage CodeGen (`0` UDFs, `0` Python/JVM ser-de). | Exact parity (`600/600`) with Java & Rust across all 3 tiers; `3,437 / 3,437` native TCK PASS. |
 
 ---
 

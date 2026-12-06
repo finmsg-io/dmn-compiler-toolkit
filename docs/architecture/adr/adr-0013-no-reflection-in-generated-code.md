@@ -35,7 +35,7 @@ the explicit `DmnRuntime.invokeExternalJava` helper, whose policy-controlled
 reflection is a deliberate runtime boundary (HARD-01), not generated reflective
 method discovery. Production engines deny these calls by default; hosts must
 approve exact targets. This ADR does not claim that the entire runtime call graph
-is reflection-free. See the [hardening evidence](../../dev/slices/security-correctness-hardening-task-2026-10-24.md).
+is reflection-free. See `ExternalJavaPolicy` and [backend parity matrix](../backend-parity-matrix.md).
 
 ---
 

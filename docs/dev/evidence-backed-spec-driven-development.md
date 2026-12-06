@@ -1,8 +1,16 @@
 # Evidence-Backed Specification-Driven Development
 
-This guide describes the development method. Dated run reports are preserved in
-[historical checkpoints](history/development-method-checkpoints-through-2026-10-26.md);
-current TCK figures and provenance live in the [conformance record](../tck-conformance.md).
+Last reviewed: 2026-12-06
+
+This guide describes how the repository actually practices evidence-backed specification-driven development. Dated historical checkpoints are preserved in [historical checkpoints](history/development-method-checkpoints-through-2026-10-26.md); current TCK figures and provenance live in the [conformance record](../tck-conformance.md).
+
+> **How we live this today (Release `1.4.0` / `1.5.0`):**
+> The core loop — *specify a bounded slice, implement vertically, prove with executable tests/gates, update canonical docs* — is actively practiced on every release. To eliminate documentation sprawl, we retired standalone per-day `docs/dev/slices/*.md` files in favor of **per-release work packages** (`prompts/details/release-1.x-work-package.md`), **ADRs** (`ADR-0001`..`ADR-0028`), and **automated CI ratchets** (`verify_tck_ratchet.py`, `verify_coverage_floors.py`, `verify_api_and_wire_compat.py`, `verify_documentation.py`, `mkdocs build --strict`, `feel-fuzz.yml`, and `native-cli.yml`).
+>
+> **Hardened release-signoff discipline (lessons from `v1.4.0`):**
+> 1. Never create a release tag before all release workflows (including 3-OS `native-cli.yml` and `rust-ci.yml`) are green on the **exact** release commit.
+> 2. Verify final versioned artifacts (`.vsix`, final `dmn-ir-codec-<ver>.jar`, and real generated-Java native execution) rather than pre-bump intermediates.
+> 3. Keep performance and conformance claims strictly bounded to measured hosts, corpora, and interfaces (distinguishing amortized batch cost from p99 latency and dynamic TCK coverage from typed-API parity).
 
 <!-- generated-toc:start -->
 ## Table of contents
@@ -71,8 +79,8 @@ The process is deliberately not “specify the entire product first.” Future m
 | [ADRs](../architecture/adr/generall-adr.md) | Significant decisions, alternatives, rationale, and consequences |
 | [Roadmap](../roadmap.md) | Milestone sequencing, acceptance criteria, state, and evidence |
 | [Module TODOs](../todos/index.md) | Current module-local gaps, not completion history |
-| [Slice specification](slices/index.md) | Temporary implementation contract for one bounded increment |
-| Tests and benchmarks | Executable behavioral and quality evidence |
+| Release work package (`prompts/details/release-1.x-work-package.md`) | Active ordered slice ledger, acceptance criteria, and verified commit evidence for the current release |
+| Tests, ratchets and benchmarks | Executable behavioral, coverage, compatibility, and performance evidence |
 | Assessments | Dated snapshots; not active work queues |
 
 Avoid duplicating the same requirement across several narrative documents. Link to the authoritative
@@ -130,18 +138,15 @@ running every expensive check for an isolated low-risk edit.
 ## Example: P1.3 transitive import loading
 
 This example applies the process to development-plan item P1.3: load transitive imports with
-deterministic ordering and caching. Its specification, delivery sequence, acceptance scenarios,
-and completion evidence live in the historical P1.3 transitive-import slice record.
-
-See the [development slice catalog](slices/index.md) for subsequent examples that apply the same
-process to import diagnostics and shared compiler diagnostic context.
+deterministic ordering and caching. Historical per-day slice records were retired from `docs/dev/slices/`
+in Release `1.5.0` and remain preserved in Git history; active slices are tracked directly in
+`prompts/details/release-1.x-work-package.md`.
 
 <a id="contents-section-12"></a>
 ## Reusable slice template
 
-Copy the following template into the development-plan work item, an issue, or a temporary design
-note. A separate document is unnecessary for a small slice when the plan entry remains readable.
-For serialized examples, see the [development slice catalog](slices/index.md).
+Copy the following template into the active release work package (`prompts/details/release-1.x-work-package.md`),
+an issue, or a temporary design note. A separate document is unnecessary when the work-package entry remains readable.
 
 ```markdown
 # <Slice ID> — <Outcome-oriented title>

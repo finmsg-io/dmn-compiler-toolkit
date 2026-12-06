@@ -98,17 +98,17 @@ Accepted ADR decision bodies were not changed during this classification cleanup
 `python tools/verify_documentation.py` checks the default reactor module order,
 selected current-page certification wording, and the maintained Spark conformance
 table against its designated retained ledger. It verifies the pinned revision,
-optimized backend, complete 3,391-case inventory, unique keys, status totals and
+optimized backend, complete 3,437-case inventory, unique keys, status totals and
 all-native outcomes. It deliberately leaves dated historical metrics unchanged.
 
 The same command checks local link/image targets, reference-style links and
 fragments using the configured Markdown extensions. Its maintained scope is the
 repository README, navigation-listed guidance and current Markdown references
 reachable from those entry pages. This includes the development style/evidence
-guides, slice index and ADR index. All navigation targets must exist.
+guides and ADR index. All navigation targets must exist.
 Source paths and available line numbers identify failures.
 
-Bodies under `dev/slices/`, `dev/history/`, `improvements/` and individual ADRs are
+Bodies under `dev/history/`, `improvements/` and individual ADRs are
 explicit historical/proposal exceptions: they preserve dated examples or immutable
 records. Their navigation targets remain checked. These exceptions do not exempt
 all development documentation. An indexed current reference receives the same link
@@ -118,7 +118,7 @@ link cycles and links from historical bodies cannot qualify a current page.
 Every Markdown page must be one of:
 
 - maintained guidance in navigation or reachable from a maintained entry/index;
-- a dated slice/history, individual ADR, or proposal/example under the explicit
+- a dated history record, individual ADR, or proposal/example under the explicit
   prefixes above (rationale: retain immutable decisions and dated evidence);
 - working material explicitly excluded through MkDocs `exclude_docs`.
 
@@ -140,5 +140,4 @@ because indexed references and dated records may be intentional. Missing navigat
 entries, missing/absolute/unrecognized links and missing anchors are warnings,
 which fail `mkdocs build --strict`. The repository checker enforces publication
 classification independently; a successful site build cannot waive that rule.
-These checks do not prove architectural correctness. See the completed
-[DOC-01 evidence](dev/slices/documentation-drift-remediation-task-2026-10-24.md).
+These checks do not prove architectural correctness. Historical slice records remain preserved in Git history.

@@ -11,16 +11,16 @@ Historical checkpoints remain dated evidence and do not override the current bac
 
 | ID | Priority | Work item | Status | Primary owner / acceptance |
 | --- | --- | --- | --- | --- |
-| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | closed (`R14-06`) | [Hardening task, section 2](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `SparkSqlLiterals.string` consolidated; `166/166` default & legacy generator tests + `3,437/3,437` native Spark 4.2.0 TCK pass; supported parser contract locked to default `spark.sql.parser.escapedStringLiterals=false` (deprecated legacy-parser full-TCK timeouts formally closed as unsupported legacy mode) |
-| COVERAGE | P2 | Measured coverage baselines and enforcement | delivered (`R14-06`) | [Hardening task, section 4](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` enforce calibrated per-module JaCoCo line floors in `.github/workflows/ci.yml` |
+| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | closed (`R14-06`) | `SparkSqlLiterals.string` consolidated; `166/166` default & legacy generator tests + `3,437/3,437` native Spark 4.2.0 TCK pass; supported parser contract locked to default `spark.sql.parser.escapedStringLiterals=false` (deprecated legacy-parser full-TCK timeouts formally closed as unsupported legacy mode) |
+| COVERAGE | P2 | Measured coverage baselines and enforcement | delivered (`R14-06`) | `tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` enforce calibrated per-module JaCoCo line floors in `.github/workflows/ci.yml` |
 | P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,437 cases across all 7 backends |
 | TCK-COLD | P2 | Diagnose prior first-use timeout; evaluate warmup from measurements | planned | [Runner P19.2](dmn-tck-runner.md); later passing runs do not prove the cause or a fix |
 | BENCH-003 | P2 | Continuous benchmark regression monitoring | baseline recorded (`R13-06`); scheduled CI unverified | [Benchmarks](dmn-benchmarks.md); reproducible baseline in `docs/assets/jmh-baseline-1.3.json` |
-| RUST-OPT-01 | P2 | Generated Rust runtime & codegen optimization (stack-inline `Coeff`/`Text`, `u128` `DECIMAL128` `divide`/`power`, `evaluate_into`, `bind_cow`/`field_borrow`, dead `__ctx` elimination) | delivered (`R14-02b`) | [Rust Generator TODO](dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01); `66/66` tests + `3,437/3,437` Rust TCK; **#1 on ALL 3 tiers** (`3.52M–4.14M` Small, `884k–1.09M` Medium, `62.4k` Big [`5.51×` vs `1.3.0`]) |
-| JAVA-OPT-01 | P2 | Generated Java tuning for complex BKM/record DRGs (demand-driven sub-DAG entrypoints, hoisted BigDecimal pool, zero-alloc COLLECT, scalar fast paths) | delivered (`R14-02b`) | [Java Generator TODO](dmn-generator-java.md#contents-section-3); `JAVA-OPT-01` & `JAVA-OPT-02` delivered (`13.7M` Small / `3.44M` Medium / `209k` Big) |
+| RUST-OPT-01..03 | P2 | Generated Rust runtime & codegen optimization (`Coeff`/`Text`, `pub mod typed`, Möller-Granlund div, static `i64`, `evaluate_batch`, `pub mod arrow_ffi`) | delivered (`R14-02b`) | [Rust Generator TODO](dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01); `67/67` tests + `3,437/3,437` Rust TCK + `1,000`-case typed parity (`69.0M` Small / `263.2M` Medium batch / `1.38M` Big) |
+| JAVA-OPT-01..02 | P2 | Generated Java tuning for complex BKM/record DRGs (demand-driven sub-DAG entrypoints, hoisted BigDecimal pool, zero-alloc COLLECT, scalar fast paths) | delivered (`R14-02b`) | [Java Generator TODO](dmn-generator-java.md#contents-section-3); `JAVA-OPT-01` & `JAVA-OPT-02` delivered (`13.7M` Small / `3.44M` Medium / `209k` Big) |
 | FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | delivered (`R14-06`) | [Parser](dmn-feel-parser.md); `FeelContinuousFuzzTest` (deterministically seeded, prints exact repro command) + nightly/PR `.github/workflows/feel-fuzz.yml` |
 | P17.4 | P2 | Smoke verification of published release packages | harness delivered (`R13-06`) | [Consumer smoke tests](dmn-smoke-test.md); `tools/verify_external_consumer.py` verified clean external Maven + CLI + Rust consumption |
-| FOLLOW-UP | P2 | Concurrency guarantees and gRPC deployment boundaries | delivered (`R14-06`) | [Hardening task, section 6](../dev/slices/security-correctness-hardening-task-2026-10-24.md); `DmnRuntimeAndBackendConcurrencyTest` verifies 16-thread zero-leakage evaluation across Interpreter, Direct Java, Portable DMNIR Java, gRPC & distinct `ExternalJavaPolicy` instances; gRPC host boundary documented in [dmn-grpc TODO](dmn-grpc.md) |
+| FOLLOW-UP | P2 | Concurrency guarantees and gRPC deployment boundaries | delivered (`R14-06`) | `DmnRuntimeAndBackendConcurrencyTest` verifies 16-thread zero-leakage evaluation across Interpreter, Direct Java, Portable DMNIR Java, gRPC & distinct `ExternalJavaPolicy` instances; gRPC host boundary documented in [dmn-grpc TODO](dmn-grpc.md) |
 
 The two cross-module task documents own implementation acceptance criteria; module
 pages link to them. `planned` means delivery remains open; `proposed` means a future
@@ -54,35 +54,16 @@ records the cause, retained diagnostics and final typed rerun.
   generated Java handlers over HTTP/2/protobuf. Zero failures/errors/blocks;
   typed services remain separate. See the [conformance record](../tck-conformance.md#generic-grpc-checkpoint-2026-10-27).
 
-- DOC-01 documentation drift remediation completed locally (2026-10-26): public
+- DOC-01 documentation drift remediation completed (2026-10-26, commit `256715d`): public
   claims/evidence refreshed; current links and publication/orphan roles enforced;
-  historical journals archived; strict MkDocs severities reviewed. All 49 tooling
-  tests passed and all 166 Markdown pages classified, zero unclassified. See
-  [completion evidence](../dev/slices/documentation-drift-remediation-task-2026-10-24.md#completion-evidence-2026-10-26).
-  Policy/guide changes were committed and pushed in 256715d.
+  historical journals archived; strict MkDocs severities reviewed.
 
-- All-case native Spark TCK goal achieved (2026-10-26): **3,391/3,391**
-  official cases executed natively and matched expected results; **100% native,
-  zero fallback**, zero failures, errors, compilation blocks or unknown routes.
-  No static rejection counted as a pass. Pinned revision:
-  `20274cd2ba9cad805db6114f331c743f4b2603a1`. The final invoke_007 binding fix
-  changed exactly one route from fallback to native; other outcomes were identical.
-  Maven exit 0, no shutdown warning. See
-  [section 5 evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md#5-audit-expected-tck-rejections).
-  The implementation, handover and retained accounting are published together in this checkpoint. Broader native FEEL and deferred
-  legacy-parser timeouts remain outside this completed milestone.
+- All-case native Spark TCK goal achieved (2026-10-26, extended to **3,437 / 3,437** in `1.3.0`/`1.4.0`):
+  **100% native, zero fallback**, zero failures, errors, compilation blocks or unknown routes;
+  see [TCK conformance record](../tck-conformance.md).
 
-- HARD-03 typed comparator dispatch and failure propagation are implemented and
-  validated (2026-10-25): eight module tests and 25 focused official Java TCK
-  cases passed. See [section 3 evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md#3-generated-comparator-reflection-and-failure-propagation).
-  This is focused Java evidence; HARD-02's Spark timeouts remain deferred.
-
-- HARD-01 external Java policy is implemented and validated (2026-10-25): default
-  denial before class resolution, explicit exact-target permission, and host-owned
-  policy across runtime, generated Java, Spark and gRPC. See the
-  [implementation and checkpoint](../dev/slices/security-correctness-hardening-task-2026-10-24.md).
-  The full Spark TCK retained 3,391 passing outcomes and identical routes; this run
-  emitted a Surefire fork-shutdown warning, retained with its evidence.
+- HARD-01 (default-deny `ExternalJavaPolicy`) and HARD-03 (typed comparator dispatch & failure propagation)
+  completed and validated across runtime, generated Java, Spark, and gRPC (archived in Git history).
 
 - Earlier native milestones excluded compiler-rejected cases from execution.
   Those historical results did not satisfy the current all-3,391 requirement;

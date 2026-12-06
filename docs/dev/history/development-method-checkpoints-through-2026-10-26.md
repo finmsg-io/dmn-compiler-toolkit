@@ -5,7 +5,7 @@ their dated source states, including older rejection-as-pass accounting. Current
 results are owned by the [public conformance record](../../tck-conformance.md).
 Only relative link paths were rebased.
 
-Current Spark execution checkpoint - 2026-10-26: [hardening evidence](../slices/security-correctness-hardening-task-2026-10-24.md).
+Current Spark execution checkpoint - 2026-10-26 (archived hardening record in Git history).
 All 3,391 official cases executed natively and produced expected results:
 **3,391 native passes (100%), zero fallback (0%), zero failures, compilation
 blocks, errors or unknown routes**. Denominator: all 3,391 cases; no static

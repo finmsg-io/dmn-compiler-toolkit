@@ -2,45 +2,26 @@
 
 ## Architecture Specification
 
-**Version 2.0 — implementation architecture; TCK conformance recovery in progress**
+**Version 3.0 — Release `1.4.0` / `1.5.0` implementation architecture (`100.00%` self-verified TCK conformance across all 7 backends)**
 
 Related normative material:
 
 - [Glossary](../glossary.md) — shared terminology and acronyms.
-- [ADR guide and index](adr/generall-adr.md) — accepted decisions and their rationale.
+- [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0028`) and their rationale.
+- [TCK conformance record](../tck-conformance.md) — pinned `3,437`-case 7-backend verification evidence.
 
-Release 1.2 representation decision: [ADR-0026](adr/adr-0026-structured-portable-dmnir.md)
-accepts one authoritative typed, resolved, structured Protobuf DMNIR with interchange metadata.
-Code generation and DMN export consume that same graph; execution adapters derive process-local
-Runtime IR. The architecture is accepted and the initial experimental scalar schema is implemented
-in `dmn-ir-protobuf`. `dmn-ir-codec` provides bounded validation for the supported profiles;
-the compiler's `DmnIrRuntimeAdapter` derives and executes Runtime IR from verified artifacts.
-Experimental schema 0.1 extends the scalar contract with typed unary/binary/conditional trees;
-the reader and consumers pin the exact supported 0.0 through 0.8 profiles independently.
-Schema 0.2 adds named records and field access with bounded type-graph validation. Named identities
-are retained from source analysis before Runtime IR expands types structurally; execution field
-indexes are consumer-local and absent from the wire contract.
-Schema 0.3 adds sequential boxed contexts and identity-based local bindings. Lexical scopes
-are verified before consumers derive decision-local slots; existing runtime frame allocation
-remains unchanged. Export retains names and rejects references that would be captured differently.
-Schema 0.4 adds civil date values and date ordering. The wire stores calendar components, and
-the consumer derives the date spelling needed by execution or DMN export.
-Schema 0.5 retains typed decision tables, structured unary tests and ordered rules. The portable
-table is the decision body. Execution adapters derive local rule indexes, and DMN export
-renders the same table and its cells. Schema 0.6 retains unary-test domains on scalar
-record fields. The adapter derives execution metadata, and portable runtime and generated
-Java check the domains on record inputs and decision results. Schema 0.7 retains named scalar
-collection declarations and ordered list constructors. Consumers derive structural list types,
-and DMN export preserves the named definitions and qualified type references. Schema 0.8 adds
-boolean collection filters with resolved item bindings and consumer-derived slots.
-DMN-to-artifact compilation and artifact-only DMN 1.6 synthesis for the admitted profiles are implemented
-experimentally. Broader expression production, broader DMN synthesis and
-cross-language conformance remain pending. The
-semantic protobuf and process-local Runtime IR are separate contracts.
+### Portable Representation (`DMNIR v1.0`)
+
+Per [ADR-0026](adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md), the toolkit standardizes on one authoritative typed, resolved, structured Protobuf intermediate representation (**`DMNIR v1.0`**) with portable interchange metadata and canonical-wire SHA-256 digesting:
+
+- `dmn-ir-protobuf` defines the `DMNIR v1.0` Protobuf schema (while retaining backward-compatible decoding for `1.2.0` `v0` `0.0`–`0.11` profiles).
+- `dmn-ir-codec` enforces bounded wire decoding, ascending-tag canonicalization, SHA-256 digest verification, and fail-closed semantic graph validation.
+- `DmnIrScalarProducer`, `DmnIrRuntimeAdapter`, and `DmnIrScalarDmnExporter` provide lossless `.decision`/DMN XML → `.dmnir` → Runtime IR / DMN `1.3`/`1.5`/`1.6` XML round-trips (`3,437 / 3,437` verified across all `172` TCK artifacts).
+- `dmn-generator-rust` consumes `.dmnir` directly with zero JVM dependency, verifying bit-for-bit identical canonical-wire SHA-256 digests against Java across all golden vectors and emitting native Rust (`pub mod typed`, `pub mod arrow_ffi`) or WebAssembly (`--target wasm`, `pub mod wasm_abi`).
 
 ## Document status
 
-This version reflects the implementation available in August 2026.
+Last reviewed: **2026-12-06** (reflecting Release `1.4.0` and active `1.5.0` implementation).
 
 Status labels:
 
@@ -70,22 +51,28 @@ Status labels:
 | AR-011 | Performance claims and optimizations must be supported by reproducible benchmarks without weakening semantic parity. | [Performance](./chapters/21-Performance.md) |
 | AR-012 | Production module dependencies must remain acyclic and point toward lower-level contracts; compiler orchestration stays above the stages it coordinates. | [Maven modules](./chapters/07-Maven%20Modules.md), [ADR-0014](adr/adr-0014-maven-multi-module-architecture.md) |
 
-Current modules:
+Current modules (16 Maven reactor modules + standalone Rust/Wasm crate):
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     Root["dmn-compiler-toolkit"] --> Proto["dmn-protobuf"]
-    Root --> Portable["dmn-ir-protobuf<br/>Experimental portable schema"]
-    Root --> Codec["dmn-ir-codec<br/>Bounded scalar verification"]
-    Root --> Front["dmn-frontend-xml"]
+    Root --> Portable["dmn-ir-protobuf (DMNIR v1.0)"]
+    Root --> Codec["dmn-ir-codec (Canonical SHA-256 & verification)"]
+    Root --> FrontXml["dmn-frontend-xml"]
+    Root --> FrontDsl["dmn-frontend-dsl (.decision DSL)"]
     Root --> Feel["dmn-feel-parser"]
     Root --> Sem["dmn-semantic-analysis"]
     Root --> IR["dmn-runtime-ir"]
     Root --> Runtime["dmn-runtime"]
-    Root --> Comp["dmn-compiler"]
+    Root --> Opt["dmn-optimizer"]
+    Root --> Comp["dmn-compiler (CLI + Synthesizer + dmnc)"]
     Root --> JavaGen["dmn-generator-java"]
-    Root --> TCK["dmn-tck-runner"]
+    Root --> SparkGen["dmn-generator-sparksql"]
+    Root --> Grpc["dmn-grpc"]
+    Root --> Lsp["dmn-lsp (LSP 3.17 + MCP Server)"]
+    Root --> RustGen["dmn-generator-rust (Native + Arrow FFI + Wasm)"]
+    Root --> TCK["dmn-tck-runner (opt-in)"]
 ```
 
 Current executable compiler path:
@@ -93,19 +80,19 @@ Current executable compiler path:
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    XML["DMN XML Source Graph"] --> Facade["DmnModelResolver / DmnCompiler Facade"]
-    Facade --> Reader["DmnXmlReader (VTD-XML)"]
-    Reader --> DefText["Definitions with FEEL text"]
-    DefText --> Parser["DmnFeelParser (ANTLR4)"]
-    Parser --> DefAST["Definitions with parsed FEEL AST"]
-    DefAST --> Analyzer["DmnSemanticPipeline / DmnModelSetSemanticAnalyzer"]
-    Analyzer --> Linked["Typed linked model set, deterministic compilation order & diagnostics"]
-    Linked --> Lowerer["RuntimeIrLowerer (immutable Runtime IR with integer slots)"]
-    Lowerer --> Interp["DmnInterpreter (process-local runtime execution)"]
-    Lowerer --> JavaGen["DmnJavaGenerator (zero-reflection Java code generation)"]
+    SRC["DMN 1.3/1.5/1.6 XML or .decision DSL"] --> Facade["DmnModelResolver / DmnCompiler Facade"]
+    Facade --> Reader["DmnXmlReader (VTD-XML) / DmnDslReader (ANTLR4)"]
+    Reader --> Parser["DmnFeelParser (ANTLR4)"]
+    Parser --> Analyzer["DmnSemanticPipeline / DmnModelSetSemanticAnalyzer"]
+    Analyzer --> Lowerer["RuntimeIrLowerer + DmnOptimizer"]
+    Lowerer --> DMNIR["Portable DMNIR v1.0 (.dmnir)"]
+    Lowerer --> Interp["DmnInterpreter (dmn-runtime)"]
+    Lowerer --> JavaGen["DmnJavaGenerator / Spark SQL / gRPC"]
+    DMNIR --> RustGen["dmn-generator-rust (Native / Arrow FFI / Wasm)"]
+    DMNIR --> Export["DmnIrScalarDmnExporter (DMN 1.3/1.5/1.6 XML)"]
 ```
 
-The semantic-analysis stage implements reference and structured-property resolution, exposes successful symbol and named-type bindings, performs type and expression analysis, validates operators, functions, imports, and DMN structures, and analyzes dependency graphs across namespace-linked models. Bindings are exposed as an immutable side table rather than persisted in protobuf AST nodes. Structural Runtime IR, typed constants, bound value-slot references, unary/binary operators, boxed logic, and decision tables are implemented. Process-local interpretation (`dmn-runtime`), one-call compiler facade (`dmn-compiler`), high-performance Java code generation (`dmn-generator-java`), and TCK conformance testing (`dmn-tck-runner`) are implemented. Optimization passes and multi-language backends (Rust, Go) remain future stages.
+All core compiler stages — XML and `.decision` DSL frontends, ANTLR4 FEEL parsing, cross-model semantic analysis, immutable Runtime IR lowering, static optimization (`dmn-optimizer`), portable `DMNIR v1.0` encoding/verification, DMN XML synthesis, process-local interpretation, Java code generation, pure-CTE Spark SQL generation, generic/typed gRPC adapters, standalone Rust/Arrow/WebAssembly generation, LSP/VS Code tooling, bounded MCP server, Decision Scenario Synthesizer, and the 7-backend TCK runner — are **IMPLEMENTED** and verified. Apache Flink SQL (`R15-04a`) and `dmn-grpc-native` (`R15-04b`) are active `1.5.0` targets; Go, C++, KQL, and ONNX remain deferred (`1.6.0+`) per [ADR-0028](adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 ## Table of contents
 

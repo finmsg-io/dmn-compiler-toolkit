@@ -73,13 +73,13 @@ let pts = typed::evaluate_violation_points(&inputs);        // demand-driven sin
 typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check batch slice
 ```
 
-**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity vs. `evaluate(&map)` + `3,437/3,437` official OMG DMN TCK PASS):**
+**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity of `pub mod typed` vs. dynamic `evaluate(&map)`, which is verified at `3,437 / 3,437` official OMG DMN TCK PASS; `µs` figures are amortized per-evaluation loop/batch cost, not individual request p99 latency):**
 
-| Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java | 4–8 Threads (4 Physical Cores) |
+| Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java (`JAVA-OPT-02`) | 4–8 Threads (4 Physical Cores) |
 | --- | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`)** | **61.66M ops/s** (`0.016 µs`) | **68.99M ops/s** (`0.014 µs`) | **22.58×** | **139.25M ops/s** |
-| **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **401.26×** | **295.09M ops/s** |
-| **Big (`OMG Ch. 11`, full / routing)** | **1.21M / 1.24M ops/s** (`0.825 / 0.808 µs`) | **1,384,766 ops/s** (`0.722 µs`) | **22.47×** | **2.49M / 2.56M+ ops/s** |
+| **Small (`Traffic Violation`)** | **61.66M ops/s** (`0.016 µs`) | **68.99M ops/s** (`0.014 µs`) | **5.04×** | **139.25M ops/s** |
+| **Medium (`abigone`, 21 dec)** | **144.86M ops/s** (`0.007 µs`) | **263.22M ops/s** (`0.004 µs`*) | **76.60×** | **295.09M ops/s** |
+| **Big (`OMG Ch. 11`, full / routing)** | **1.21M / 1.24M ops/s** (`0.825 / 0.808 µs`) | **1,384,766 ops/s** (`0.722 µs`) | **6.61×** | **2.49M / 2.56M+ ops/s** |
 
 *\*Measured with `RUSTFLAGS="-C target-cpu=native"` (AVX2/BMI2).*
 
@@ -124,6 +124,8 @@ const result = engine.evaluate({ "Full Name": "John Doe" });
 ```
 
 **Verified (`tests/wasm_abi.rs`):** Compiling `0001-input-data-string.dmnir` with `--target wasm` produces a **`61,738`-byte** (~60.3 KB) standalone `.wasm` binary verified end-to-end inside Node.js `WebAssembly.instantiate` (`{"Greeting Message":"Hello John Doe"}`).
+
+See the dedicated [WebAssembly Usage Guide](webassembly-guide.md) for full browser, Node.js, Cloudflare Workers, Wasmtime/polyglot ABI, and troubleshooting instructions.
 
 ---
 

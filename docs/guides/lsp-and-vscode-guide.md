@@ -126,6 +126,16 @@ The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Con
 
 ### Exposed MCP Tools & Security Guardrails
 
+| Tool | Mode | Purpose |
+| --- | --- | --- |
+| `dmn_check` | Read-only | Parse, resolve imports, and return compiler/FEEL diagnostics with line/column spans |
+| `dmn_format` | Read-only | Return canonically formatted `.decision` source |
+| `dmn_test` | Read-only | Execute inline `test "..."` blocks via `DmnDslTestRunner` |
+| `dmn_drg_graph` | Read-only | Return structured DRG nodes/edges and Mermaid diagram |
+| `dmn_synthesize_scenarios` | Read-only | Derive minimal concrete input witnesses for decision-table rules and emit runnable `.decision` `test "..."` blocks (`DmnScenarioSynthesizer`) |
+| `dmn_compile_dmnir` | Read-only / `--allow-write` | Compile `.decision` or `.dmn` into `DMNIR v1.0` (returns SHA-256 digest & byte size; writes `.dmnir` only when `--allow-write` is set) |
+| `dmn_export_dmn_xml` | Read-only / `--allow-write` | Export DMN `1.3` / `1.5` / `1.6` XML (writes files inside `--workspace` only when `--allow-write` is set) |
+
 - **Workspace-root sandbox:** All file paths are resolved and verified against `--workspace`; `..` traversal or out-of-workspace absolute paths are rejected (`SANDBOX_VIOLATION`).
-- **Read-only by default:** `dmn_check`, `dmn_format`, `dmn_test`, `dmn_drg_graph`, `dmn_synthesize_scenarios`, and in-memory `dmn_compile_dmnir` / `dmn_export_dmn_xml` never modify files. Pass `--allow-write` explicitly to permit writing `.dmnir` or `.dmn` XML outputs inside `--workspace`.
+- **Read-only by default:** File-writing options on `dmn_compile_dmnir` and `dmn_export_dmn_xml` require the explicit `--allow-write` flag and still enforce workspace-root containment.
 - **Composable Pattern Catalog Seed:** Reusable `.decision` patterns and inline tests live under `examples/pattern-catalog/` (`common-thresholds.decision`, `tiered-fee-schedule.decision`, `date-window-eligibility.decision`).

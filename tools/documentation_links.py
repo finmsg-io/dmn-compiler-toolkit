@@ -13,8 +13,8 @@ import markdown
 from mkdocs.config import load_config
 
 
-HISTORICAL_PREFIXES = ("dev/slices/", "dev/history/", "improvements/", "architecture/adr/")
-MAINTAINED_INDEXES = ("dev/slices/index.md", "architecture/adr/generall-adr.md")
+HISTORICAL_PREFIXES = ("dev/history/", "improvements/", "architecture/adr/")
+MAINTAINED_INDEXES = ("architecture/adr/generall-adr.md",)
 
 
 class Links(HTMLParser):

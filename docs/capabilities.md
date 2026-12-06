@@ -1,27 +1,28 @@
 # Capability maturity
 
+Last reviewed: 2026-12-06
+
 This page is the canonical summary of product maturity. Detailed module ownership belongs in the
 [module catalogue](modules.md), conformance counts belong in the
-[TCK conformance record](tck-conformance.md), and future milestones in the
-[roadmap](roadmap.md).
+[TCK conformance record](tck-conformance.md), and milestones in the [roadmap](roadmap.md).
 
 | Capability | Maturity | Evidence boundary |
 | --- | --- | --- |
-| Compiler, semantic analysis, Runtime IR, interpreter | Established | 100% strict self-verified CL2/CL3 conformance: 3,407/3,407 cases (`5cd912f2...`, 2026-11-24) |
-| Portable DMNIR (`dmn-ir-protobuf`, `dmn-ir-codec`) & `dmnir -> java` | Established | 100% strict self-verified CL2/CL3 conformance: 3,407/3,407 cases exported (`151` `.dmnir` files) and executed via portable Java round-trip |
-| Java source generator (`dmn-generator-java`) | Established | 100% strict self-verified CL2/CL3 conformance: 3,407/3,407 cases, full parity with reference interpreter |
-| Standalone Rust generator (`dmn-generator-rust`) | Incubating | 100% strict self-verified CL2/CL3 conformance: 3,407/3,407 cases compiled & executed standalone from `.dmnir` with zero JVM runtime dependency |
-| Optimizer | Established | Unit and integration coverage; static constant folding and rule pruning enabled by default |
-| TCK runner | Established | Strict accounting suite verifies all 3,407 CL2/CL3 cases across all 7 backends with zero silent exclusions (`-Ptck`, `-Ptck-spark`, `-Ptck-grpc`, `-Ptck-typed-grpc`) |
-| Benchmarks | Established | Verified 3-fork JMH scalability matrix across 1, 2, 4, 8 threads with GC allocation profiling (`results/scalability-summary.md`) |
-| Generic gRPC generation | Incubating | Independently measured 3,407/3,407 official passes over HTTP/2/protobuf (`3,407` RPCs); deployment assurance and compatibility remain separate |
-| Model-specific typed gRPC generation | Incubating | Independently measured 3,407/3,407 passes through 3,510 typed RPCs (`0` unsupported); deployment assurance remains separate |
-| Spark SQL generation | Incubating | Independently measured 3,407/3,407 native official passes (100.00%), zero fallback; broader models and deployments remain bounded |
-| DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration (`DmnIrScalarDmnExporter`) | Established | Artifact-only XML synthesis verified across all 151 TCK artifacts (3,407/3,407 cases on each of DMN 1.3, 1.5, and 1.6) plus multi-file `dmn-models` suites |
-| `.decision` Authoring DSL & standalone CLI (`dmn-frontend-dsl`, `dmn-compiler-*-cli.jar`) | Incubating | ANTLR4 grammar (`DecisionDsl.g4`), canonical formatter, inline `test` blocks, `check`/`format`/`test`/`compile`/`export` CLI, and DSL ↔ DMNIR ↔ DMN 1.3/1.5/1.6 parity tests; see [Authoring DSL guide](dsl.md) |
-| Data-quality and multi-file model suites | Established examples | Implemented reference assets and multi-file Java streaming ingestion |
-| Go and C++ generators | Planned | No implementation claim |
-| Language Server (LSP) and IDE plugins | Planned | ANTLR4 grammar (`DecisionDsl.g4`) is ready for reuse; LSP/IDE plugins are not yet implemented |
+| Compiler, semantic analysis, Runtime IR, interpreter (`dmn-compiler`, `dmn-runtime`) | Established | `3,437 / 3,437` (`100.00%`) self-verified OMG DMN TCK CL2/CL3 conformance (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`); 16-thread concurrency & `ExternalJavaPolicy` isolation verified |
+| Static optimizer (`dmn-optimizer`) | Established | Constant folding, algebraic simplification, and rule pruning enabled by default; verified across all `3,437` TCK cases |
+| Portable `DMNIR v1.0` (`dmn-ir-protobuf`, `dmn-ir-codec`) & `dmnir -> java` | Established | [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) wire contract; bit-for-bit Java ↔ Rust canonical SHA-256 parity; `3,437 / 3,437` (`172` `.dmnir` artifacts) |
+| DMNIR → DMN `1.3` / `1.5` / `1.6` XML synthesis (`DmnIrScalarDmnExporter`) | Established | Artifact-only XML export verified across all `172` TCK artifacts (`3,437 / 3,437` round-trip parity on each of DMN `1.3`, `1.5`, and `1.6`) |
+| Java source generator (`dmn-generator-java`) | Established | `3,437 / 3,437` (`100.00%`) TCK parity; `JAVA-OPT-01/02` JMH benchmarks (`13.70M` Small / `3.44M` Medium / `209.5k` Big ops/s on measured host) |
+| Standalone Rust generator (`dmn-generator-rust`) & Arrow FFI | Established | Dynamic `evaluate(&BTreeMap)` API verified at `3,437 / 3,437` (`100.00%`) TCK with zero JVM / zero external crates; `pub mod typed` (`1,000`-case parity) and `pub mod arrow_ffi` (`10,000`-case parity) |
+| WebAssembly target (`dmn-generator-rust --target wasm`) | Incubating (`1.5.0`) | Zero-dependency `wasm32-unknown-unknown` `cdylib` (`pub mod wasm_abi`) + `dmn_wasm_host.mjs`; `61,738`-byte `.wasm` verified in Node.js `WebAssembly.instantiate`; see [WebAssembly guide](guides/webassembly-guide.md) |
+| Spark SQL pure-CTE generator (`dmn-generator-sparksql`) | Established | `3,437 / 3,437` (`100.00%`) native TCK passes (`0` fallback) on Spark `4.2.0`; batch (`946k` S / `358k` M / `52k` Big rows/s) & Structured Streaming integration tests |
+| Generic & Typed gRPC adapters (`dmn-grpc`) | Incubating | `3,437 / 3,437` (`100.00%`) TCK over Netty HTTP/2 (`3,437` generic RPCs; `3,540` typed RPCs); deployment boundary documented in [dmn-grpc TODO](todos/dmn-grpc.md) |
+| `.decision` Authoring DSL, CLI & Scenario Synthesizer (`dmn-frontend-dsl`, `dmn-compiler`) | Established | ANTLR4 grammar, canonical formatter, inline `test` blocks, `check`/`format`/`test`/`synthesize`/`compile`/`export` CLI; see [Authoring DSL guide](dsl.md) |
+| Language Server (LSP 3.17), VS Code extension & Bounded MCP Server (`dmn-lsp`, `editors/vscode`) | Incubating | Live diagnostics, formatting, completion, hover, cross-file definition, DRG preview, self-contained VSIX, and 7-tool workspace-sandboxed `--mcp` server; see [LSP, VS Code & MCP guide](guides/lsp-and-vscode-guide.md) |
+| GraalVM Native Image `dmnc` CLI | Incubating | `META-INF/native-image/` metadata, `native-cli` profile, and 3-OS CI workflow (`native-cli.yml`); generated-Java external consumer native-image proof & release attachment scheduled in `R15-07` |
+| TCK runner, fuzzing & coverage gates (`dmn-tck-runner`, `FEEL-FUZZ-CI`) | Established | Automated `3,437`-case 7-backend ratchet (`verify_tck_ratchet.py`), calibrated JaCoCo line floors (`verify_coverage_floors.py`), and seeded nightly/PR FEEL fuzzing |
+| Apache Flink SQL backend (`R15-04a`) & `dmn-grpc-native` (`R15-04b`) | Planned (`1.5.0`) | Mandatory `1.5.0` slices tracked in `prompts/details/release-1.5-work-package.md` |
+| Go, C++, KQL, and ONNX generators | Deferred (`1.6.0+`) | Deferred per [ADR-0028](architecture/adr/adr-0028-release-1-5-capability-and-topology-decision.md); no implementation claim |
 
 Maturity labels describe evidence, compatibility, and supportability—not merely whether source code
 exists. Claims for an individual release must link to evidence produced from that release.

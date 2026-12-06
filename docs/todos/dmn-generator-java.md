@@ -10,7 +10,7 @@
 
 Last reviewed: 2026-12-06
 
-The `dmn-generator-java` module compiles Runtime IR directly into standalone, high-performance Java source code classes implementing the `GeneratedDecisionEngine` interface. Comparator dispatch now uses typed callables and propagates failures (HARD-03 validated; see the [hardening evidence](../dev/slices/security-correctness-hardening-task-2026-10-24.md#3-generated-comparator-reflection-and-failure-propagation)); it also provides pre-allocated slot evaluations, direct primitive operations, unboxed control flow, and deterministic hit policy evaluation.
+The `dmn-generator-java` module compiles Runtime IR directly into standalone, high-performance Java source code classes implementing the `GeneratedDecisionEngine` interface. Comparator dispatch uses typed callables and propagates failures (`HARD-03` validated); it also provides pre-allocated slot evaluations, direct primitive operations, unboxed control flow, and deterministic hit policy evaluation.
 
 <a id="contents-section-1"></a>
 ## Current status
