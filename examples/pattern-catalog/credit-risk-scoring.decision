@@ -1,0 +1,62 @@
+// Weighted COLLECT SUM Credit Risk Scorecard Pattern
+model CreditRiskScoring
+namespace "urn:finmsg:patterns:credit-risk-scoring"
+
+type tBorrower {
+  CreditScore: number constraint [300 .. 850]
+  DebtToIncomeRatio: number constraint >= 0
+  EmploymentYears: number constraint >= 0
+  Delinquencies: number constraint >= 0
+}
+
+input Borrower: tBorrower
+
+// Additive scorecard using COLLECT SUM hit policy (zero-allocation accumulator in Java/Rust).
+decision ScorecardPoints: number
+  requires Borrower
+  table COLLECT SUM {
+    when Borrower.CreditScore: number | Borrower.DebtToIncomeRatio: number | Borrower.EmploymentYears: number | Borrower.Delinquencies: number => Points: number
+    | >= 740 | - | - | - => 40
+    | [680 .. 739] | - | - | - => 25
+    | [620 .. 679] | - | - | - => 10
+    | - | <= 0.30 | - | - => 30
+    | - | (0.30 .. 0.43] | - | - => 15
+    | - | - | >= 3 | - => 20
+    | - | - | [1 .. 2] | - => 10
+    | - | - | - | = 0 => 10
+    | - | - | - | >= 2 => -30
+  }
+
+decision RiskGrade: string
+  requires ScorecardPoints
+  table FIRST {
+    when ScorecardPoints: number => Grade: string
+    | >= 85 => "AAA"
+    | >= 65 => "A"
+    | >= 45 => "BBB"
+    | - => "DECLINE"
+  }
+
+test "prime borrower achieves AAA grade" {
+  given Borrower = { CreditScore: 780, DebtToIncomeRatio: 0.22, EmploymentYears: 6, Delinquencies: 0 }
+  expect ScorecardPoints = 100
+  expect RiskGrade = "AAA"
+}
+
+test "solid mid-tier borrower achieves A grade" {
+  given Borrower = { CreditScore: 700, DebtToIncomeRatio: 0.35, EmploymentYears: 4, Delinquencies: 0 }
+  expect ScorecardPoints = 70
+  expect RiskGrade = "A"
+}
+
+test "borderline borrower achieves BBB grade" {
+  given Borrower = { CreditScore: 650, DebtToIncomeRatio: 0.38, EmploymentYears: 2, Delinquencies: 0 }
+  expect ScorecardPoints = 45
+  expect RiskGrade = "BBB"
+}
+
+test "multiple delinquencies push borrower to DECLINE" {
+  given Borrower = { CreditScore: 640, DebtToIncomeRatio: 0.50, EmploymentYears: 1, Delinquencies: 3 }
+  expect ScorecardPoints = -10
+  expect RiskGrade = "DECLINE"
+}

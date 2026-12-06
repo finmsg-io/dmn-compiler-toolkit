@@ -1,0 +1,50 @@
+// Operations Incident SLA & Escalation Matrix (UNIQUE Hit Policy)
+model SlaEscalationMatrix
+namespace "urn:finmsg:patterns:sla-escalation"
+
+input Severity: string
+input CustomerTier: string
+input BusinessHours: boolean
+
+decision ResponseSlaMinutes: number
+  requires Severity, CustomerTier, BusinessHours
+  table UNIQUE {
+    when Severity: string | CustomerTier: string | BusinessHours: boolean => SlaMinutes: number
+    | "SEV1" | "ENTERPRISE" | true => 15
+    | "SEV1" | "ENTERPRISE" | false => 30
+    | "SEV1" | "STANDARD" | true => 30
+    | "SEV1" | "STANDARD" | false => 60
+    | "SEV2" | "ENTERPRISE" | true => 60
+    | "SEV2" | "ENTERPRISE" | false => 120
+    | "SEV2" | "STANDARD" | true => 120
+    | "SEV2" | "STANDARD" | false => 240
+    | "SEV3" | - | - => 480
+  }
+
+decision AutoPageOnCall: boolean
+  requires Severity, ResponseSlaMinutes
+  = Severity = "SEV1" or ResponseSlaMinutes <= 60
+
+test "enterprise SEV1 during business hours has 15m SLA and pages on-call" {
+  given Severity = "SEV1"
+  given CustomerTier = "ENTERPRISE"
+  given BusinessHours = true
+  expect ResponseSlaMinutes = 15
+  expect AutoPageOnCall = true
+}
+
+test "standard SEV2 after hours has 240m SLA without paging" {
+  given Severity = "SEV2"
+  given CustomerTier = "STANDARD"
+  given BusinessHours = false
+  expect ResponseSlaMinutes = 240
+  expect AutoPageOnCall = false
+}
+
+test "SEV3 always receives 480m SLA without paging" {
+  given Severity = "SEV3"
+  given CustomerTier = "ENTERPRISE"
+  given BusinessHours = false
+  expect ResponseSlaMinutes = 480
+  expect AutoPageOnCall = false
+}
