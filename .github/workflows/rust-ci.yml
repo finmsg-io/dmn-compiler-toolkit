@@ -44,6 +44,9 @@ jobs:
       - name: Fetch locked generator dependencies
         run: cargo fetch --locked
 
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+
       - name: Verify artifact-only generation and offline execution
         env:
           CARGO_NET_OFFLINE: "true"

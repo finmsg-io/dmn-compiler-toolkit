@@ -92,6 +92,39 @@ Generated crates also expose **`pub mod arrow_ffi`** implementing the official A
 - **Small (`Traffic Violation`, 10k Arrow batch, `10,000/10,000` parity):** **31,066,369 rows/s** (`0.032 µs/row`)
 - **Big (`OMG Ch. 11`, 10k Arrow batch, 4 nested `Struct`s, 11 output columns, `10,000/10,000` parity):** **756,788 rows/s** (`1.321 µs/row`)
 
+### WebAssembly Target (`--target wasm` / `wasm32-unknown-unknown`)
+
+Pass `--target wasm` to emit a standalone `cdylib` crate targeting `wasm32-unknown-unknown` (browser, Node.js, Cloudflare Workers, Wasmtime, or any WASI/Wasm host) with **zero external crates** (`wasm-bindgen` / `serde` not required):
+
+```bash
+# 1. Generate a standalone WebAssembly crate + ES module host wrapper
+dmn-generator-rust --input model.dmnir --out ./out-wasm --crate-name my_dmn_wasm --target wasm
+
+# 2. Build the size-optimized release .wasm binary (opt-level="z", lto="thin", strip=true)
+cd ./out-wasm
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown
+```
+
+The generated crate exports a minimal linear-memory C ABI (`pub mod wasm_abi`):
+
+- `dmn_alloc(len: usize) -> *mut u8` and `dmn_dealloc(ptr: *mut u8, len: usize)`
+- `dmn_eval_json(in_ptr: *const u8, in_len: usize, out_len_ptr: *mut usize) -> *mut u8` — parses a UTF-8 JSON object into DMN `Value`s (preserving exact decimal scale), evaluates the model, and returns a UTF-8 JSON result object.
+
+Alongside `Cargo.toml` and `src/lib.rs`, `--target wasm` writes **`dmn_wasm_host.mjs`**, a zero-dependency ES module wrapper usable directly in Node.js or browsers:
+
+```js
+import fs from "node:fs";
+import { loadDmnWasm } from "./dmn_wasm_host.mjs";
+
+const engine = await loadDmnWasm(
+  fs.readFileSync("./target/wasm32-unknown-unknown/release/my_dmn_wasm.wasm")
+);
+const result = engine.evaluate({ "Full Name": "John Doe" });
+```
+
+**Verified (`tests/wasm_abi.rs`):** Compiling `0001-input-data-string.dmnir` with `--target wasm` produces a **`61,738`-byte** (~60.3 KB) standalone `.wasm` binary verified end-to-end inside Node.js `WebAssembly.instantiate` (`{"Greeting Message":"Hello John Doe"}`).
+
 ---
 
 ## 2. DMNIR `v1.0` & Retained `1.2.0` `v0` Compatibility
@@ -115,6 +148,7 @@ Per [ADR-0027](../architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical
 | `model.rs` | Verified DMNIR AST, `v1.0` + legacy `v0` capability/version enforcement |
 | `bounds.rs`, `types.rs`, `tables.rs`, `bkms.rs`, `closures.rs`, `constraints.rs` | Semantic graph verification and Rust code emission |
 | `decimal.rs`, `date.rs`, `power.rs`, `generated_*.rs.txt` | Exact decimal/temporal/FEEL runtime embedded into generated crates |
+| `wasm.rs` | Zero-dependency `wasm32-unknown-unknown` `cdylib` ABI (`pub mod wasm_abi`) and `dmn_wasm_host.mjs` wrapper |
 
 ### Running Tests and End-to-End Parity Verification
 

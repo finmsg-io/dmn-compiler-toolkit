@@ -7,6 +7,7 @@ mod decimal;
 pub mod model;
 mod power;
 mod types;
+pub mod wasm;
 pub mod wire;
 
 pub mod proto {
@@ -22,6 +23,17 @@ pub fn verify_and_generate_from_bytes(bytes: &[u8]) -> Result<String, Box<dyn Er
     wire::verify(bytes)?;
     let artifact = proto::DmnIrArtifact::decode(bytes)?;
     let source = model::verify_and_generate(&artifact)?;
+    Ok(source)
+}
+
+/// Strictly verifies `bytes` and generates standalone zero-dependency Rust
+/// source code including the `pub mod wasm_abi` linear-memory JSON C-ABI
+/// (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`) for `wasm32-unknown-unknown`.
+pub fn verify_and_generate_wasm_from_bytes(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
+    wire::verify(bytes)?;
+    let artifact = proto::DmnIrArtifact::decode(bytes)?;
+    let mut source = model::verify_and_generate(&artifact)?;
+    source.push_str(&wasm::emit_wasm_abi_module(&artifact));
     Ok(source)
 }
 
