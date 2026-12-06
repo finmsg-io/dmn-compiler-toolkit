@@ -102,14 +102,14 @@ def verify_parity(
         # 2. format (byte-identical stdout)
         j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["format", str(example_file)])
         c_rc, c_out, c_err, _ = run_cli(candidate_cmd, ["format", str(example_file)], candidate_env)
-        assert j_rc == 0 and c_rc == 0, f"format failed: jvm={j_rc}, cand={c_rc}"
+        assert j_rc == 0 and c_rc == 0, f"format failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_out!r} / {c_err!r})"
         assert j_out == c_out, "format stdout bytes differ between JVM CLI and candidate"
         checks["format"] = {"exitCode": c_rc, "byteIdentical": True, "bytes": len(c_out)}
 
         # 3. test --format json
         j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["test", str(example_file), "--format", "json"])
         c_rc, c_out, c_err, _ = run_cli(candidate_cmd, ["test", str(example_file), "--format", "json"], candidate_env)
-        assert j_rc == 0 and c_rc == 0, f"test failed: jvm={j_rc}, cand={c_rc}"
+        assert j_rc == 0 and c_rc == 0, f"test failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_out!r} / {c_err!r})"
         j_test = normalize_json_stdout(j_out)
         c_test = normalize_json_stdout(c_out)
         assert j_test == c_test, f"test JSON mismatch:\nJVM:  {j_test}\nCAND: {c_test}"
@@ -122,7 +122,7 @@ def verify_parity(
         c_rc, c_out, c_err, _ = run_cli(
             candidate_cmd, ["compile", str(example_file), "--out", str(c_dmnir), "--format", "json"], candidate_env
         )
-        assert j_rc == 0 and c_rc == 0, f"compile failed: jvm={j_rc}, cand={c_rc}"
+        assert j_rc == 0 and c_rc == 0, f"compile failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_out!r} / {c_err!r})"
         j_comp = normalize_json_stdout(j_out)
         c_comp = normalize_json_stdout(c_out)
         assert j_comp["sha256"] == c_comp["sha256"], f"SHA-256 mismatch: {j_comp['sha256']} vs {c_comp['sha256']}"
@@ -145,7 +145,7 @@ def verify_parity(
             ["export", str(example_file), "--out", str(c_xml_dir), "--dmn-version", "1.6", "--format", "json"],
             candidate_env,
         )
-        assert j_rc == 0 and c_rc == 0, f"export failed: jvm={j_rc}, cand={c_rc}"
+        assert j_rc == 0 and c_rc == 0, f"export failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_out!r} / {c_err!r})"
         j_exp = normalize_json_stdout(j_out)
         c_exp = normalize_json_stdout(c_out)
         assert j_exp["files"] == c_exp["files"], f"Exported file list mismatch: {j_exp['files']} vs {c_exp['files']}"

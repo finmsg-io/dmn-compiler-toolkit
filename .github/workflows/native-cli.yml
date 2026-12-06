@@ -28,7 +28,7 @@ jobs:
             target: linux-x86_64
             binary: dmnc
             archive: dmnc-linux-x86_64.tar.gz
-          - os: macos-14
+          - os: macos-latest
             target: macos-arm64
             binary: dmnc
             archive: dmnc-macos-arm64.tar.gz
@@ -49,30 +49,51 @@ jobs:
         with:
           java-version: "25"
           distribution: "graalvm-community"
-          components: "native-image"
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: "maven"
 
       - name: Build shaded dmn-compiler CLI JAR
         run: mvn --batch-mode -pl dmn-compiler -am -DskipTests package
 
+      - name: Collect deterministic reachability metadata via native-image-agent
+        shell: bash
+        run: |
+          CLI_JAR=$(ls dmn-compiler/target/dmn-compiler-*-cli.jar | head -n 1)
+          AGENT_DIR="dmn-compiler/target/native-agent-config"
+          TMP_OUT="dmn-compiler/target/native-agent-tmp"
+          mkdir -p "$AGENT_DIR" "$TMP_OUT/xml"
+          EX="examples/data-quality-adoption/payment-quality-check.decision"
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" check "$EX" --format json
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" format "$EX" > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" test "$EX" --format json
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" compile "$EX" --out "$TMP_OUT/out.dmnir" --format json
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" export "$EX" --out "$TMP_OUT/xml" --dmn-version 1.6 --format json
+
       - name: Compile standalone native dmnc executable
         shell: bash
         run: |
           CLI_JAR=$(ls dmn-compiler/target/dmn-compiler-*-cli.jar | head -n 1)
+          AGENT_DIR="dmn-compiler/target/native-agent-config"
           echo "Compiling native image from $CLI_JAR"
-          native-image \
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            NATIVE_IMAGE="native-image.cmd"
+          else
+            NATIVE_IMAGE="native-image"
+          fi
+          "$NATIVE_IMAGE" \
             --no-fallback \
             -O2 \
             --initialize-at-build-time=org.slf4j \
             -H:+ReportExceptionStackTraces \
+            -H:ConfigurationFileDirectories="$AGENT_DIR" \
             -jar "$CLI_JAR" \
             -o "dmn-compiler/target/dmnc"
 
       - name: Verify JVM-vs-native parity and zero-JDK execution
         shell: bash
         run: |
-          python3 tools/verify_dmnc_parity.py \
+          if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi
+          "$PY" tools/verify_dmnc_parity.py \
             --dmnc "dmn-compiler/target/${{ matrix.binary }}" \
             --zero-jdk \
             --report "dmn-compiler/target/dmnc-parity-${{ matrix.target }}.json" \
