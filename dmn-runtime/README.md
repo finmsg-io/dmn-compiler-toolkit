@@ -37,3 +37,7 @@ runtime instance, with no process-wide mutable authorization state.
 
 See the [cross-backend policy trace](../docs/dev/slices/security-correctness-hardening-task-2026-10-24.md#1-external-java-function-policy-highest-priority)
 for generated code, Spark folding, fallback, and gRPC boundaries.
+
+## GraalVM Native Image AOT Metadata
+
+`dmn-runtime` packages `META-INF/native-image/io.finmsg.dmn/dmn-runtime/native-image.properties` and `reachability-metadata.json` (verified by `NativeImageMetadataTest`) so downstream applications embedding `dmn-generator-java` engines compile cleanly with GraalVM `native-image` without manual reflection tracing. See the [GraalVM Native Image & `dmnc` CLI Guide](../docs/guides/graalvm-native-guide.md).
