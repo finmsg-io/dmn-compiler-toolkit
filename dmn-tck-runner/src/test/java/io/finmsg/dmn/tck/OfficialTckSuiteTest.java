@@ -257,6 +257,9 @@ class OfficialTckSuiteTest {
 			if (backendProp.equals("sparksql") || backendProp.equals("spark")) {
 				return Stream.of(variant + "-generated-sparksql" + (SPARK_HYBRID ? "-hybrid" : ""));
 			}
+			if (backendProp.equals("flinksql") || backendProp.equals("flink")) {
+				return Stream.of(variant + "-generated-flinksql-hybrid");
+			}
 			if (backendProp.equals("portable-java") || backendProp.equals("dmnir-java")) {
 				return Stream.of(variant + "-generated-portable-java");
 			}
@@ -283,8 +286,20 @@ class OfficialTckSuiteTest {
 		String generatedJavaBackend = variant + "-generated-java";
 		String generatedPortableJavaBackend = variant + "-generated-portable-java";
 		String generatedSparkSqlBackend = variant + "-generated-sparksql" + (SPARK_HYBRID ? "-hybrid" : "");
+		String generatedFlinkSqlBackend = variant + "-generated-flinksql-hybrid";
 		String generatedGrpcBackend = variant + "-generated-grpc";
 		String typedBackend = variant + "-generated-typed-grpc";
+		if (activeBackends.contains(generatedFlinkSqlBackend)) {
+			dynamicTests.add(recordedTest(testName + " @" + generatedFlinkSqlBackend, entry, testCase,
+					generatedFlinkSqlBackend, () -> {
+						var preparation = getPreparation(sources, testCase, modelMode);
+						requireCompilationSucceeded(preparation.failureDiagnostic(), preparation.failureCause());
+						var outcome = FlinkSqlTckExecution.execute(entry, preparation.compilation(), testCase,
+								preparation.compilation().optimizedRuntimeModel().orElseThrow().model());
+						sparkRoutes.put(testName, outcome.route());
+						assertExpected(testName, testCase, outcome.results(), "Flink SQL");
+					}));
+		}
 		if (activeBackends.contains(typedBackend)) {
 			dynamicTests.add(recordedTest(testName + " @" + typedBackend, entry, testCase, typedBackend, () -> {
 				var preparation = getPreparation(sources, testCase, modelMode);
@@ -1405,6 +1420,22 @@ class OfficialTckSuiteTest {
 			new TckCatalogueReportWriter()
 					.write(Path.of("target", "tck-accounting" + variant + "-sparksql-hybrid.json"), report);
 		}
+		if (activeBackends.stream().anyMatch(backend -> backend.contains("flinksql"))) {
+			new TckCatalogueReportWriter()
+					.write(Path.of("target", "tck-accounting" + variant + "-flinksql-hybrid.json"), report);
+			var flinkOutcomes = outcomes.stream().filter(o -> o.backend().contains("flinksql")).toList();
+			long total = flinkOutcomes.size();
+			long passed = flinkOutcomes.stream().filter(o -> o.status() == TckCatalogueStatus.PASSED).count();
+			long nativePassed = flinkOutcomes.stream()
+					.filter(o -> o.status() == TckCatalogueStatus.PASSED && "NATIVE".equals(o.diagnostic())).count();
+			long fallbackPassed = flinkOutcomes.stream()
+					.filter(o -> o.status() == TckCatalogueStatus.PASSED && "FALLBACK".equals(o.diagnostic())).count();
+			System.out.printf(
+					" FLINK SQL TCK SUMMARY: PASSED %d / %d (%.2f%%) | NATIVE %d (%.2f%%) | FALLBACK %d (%.2f%%)%n",
+					passed, total, total == 0 ? 0.0 : (100.0 * passed / total), nativePassed,
+					total == 0 ? 0.0 : (100.0 * nativePassed / total), fallbackPassed,
+					total == 0 ? 0.0 : (100.0 * fallbackPassed / total));
+		}
 		if (activeBackends.stream().anyMatch(backend -> backend.endsWith("-generated-grpc"))) {
 			new TckCatalogueReportWriter().write(Path.of("target", "tck-accounting" + variant + "-grpc.json"), report);
 			System.out.printf(" GRPC RPC ATTEMPTS: %d; COMPLETED RESPONSES: %d; REQUIRED CASES: %d%n",
@@ -1548,7 +1579,7 @@ class OfficialTckSuiteTest {
 				System.out.printf("[INFO] [TCK %4d/%4d] [PASS] %s%n", idx, totalTestCount, name);
 				System.out.flush();
 				outcomes.add(new TckCatalogueOutcome(entry.id(), testCase.id(), backend, TckCatalogueStatus.PASSED,
-						backend.contains("sparksql")
+						backend.contains("sparksql") || backend.contains("flinksql")
 								? sparkRoutes.getOrDefault(entry.id() + "#" + testCase.id(), "")
 								: backend.endsWith("-generated-grpc")
 										? "GRPC_HTTP2"

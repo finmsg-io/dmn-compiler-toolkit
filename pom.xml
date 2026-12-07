@@ -60,6 +60,7 @@
         <module>dmn-compiler</module>
         <module>dmn-generator-java</module>
         <module>dmn-generator-sparksql</module>
+        <module>dmn-generator-flinksql</module>
         <module>dmn-grpc</module>
         <module>dmn-lsp</module>
         <module>dmn-smoke-test</module>
@@ -72,6 +73,7 @@
         <protobuf.version>4.31.1</protobuf.version>
         <grpc.version>1.76.0</grpc.version>
         <spark.version>4.2.0</spark.version>
+        <flink.version>2.3.1</flink.version>
         <vtdxml.version>2.13.4</vtdxml.version>
         <junit.version>5.13.4</junit.version>
         <slf4j.version>2.0.17</slf4j.version>

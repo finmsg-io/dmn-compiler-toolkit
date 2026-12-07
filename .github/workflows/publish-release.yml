@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     permissions:
-      contents: read
+      contents: write
       packages: write
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -183,3 +183,43 @@ jobs:
           done
           echo "Central did not confirm PUBLISHED within the polling window" >&2
           exit 1
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          python3 tools/generate_release_notes.py --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/release-notes.md"
+          python3 tools/generate_checksums.py --output "$RUNNER_TEMP/checksums.sha256"
+
+          ASSETS=("$RUNNER_TEMP/checksums.sha256")
+          for candidate in \
+            "dmn-compiler/target/dmn-compiler-${VERSION}-cli.jar" \
+            "dmn-lsp/target/dmn-lsp-${VERSION}-server.jar"; do
+            if [ -f "$candidate" ]; then
+              ASSETS+=("$candidate")
+            fi
+          done
+
+          EXTRA_FLAGS=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          else
+            EXTRA_FLAGS+=(--latest)
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "Release $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              "${EXTRA_FLAGS[@]}"
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              "${ASSETS[@]}" \
+              --verify-tag \
+              --title "Release $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              "${EXTRA_FLAGS[@]}"
+          fi

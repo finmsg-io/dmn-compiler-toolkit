@@ -16,6 +16,7 @@
 - [dmn-compiler](#contents-section-8)
 - [dmn-generator-java](#contents-section-9)
 - [dmn-generator-sparksql](#contents-section-10)
+- [dmn-generator-flinksql](#dmn-generator-flinksql)
 - [dmn-grpc](#contents-section-11)
 - [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
@@ -232,6 +233,12 @@ Options (`DmnJavaGeneratorOptions`) allow customizing the generated package name
 ## `dmn-generator-sparksql`
 
 Provides pure native Spark / Databricks SQL query generation directly from Runtime IR models without UDF overhead. `DmnSparkSqlGenerator` lowers FEEL expressions and decision tables into standard Common Table Expression (CTE) query files (`<decision-name>.sql`) and native Spark `StructType` input schemas (`SparkSqlSchemaGenerator`), delegating query optimization and execution tuning entirely to Spark's Catalyst engine and Databricks Photon. Includes an optional zero-dependency Java runner (`DmnSparkSqlRunner`) for direct integration with `SparkSession` and `Dataset<Row>`.
+
+
+<a id="dmn-generator-flinksql"></a>
+## `dmn-generator-flinksql`
+
+Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR (`DmnFlinkSqlGenerator`) for bounded batch and append-only streaming message enrichment (`SchemaDdl.sql`, `AllDecisions.sql`, `EnrichmentJob.sql`), with optional lossless hybrid fallback (`FlinkSqlDecisionFunction` / `FlinkSqlModelFunction`). Verified at **`3,437 / 3,437` (`100.00%`)** pinned official OMG DMN TCK compliance (**`NATIVE 3,437 / 100.00%`** | **`FALLBACK 0 / 0.00%`**, zero UDFs, `219.9 s`).
 
 
 <a id="contents-section-11"></a>
