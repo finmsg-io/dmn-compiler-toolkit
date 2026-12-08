@@ -1,6 +1,6 @@
 # LSP (`dmn-lsp`) & VS Code Extension Guide
 
-This guide covers both **users** authoring `.decision` models in VS Code and **developers** maintaining or extending the `dmn-lsp` JVM language server and `editors/vscode` client.
+This guide covers both **users** authoring `.decision` models in VS Code and **developers** maintaining or extending the `dmn-lsp` JVM language server and `editors/vscode` client. For a step-by-step hands-on installation and feature walkthrough, see the [VS Code Plugin Tutorial](vscode-plugin-tutorial.md).
 
 ---
 

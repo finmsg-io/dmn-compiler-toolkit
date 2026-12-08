@@ -45,6 +45,7 @@ nav:
       - Authoring DSL (.decision): dsl.md
       - Portable DMNIR (v1.0): dmnir.md
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
+      - VS Code Plugin Tutorial: guides/vscode-plugin-tutorial.md
       - GraalVM Native Image & dmnc CLI: guides/graalvm-native-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
       - WebAssembly (wasm32): guides/webassembly-guide.md
