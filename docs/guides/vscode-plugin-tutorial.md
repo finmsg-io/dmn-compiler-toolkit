@@ -16,7 +16,30 @@ For architecture internals and MCP server setup, see the [LSP (`dmn-lsp`) & VS C
 
 ---
 
-## 2. Build the Latest `dmn-lsp` Server JAR & Extension
+## 2. Quick Install (One-Command Scripts)
+
+Ready-to-use scripts in `scripts/` clean stale JARs, build `dmn-lsp`, bundle the server JAR, compile TypeScript, package `.vsix`, and install into VS Code (or a compatible fork such as `cursor` / `codium`):
+
+### Windows (PowerShell)
+
+```powershell
+.\scripts\install-vscode-plugin.ps1
+# Optional flags: -Offline, -SkipInstall, -SkipMavenBuild, -CodeCmd cursor
+```
+
+### Linux / macOS (bash / zsh)
+
+```bash
+chmod +x scripts/install-vscode-plugin.sh
+./scripts/install-vscode-plugin.sh
+# Optional flags: --offline, --skip-install, --skip-maven-build, --code-cmd cursor
+```
+
+Then reload VS Code (`Ctrl+Shift+P` / `Cmd+Shift+P` → **Developer: Reload Window**).
+
+---
+
+## 3. Manual Build & Install Steps
 
 Run from the repository root (`dmn-compiler-toolkit/`):
 
