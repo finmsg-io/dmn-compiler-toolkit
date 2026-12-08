@@ -73,7 +73,13 @@ npm run compile
 
 echo "==> Packaging .vsix..."
 rm -f "$EXT_DIR"/dmn-decision-dsl-*.vsix
-npx --yes @vscode/vsce package
+# Node 22.0-22.11 requires --experimental-require-module for @vscode/vsce's ESM parse5 dependency
+NODE_VER="$(node -v 2>/dev/null || true)"
+if [[ "$NODE_VER" =~ ^v22\.([0-9]|1[01])\. ]]; then
+  NODE_OPTIONS="${NODE_OPTIONS:-} --experimental-require-module" npx --yes @vscode/vsce package
+else
+  npx --yes @vscode/vsce package
+fi
 
 VSIX="$(ls -t "$EXT_DIR"/dmn-decision-dsl-*.vsix | head -n 1)"
 echo "==> Packaged: $VSIX"

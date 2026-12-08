@@ -97,8 +97,18 @@ try {
 
         Write-Host "==> Packaging .vsix..." -ForegroundColor Cyan
         Get-ChildItem (Join-Path $ExtDir "dmn-decision-dsl-*.vsix") -ErrorAction SilentlyContinue | Remove-Item -Force
-        npx --yes @vscode/vsce package
-        if ($LASTEXITCODE -ne 0) { throw "vsce package failed." }
+        # Node 22.0-22.11 requires --experimental-require-module for @vscode/vsce's ESM parse5 dependency
+        $prevNodeOptions = $env:NODE_OPTIONS
+        try {
+            $nodeVer = (node -v 2>$null)
+            if ($nodeVer -match '^v22\.([0-9]|1[01])\.' -and ($prevNodeOptions -notmatch 'experimental-require-module')) {
+                $env:NODE_OPTIONS = ("$prevNodeOptions --experimental-require-module").Trim()
+            }
+            npx --yes @vscode/vsce package
+            if ($LASTEXITCODE -ne 0) { throw "vsce package failed." }
+        } finally {
+            $env:NODE_OPTIONS = $prevNodeOptions
+        }
 
         $vsix = Get-ChildItem (Join-Path $ExtDir "dmn-decision-dsl-*.vsix") |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
