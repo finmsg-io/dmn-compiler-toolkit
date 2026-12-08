@@ -215,6 +215,7 @@ mvn -pl dmn-generator-flinksql -Dtest=FlinkSqlPureCteBatchThroughputTest -Dflink
 
 See also:
 - [Enterprise Architect Guide](architect-guide.md)
+- [Apache Flink SQL Developer Guide](flink-sql-developer-guide.md)
 - [Standalone Rust Generator Guide](rust-generator-guide.md)
 - [TCK Conformance Record](../tck-conformance.md)
 - [Spark SQL Architecture](../sparksql-architecture.md)

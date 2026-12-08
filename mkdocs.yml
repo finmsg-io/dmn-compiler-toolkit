@@ -48,6 +48,7 @@ nav:
       - GraalVM Native Image & dmnc CLI: guides/graalvm-native-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
       - WebAssembly (wasm32): guides/webassembly-guide.md
+      - Apache Flink SQL Developer Guide: guides/flink-sql-developer-guide.md
       - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
@@ -147,6 +148,7 @@ nav:
           - Compiler: todos/dmn-compiler.md
           - Java Generator: todos/dmn-generator-java.md
           - Spark SQL Generator: todos/dmn-generator-sparksql.md
+          - Flink SQL Generator: todos/dmn-generator-flinksql.md
           - gRPC Adapter: todos/dmn-grpc.md
           - Language Server (LSP): todos/dmn-lsp.md
           - Standalone Rust Generator: todos/dmn-generator-rust.md
