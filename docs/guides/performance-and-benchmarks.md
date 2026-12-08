@@ -154,7 +154,20 @@ Every optimization across Java, Rust, and Spark SQL was engineered under three n
 | **Generated Java (`dmn-generator-java`)** | Existing JVM microservices (Spring Boot, Quarkus, Kafka Streams, Flink) needing **13.70M S / 209k Big ops/s** with zero native FFI friction. | Drop-in JAR with zero reflection in generated hot paths; ~3.4×–5.2× faster than our earlier Java baseline. | **3,437 / 3,437 (100%)** OMG DMN TCK PASS (`optimized-generated-java` & `optimized-interpreter`). |
 | **Standalone Rust (`dmn-generator-rust`)** | Ultra-low-latency trading, payment screening, fraud scoring, edge/WASM, or GC-free sidecars needing sub-microsecond amortized complex evaluation (`0.722–0.825 µs` Big on measured corpus). | Small native binary (or `~60 KB` `.wasm` module via `--target wasm`), zero JVM warmup, zero GC pauses. | Dynamic API **3,437 / 3,437 (100%)** OMG DMN TCK PASS; `pub mod typed` `1,000`-case parity per tier; **0 external crates**; verified on 100k unique worst-case payloads (`495k ops/s`, `2.02 µs` amortized). |
 | **Rust Arrow FFI (`pub mod arrow_ffi`)** | Python (PyArrow/Polars), DuckDB, or Java Panama FFM batch scoring pipelines replacing slow Python/JVM UDFs. | **757k Big / 31.1M Small rows/s** on 1 core with **zero serialization overhead**. | Spec-compliant Apache Arrow C Data Interface (`release` callbacks verified, `10,000 / 10,000` parity). |
-| **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Petabyte-scale Lakehouse ETL (Delta Lake, Iceberg, Parquet) governed purely in SQL without deploying native binaries to executors. | 100% Catalyst Whole-Stage CodeGen (`0` UDFs, `0` Python/JVM ser-de). | Exact parity (`600/600`) with Java & Rust across all 3 tiers; `3,437 / 3,437` native TCK PASS. |
+| **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Petabyte-scale Lakehouse ETL (Delta Lake, Iceberg, Parquet) governed purely in SQL without deploying native binaries to executors. | 100% Catalyst Whole-Stage CodeGen (`0` UDFs, `0` Python/JVM ser-de); parameterized `local[N]` + partition sweep + plan/exec split (`SparkSqlPureCteBatchThroughputTest`). | Exact parity (`600/600`) with Java & Rust across all 3 tiers; `3,437 / 3,437` native TCK PASS. |
+| **Pure-CTE Apache Flink SQL (`dmn-generator-flinksql`)** | Bounded batch and append-only streaming message enrichment (Kafka/Flink SQL) with `0` UDFs and exact `DECIMAL(38, 10)` semantics. | Built-in `datagen` → `blackhole` 3-tier benchmark (`FlinkSqlPureCteBatchThroughputTest`) with parallelism sweep, Calcite planning vs. execution split, and hash-exchange plan inspection. | **`3,437 / 3,437` (`100.00%`)** native OMG DMN TCK PASS (`0` fallback); verified exact row-count parity across all 3 tiers. |
+
+### Pure-CTE Apache Flink 2.3.1 SQL Benchmark & Physical Plan Baseline (`FlinkSqlPureCteBatchThroughputTest`)
+
+Measured on the 3-tier corpus (`datagen` deterministic sequence source → `blackhole` sink, `0` UDFs, `P=4`, `warmup=1`, `iters=3`, `10,000` rows default CI scale):
+
+| Workload (`10,000` rows, `P=4`, Flink `2.3.1` BATCH) | Hash Exchanges | Median Plan | Median Exec | Exec Min..Max | Exact Row Parity |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,005.34 ms` | `5,112.59 ms` | `4,832.95..5,190.38 ms` | `10,000 / 10,000` |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `693.59 ms` | `4,294.61 ms` | `3,642.62..4,934.29 ms` | `10,000 / 10,000` |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `1,571.17 ms` | `5,905.38 ms` | `5,785.47..6,356.14 ms` | `10,000 / 10,000` |
+
+*Methodology notes:* At `10,000` rows in local `TableEnvironment` batch mode, ephemeral `MiniCluster` job startup/teardown (~4 s/job) dominates wall time rather than per-row evaluation; run with `-Dflink.bench.full=true` (`100k` and `1M` rows) or against a persistent Flink cluster to amortize job submission. Physical-plan inspection (`env.explainSql`) confirms `0` hash-shuffle exchanges on Small and Medium and identifies `2` hash-shuffle exchanges on Big caused by `COLLECT SUM` `UNNEST` + `GROUP BY __dmn_row_id` lowering (tracked as a future inline-sum optimization candidate).
 
 ---
 
@@ -176,8 +189,11 @@ mvn -Ptck -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest -Dtck.modelVariant=opti
 # 4. Cross-provider JVM + Pure-CTE Spark SQL differential parity & benchmark suite
 mvn -f benchmarks/cross-provider/pom.xml -Pkie,fluxnova,jdmn,sparksql test
 
-# 5. Pure-CTE Spark SQL 4.2.0 1M-row batch throughput (0 UDFs)
-mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTest -Dspark.bench.full=true test
+# 5. Pure-CTE Spark SQL 4.2.0 batch throughput with parameterized cores, partitions & plan/exec split (0 UDFs)
+mvn -pl dmn-generator-sparksql -Dtest=SparkSqlPureCteBatchThroughputTest -Dspark.bench.full=true -Dspark.bench.cores=4 -Dspark.bench.partitions=1,4,8 test
+
+# 6. Pure-CTE Apache Flink 2.3.1 SQL batch/streaming throughput with parallelism sweep & plan inspection (0 UDFs)
+mvn -pl dmn-generator-flinksql -Dtest=FlinkSqlPureCteBatchThroughputTest -Dflink.bench.full=true -Dflink.bench.parallelism=1,4 test
 ```
 
 See also:
