@@ -1363,14 +1363,26 @@ final class FlinkSqlExpressionEmitter {
 	}
 
 	private static List<RuntimeExpression> extractConcatenateArgs(RuntimeExpression expr) {
-		if (expr instanceof RuntimeFunctionCall call
-				&& RuntimeBuiltinOperation.find(call.function()).orElse(null) == RuntimeBuiltinOperation.CONCATENATE) {
-			return call.arguments();
+		if (expr instanceof RuntimeFunctionCall call) {
+			RuntimeBuiltinOperation op = RuntimeBuiltinOperation.find(call.function()).orElse(null);
+			if (op == RuntimeBuiltinOperation.CONCATENATE) {
+				return call.arguments();
+			}
+			if (op == RuntimeBuiltinOperation.FLATTEN && call.arguments().size() == 1
+					&& call.arguments().get(0) instanceof RuntimeListExpression listExpr) {
+				return listExpr.elements();
+			}
 		}
-		if (expr instanceof RuntimeInvocationExpression inv && inv.function().isPresent() && RuntimeBuiltinOperation
-				.find(inv.function().get()).orElse(null) == RuntimeBuiltinOperation.CONCATENATE
+		if (expr instanceof RuntimeInvocationExpression inv && inv.function().isPresent()
 				&& inv.namedArguments().isEmpty()) {
-			return inv.positionalArguments();
+			RuntimeBuiltinOperation op = RuntimeBuiltinOperation.find(inv.function().get()).orElse(null);
+			if (op == RuntimeBuiltinOperation.CONCATENATE) {
+				return inv.positionalArguments();
+			}
+			if (op == RuntimeBuiltinOperation.FLATTEN && inv.positionalArguments().size() == 1
+					&& inv.positionalArguments().get(0) instanceof RuntimeListExpression listExpr) {
+				return listExpr.elements();
+			}
 		}
 		return null;
 	}

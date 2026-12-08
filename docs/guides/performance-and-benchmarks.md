@@ -177,14 +177,14 @@ Measured on a **persistent shared `MiniCluster`** (`execution.target=remote`, `p
 
 | Workload (`P=4`, Flink `2.3.1` BATCH, Persistent `MiniCluster`) | HashEx | Rows | Median Plan | Median Exec (Full Batch) | Exec Min..Max | Exec Throughput | Per-Record Cost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`, 2 dec)** | `0` | `100,000` | `807.81 ms` | `3,866.19 ms` | `3,768.58..4,155.25 ms` | `25,865 rows/s` | `38.66 µs/row` |
-| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,000,000` | `543.36 ms` | `9,575.78 ms` | `7,492.41..9,779.31 ms` | **`104,430 rows/s`** | **`9.58 µs/row`** |
-| **Medium (`abigone`, 21 dec DRG)** | `0` | `100,000` | `391.61 ms` | `2,036.76 ms` | `1,991.93..2,082.75 ms` | `49,098 rows/s` | `20.37 µs/row` |
-| **Medium (`abigone`, 21 dec DRG)** | `0` | `1,000,000` | `251.11 ms` | `5,392.73 ms` | `5,211.24..7,472.11 ms` | **`185,435 rows/s`** | **`5.39 µs/row`** |
-| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `100,000` | `1,513.79 ms` | `8,383.66 ms` | `6,173.36..8,599.82 ms` | `11,928 rows/s` | `83.84 µs/row` |
-| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `1,000,000` | `895.46 ms` | `30,134.97 ms` | `29,905.01..32,146.01 ms` | **`33,184 rows/s`** | **`30.14 µs/row`** |
+| **Small (`Traffic Violation`, 2 dec)** | `0` | `100,000` | `938.56 ms` | `3,972.93 ms` | `3,845.52..6,420.68 ms` | `25,170 rows/s` | `39.73 µs/row` |
+| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,000,000` | `717.03 ms` | `11,965.17 ms` | `9,346.16..14,819.89 ms` | **`83,576 rows/s`** | **`11.97 µs/row`** |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `100,000` | `437.32 ms` | `2,272.43 ms` | `2,116.96..2,282.14 ms` | `44,006 rows/s` | `22.72 µs/row` |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `1,000,000` | `311.78 ms` | `5,404.45 ms` | `5,086.18..5,594.28 ms` | **`185,033 rows/s`** | **`5.40 µs/row`** |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `100,000` | `3,771.60 ms` | `18,549.75 ms` | `15,427.28..19,024.53 ms` | `5,391 rows/s` | `185.50 µs/row` |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `1,000,000` | `1,716.22 ms` | `84,247.84 ms` | `77,334.89..88,058.18 ms` | **`11,870 rows/s`** | **`84.25 µs/row`** |
 
-*Methodology notes:* `Median Exec` is the full-batch execution time for all `100,000` or `1,000,000` rows; `Per-Record Cost` is the amortized cost per row (`Median Exec / Rows`). Reusing a persistent `MiniCluster` and setting `'rows-per-second' = '100000000'` eliminates both ephemeral per-job cluster startup (~4 s) and `datagen`'s default 10,000 rows/s throttle. Physical-plan inspection (`env.explainSql`) confirms `0` hash-shuffle exchanges on Small and Medium and identifies `2` hash-shuffle exchanges on Big caused by `COLLECT` `UNNEST` + `GROUP BY __dmn_row_id` lowering (tracked as a follow-up inline-sum optimization candidate).
+*Methodology notes:* `Median Exec` is the full-batch execution time for all `100,000` or `1,000,000` rows; `Per-Record Cost` is the amortized cost per row (`Median Exec / Rows`). Reusing a persistent `MiniCluster` and setting `'rows-per-second' = '100000000'` eliminates both ephemeral per-job cluster startup (~4 s) and `datagen`'s default 10,000 rows/s throttle. Physical-plan inspection (`env.explainSql`) confirms **`0` hash-shuffle exchanges (`HashEx = 0`) across all three tiers** after adding `FLATTEN` unwrapping to `tryEmitAlgebraicSum` in `FlinkSqlExpressionEmitter`, ensuring stateless per-row evaluation in both batch and append-only streaming modes.
 
 ---
 

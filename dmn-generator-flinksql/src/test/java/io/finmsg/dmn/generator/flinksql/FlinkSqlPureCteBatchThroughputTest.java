@@ -372,7 +372,7 @@ class FlinkSqlPureCteBatchThroughputTest {
 						+ "CASE WHEN MOD(id * 59, 6) = 0 THEN 'NO' ELSE 'YES' END AS `supporting_documents` "
 						+ "FROM `ch11_seq`");
 				measurePureCte(env, "big-ch11-loan-origination", ch11Sql, "routing", "ch11_sink", "STRING", n, p,
-						warmup, measured, dumpExplain, false);
+						warmup, measured, dumpExplain, true);
 			}
 		}
 
