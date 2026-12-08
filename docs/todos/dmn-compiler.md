@@ -7,7 +7,7 @@
 - [Next planned work](#contents-section-2)
 <!-- generated-toc:end -->
 
-Last reviewed: 2026-10-24
+Last reviewed: 2026-12-08
 
 The `dmn-compiler` module owns public compilation orchestration and resolver-independent model-source contracts.
 It provides `DmnCompiler` (one-call compiler facade), `DmnModelResolver` / `FilesystemDmnModelResolver` / `InMemoryDmnModelResolver` (transitive multi-model loader), `DmnCompilerDiagnostic` (phase-aware aggregated diagnostics), and `DmnCompilationResult` (immutable model-set compilation result).
@@ -31,7 +31,9 @@ It provides `DmnCompiler` (one-call compiler facade), `DmnModelResolver` / `File
 
 | Priority | Work item | Status | Target / Evidence |
 | --- | --- | --- | --- |
-| P20 | Cross-language decision generators (Rust, Golang, C++) | `proposed` | Define native code generator SPI and lower Runtime IR to native targets |
+| `R15-12` | CLI (`dmnc`) UX, diagnostics & doc alignment | `planned` (`v1.5.0`) | Zero-reflection arg parser (`--version`, per-subcommand `--help`, `--flag=value`, flexible flag order); surface `WARNING`/`INFO` & `DmnIrProductionException` spans; `format --check`/`--diff` & unchanged-file guard; ANSI snippets + `--format sarif\|github` + `test --junit`; multi-file/glob, `-I/--import-path`, stdin `-`; `dmnc eval`/`inspect`; direct constant FEEL eval in `DmnDslTestRunner`; align `docs/guides/user-manual.md` |
+| `R15-11` | GraalVM Native Image portability, coverage & distribution | `planned` (`v1.5.0`) | Add `-march=compatibility`, trace `synthesize`/XML paths in `native-image-agent`, `linux-arm64` runner + complete `paths:` triggers + single `build-jars` fan-out, `-Os` size benchmark, GNU `sha256sum` archive checksums, provenance attestations, and `native-maven-plugin` `0.11.x` alignment |
+| P20 | Cross-language decision generators (Rust, Golang, C++) | `proposed` | Rust & WebAssembly delivered (`dmn-generator-rust`); Go and C++ remain deferred proposals |
 
 
 P20 is the single cross-language generation proposal. Its scope includes the

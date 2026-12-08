@@ -20,6 +20,9 @@ final class DmnDslParser {
 	static DslModel parse(String source, DmnDslReadOptions options) {
 		Objects.requireNonNull(source, "source");
 		Objects.requireNonNull(options, "options");
+		if (source.startsWith("\uFEFF")) {
+			source = source.substring(1);
+		}
 		byte[] utf8 = source.getBytes(StandardCharsets.UTF_8);
 		if (utf8.length > options.maxBytes()) {
 			throw new DmnDslParseException(new DmnDslDiagnostic("DSL-LIMIT-BYTES", SourceSpan.point(1, 1, 0),

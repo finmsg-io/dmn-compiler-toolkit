@@ -133,7 +133,7 @@ public final class DmnDslFormatter {
 						.collect(Collectors.joining(" | ")));
 				sb.append(" => ");
 				sb.append(table.outputs().stream()
-						.map(out -> out.name().map(n -> n + ": ").orElse("") + out.typeRef().orElse("")
+						.map(out -> out.name().map(n -> formatName(n) + ": ").orElse("") + out.typeRef().orElse("")
 								+ out.defaultFeel().map(d -> " default " + d).orElse(""))
 						.collect(Collectors.joining(" | ")));
 				emitTrailing(sb, attachments.tableHeaderTrailing(table.span()));

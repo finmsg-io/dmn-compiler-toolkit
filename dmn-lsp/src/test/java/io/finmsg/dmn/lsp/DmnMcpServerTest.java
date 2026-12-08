@@ -98,12 +98,19 @@ class DmnMcpServerTest {
 		Map<String, Object> initRes = (Map<String, Object>) byId.get(1L).get("result");
 		assertEquals(DmnMcpServer.PROTOCOL_VERSION, initRes.get("protocolVersion"));
 
-		// id=2: tools/list has all 7 tools
+		// id=2: tools/list has all 8 tools with annotations
 		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L).get("result"))
 				.get("tools");
-		assertEquals(7, tools.size());
+		assertEquals(8, tools.size());
+		Map<String, Object> firstTool = tools.getFirst();
+		Map<String, Object> annotations = (Map<String, Object>) firstTool.get("annotations");
+		assertNotNull(annotations);
+		assertEquals(Boolean.TRUE, annotations.get("readOnlyHint"));
+		assertEquals(Boolean.FALSE, annotations.get("destructiveHint"));
 
-		// id=3: dmn_check ok
+		// id=3: dmn_check ok + structuredContent
+		Map<String, Object> checkResult = (Map<String, Object>) byId.get(3L).get("result");
+		assertNotNull(checkResult.get("structuredContent"));
 		assertEquals(Boolean.TRUE, parseToolPayload(byId.get(3L)).get("ok"));
 
 		// id=4: dmn_format preserves comment
@@ -182,5 +189,103 @@ class DmnMcpServerTest {
 		assertEquals(Boolean.TRUE, synthRes.get("ok"), synthRes.toString());
 		assertEquals(5L, synthRes.get("reachableRules"));
 		assertTrue(((String) synthRes.get("renderedDslTests")).contains("test \"synth: FeeBps rule 1\""));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void evaluateResourcesPromptsProtocolNegotiationAndErrorHandling(@TempDir Path workspace) throws Exception {
+		Path sharedDir = workspace.resolve("shared");
+		Path appDir = workspace.resolve("app");
+		Files.createDirectories(sharedDir);
+		Files.createDirectories(appDir);
+
+		Files.writeString(sharedDir.resolve("math.decision"), """
+				model MathLib
+				namespace "urn:mcp:math"
+
+				bkm DoubleIt(x: number): number = x * 2
+				""", StandardCharsets.UTF_8);
+
+		Files.writeString(appDir.resolve("calc.decision"), """
+				model Calc
+				namespace "urn:mcp:calc"
+
+				import Math from "../shared/math.decision" namespace "urn:mcp:math"
+
+				input Value: number
+				decision Doubled: number
+				  requires Value
+				  uses Math.DoubleIt#bkm_DoubleIt
+				  = Math.DoubleIt(Value)
+				""", StandardCharsets.UTF_8);
+
+		List<Map<String, Object>> requests = List.of(
+				// Legacy protocol version negotiation
+				Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize", "params",
+						Map.of("protocolVersion", "2024-11-05")),
+				Map.of("jsonrpc", "2.0", "method", "notifications/cancelled", "params", Map.of("requestId", 999)),
+				// Cross-directory import check inside workspaceRoot
+				Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_CHECK, "arguments", Map.of("path", "app/calc.decision"))),
+				// dmn_evaluate with ad-hoc inputs
+				Map.of("jsonrpc", "2.0", "id", 3, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_EVALUATE, "arguments",
+								Map.of("path", "app/calc.decision", "inputs", Map.of("Value", 21)))),
+				// dmn_check syntax error returns structured diagnostics (not TOOL_ERROR)
+				Map.of("jsonrpc", "2.0", "id", 4, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_CHECK, "arguments",
+								Map.of("source", "model Broken\nnamespace \"urn:x\"\ndecision Bad = @@@"))),
+				// resources/list and resources/read
+				Map.of("jsonrpc", "2.0", "id", 5, "method", "resources/list", "params", Map.of()),
+				Map.of("jsonrpc", "2.0", "id", 6, "method", "resources/read", "params",
+						Map.of("uri", "dmn://workspace/app/calc.decision")),
+				// prompts/list and prompts/get
+				Map.of("jsonrpc", "2.0", "id", 7, "method", "prompts/list", "params", Map.of()),
+				Map.of("jsonrpc", "2.0", "id", 8, "method", "prompts/get", "params",
+						Map.of("name", "author_decision_model", "arguments", Map.of("domain", "payments"))),
+				// Unknown tool returns JSON-RPC -32602
+				Map.of("jsonrpc", "2.0", "id", 9, "method", "tools/call", "params",
+						Map.of("name", "dmn_nonexistent", "arguments", Map.of())));
+
+		List<Map<String, Object>> responses = runSession(workspace, false, requests);
+		Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+		for (var r : responses) {
+			byId.put(((Number) r.get("id")).longValue(), r);
+		}
+
+		assertEquals("2024-11-05", ((Map<String, Object>) byId.get(1L).get("result")).get("protocolVersion"));
+
+		Map<String, Object> crossDirCheck = parseToolPayload(byId.get(2L));
+		assertEquals(Boolean.TRUE, crossDirCheck.get("ok"), crossDirCheck.toString());
+
+		Map<String, Object> evalPayload = parseToolPayload(byId.get(3L));
+		assertEquals(Boolean.TRUE, evalPayload.get("ok"), evalPayload.toString());
+		Map<String, Object> evalResults = (Map<String, Object>) evalPayload.get("results");
+		assertEquals(42L, evalResults.get("Doubled"));
+
+		Map<String, Object> brokenResult = (Map<String, Object>) byId.get(4L).get("result");
+		assertEquals(Boolean.FALSE, brokenResult.get("isError"));
+		Map<String, Object> brokenPayload = parseToolPayload(byId.get(4L));
+		assertEquals(Boolean.FALSE, brokenPayload.get("ok"));
+		List<Map<String, Object>> brokenDiags = (List<Map<String, Object>>) brokenPayload.get("diagnostics");
+		assertFalse(brokenDiags.isEmpty());
+		assertEquals("PARSE", brokenDiags.getFirst().get("phase"));
+
+		List<Map<String, Object>> resources = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(5L)
+				.get("result")).get("resources");
+		assertEquals(2, resources.size());
+		List<Map<String, Object>> readContents = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(6L)
+				.get("result")).get("contents");
+		assertTrue(((String) readContents.getFirst().get("text")).contains("model Calc"));
+
+		List<Map<String, Object>> prompts = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(7L)
+				.get("result")).get("prompts");
+		assertEquals(2, prompts.size());
+		Map<String, Object> promptRes = (Map<String, Object>) byId.get(8L).get("result");
+		assertFalse(((List<?>) promptRes.get("messages")).isEmpty());
+
+		Map<String, Object> unknownToolErr = (Map<String, Object>) byId.get(9L).get("error");
+		assertNotNull(unknownToolErr);
+		assertEquals(-32602L, unknownToolErr.get("code"));
 	}
 }

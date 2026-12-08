@@ -42,7 +42,7 @@
         },
         {
           "name": "constant.language.decision",
-          "match": "\\b(true|false|null|unique|first|priority|any|rule order|output order|collect|collect sum|collect min|collect max|collect count)\\b"
+          "match": "\\b(true|false|null|unique|first|priority|any|rule order|output order|collect sum|collect min|collect max|collect count|collect)\\b"
         }
       ]
     },
@@ -50,13 +50,13 @@
       "patterns": [
         {
           "name": "support.type.decision",
-          "match": "\\b(number|string|boolean|date|time|duration|list|Any|Null)\\b"
+          "match": "\\b(date and time|years and months duration|days and time duration|number|string|boolean|date|time|duration|range|list|Any|Null)\\b"
         }
       ]
     },
     "operators": {
       "patterns": [
-        { "name": "keyword.operator.decision", "match": "(=>|\\.\\.|!=|<=|>=|\\*\\*|[=<>+\\-*/|:#])" }
+        { "name": "keyword.operator.decision", "match": "(=>|\\.\\.|!=|<=|>=|\\*\\*|[=<>+\\-*/|:#?])" }
       ]
     }
   }

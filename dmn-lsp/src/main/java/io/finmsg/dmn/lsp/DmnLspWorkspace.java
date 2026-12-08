@@ -76,9 +76,19 @@ public final class DmnLspWorkspace {
 
 	private final Map<String, DocumentState> documents = new ConcurrentHashMap<>();
 	private final Map<String, DrgGraph> lastGoodDrgGraphs = new ConcurrentHashMap<>();
+	private final Map<String, DslModel> lastGoodModels = new ConcurrentHashMap<>();
+	private volatile Path workspaceRoot;
 	private final DmnDslReader dslReader = new DmnDslReader();
 	private final DmnCompiler compiler = new DmnCompiler();
 	private final DmnDslTestRunner testRunner = new DmnDslTestRunner();
+
+	public void setWorkspaceRoot(Path workspaceRoot) {
+		this.workspaceRoot = workspaceRoot == null ? null : workspaceRoot.toAbsolutePath().normalize();
+	}
+
+	public List<DocumentState> openDocuments() {
+		return List.copyOf(documents.values());
+	}
 
 	public DocumentState open(String uri, int version, String text) {
 		DocumentState state = new DocumentState(Objects.requireNonNull(uri, "uri"), version,
@@ -98,6 +108,7 @@ public final class DmnLspWorkspace {
 		if (uri != null) {
 			documents.remove(uri);
 			lastGoodDrgGraphs.remove(uri);
+			lastGoodModels.remove(uri);
 		}
 	}
 
@@ -202,7 +213,7 @@ public final class DmnLspWorkspace {
 		int safeCol = Math.max(0, Math.min(utf16Char0, lineText.length()));
 		String beforeCursor = lineText.substring(0, safeCol);
 
-		DslModel parsed = tryParseBestEffort(text);
+		DslModel parsed = tryParseBestEffort(uri, text);
 
 		// 1. Record field or imported-alias member completion after `<symbol>.`
 		// (e.g., `Applicant.` or `DQ.Is`)
@@ -297,7 +308,7 @@ public final class DmnLspWorkspace {
 		if (doc == null || cancelled.getAsBoolean()) {
 			return Optional.empty();
 		}
-		DslModel parsed = tryParseBestEffort(doc.text());
+		DslModel parsed = tryParseBestEffort(uri, doc.text());
 		if (parsed == null || cancelled.getAsBoolean()) {
 			return Optional.empty();
 		}
@@ -319,7 +330,7 @@ public final class DmnLspWorkspace {
 		if (doc == null || cancelled.getAsBoolean()) {
 			return Optional.empty();
 		}
-		DslModel parsed = tryParseBestEffort(doc.text());
+		DslModel parsed = tryParseBestEffort(uri, doc.text());
 		if (parsed == null || cancelled.getAsBoolean()) {
 			return Optional.empty();
 		}
@@ -429,7 +440,7 @@ public final class DmnLspWorkspace {
 					DmnSource src = resolvedSource.get();
 					String targetUri = src.id().uri().toString();
 					String targetText = new String(src.content(), StandardCharsets.UTF_8);
-					DslModel targetModel = tryParseBestEffort(targetText);
+					DslModel targetModel = tryParseBestEffort(targetUri, targetText);
 					if (targetModel != null) {
 						SourceLineIndex targetIdx = targetModel.lineIndex()
 								.orElseGet(() -> new SourceLineIndex(targetText));
@@ -556,21 +567,105 @@ public final class DmnLspWorkspace {
 		return out.size() > MAX_COMPLETIONS ? out.subList(0, MAX_COMPLETIONS) : out;
 	}
 
-	private DslModel tryParseBestEffort(String text) {
+	/**
+	 * Returns LSP {@code DocumentSymbol[]} outline for types (with record fields),
+	 * inputs, BKMs, decisions, and inline tests.
+	 */
+	public List<Map<String, Object>> documentSymbols(String uri, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return List.of();
+		}
+		DslModel model = tryParseBestEffort(uri, doc.text());
+		if (model == null || cancelled.getAsBoolean()) {
+			return List.of();
+		}
+		SourceLineIndex index = new SourceLineIndex(doc.text());
+		List<Map<String, Object>> symbols = new ArrayList<>();
+		for (var t : model.types()) {
+			List<Map<String, Object>> children = new ArrayList<>();
+			for (var f : t.fields()) {
+				children.add(symbolMap(f.name(), f.typeRef(), 8, index.toLspRange(f.span()), List.of()));
+			}
+			symbols.add(symbolMap(t.name(), t.kind().name().toLowerCase(Locale.ROOT), 23, index.toLspRange(t.span()),
+					children));
+		}
+		for (var in : model.inputs()) {
+			symbols.add(symbolMap(in.name(), in.typeRef(), 13, index.toLspRange(in.span()), List.of()));
+		}
+		for (var bkm : model.bkms()) {
+			symbols.add(symbolMap(bkm.name(), bkm.returnType(), 12, index.toLspRange(bkm.span()), List.of()));
+		}
+		for (var dec : model.decisions()) {
+			symbols.add(symbolMap(dec.name(), dec.typeRef(), 6, index.toLspRange(dec.span()), List.of()));
+		}
+		for (var test : model.tests()) {
+			symbols.add(
+					symbolMap("test \"" + test.name() + "\"", "test", 12, index.toLspRange(test.span()), List.of()));
+		}
+		return symbols;
+	}
+
+	private static Map<String, Object> symbolMap(String name, String detail, int kind, SourceSpan.LspRange range,
+			List<Map<String, Object>> children) {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("name", name);
+		m.put("detail", detail);
+		m.put("kind", kind);
+		Map<String, Object> r = toRangeMap(range);
+		m.put("range", r);
+		m.put("selectionRange", r);
+		if (!children.isEmpty()) {
+			m.put("children", children);
+		}
+		return m;
+	}
+
+	/**
+	 * Returns LSP {@code CodeLens[]} entries above each inline {@code test} block.
+	 */
+	public List<Map<String, Object>> codeLenses(String uri, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return List.of();
+		}
+		DslModel model = tryParseBestEffort(uri, doc.text());
+		if (model == null || cancelled.getAsBoolean()) {
+			return List.of();
+		}
+		SourceLineIndex index = new SourceLineIndex(doc.text());
+		List<Map<String, Object>> lenses = new ArrayList<>();
+		for (var test : model.tests()) {
+			Map<String, Object> cmd = new LinkedHashMap<>();
+			cmd.put("title", "▶ Run Test");
+			cmd.put("command", DmnLspServer.CMD_RUN_TESTS);
+			cmd.put("arguments", List.of(uri));
+			Map<String, Object> lens = new LinkedHashMap<>();
+			lens.put("range", toRangeMap(index.toLspRange(test.span())));
+			lens.put("command", cmd);
+			lenses.add(lens);
+		}
+		return lenses;
+	}
+
+	private DslModel tryParseBestEffort(String uri, String text) {
 		try {
-			return dslReader.parse(text);
+			DslModel parsed = dslReader.parse(text);
+			lastGoodModels.put(uri, parsed);
+			return parsed;
 		} catch (DmnDslParseException e) {
 			// Best-effort: strip trailing incomplete line (e.g. `Applicant.`) so symbols
-			// declared earlier in the file remain available for completion.
+			// declared earlier in the file remain available for completion; if mid-file,
+			// fall back to last-good parsed AST for this URI.
 			int lastNl = text.lastIndexOf('\n');
 			if (lastNl > 0) {
 				try {
 					return dslReader.parse(text.substring(0, lastNl));
 				} catch (DmnDslParseException ignored) {
-					return null;
+					// Fall through to last-good cache
 				}
 			}
-			return null;
+			return lastGoodModels.get(uri);
 		}
 	}
 
@@ -580,11 +675,14 @@ public final class DmnLspWorkspace {
 			DmnSourceId id = DmnSourceId.of(state.uri());
 			overlays.put(id, new DmnSource(id, state.text().getBytes(StandardCharsets.UTF_8)));
 		}
-		Path dir = null;
+		Path dir = workspaceRoot;
 		try {
 			URI parsed = URI.create(uri);
 			if ("file".equalsIgnoreCase(parsed.getScheme())) {
-				dir = Path.of(parsed).toAbsolutePath().normalize().getParent();
+				Path parent = Path.of(parsed).toAbsolutePath().normalize().getParent();
+				if (dir == null || (parent != null && !parent.startsWith(dir))) {
+					dir = parent;
+				}
 			}
 		} catch (Exception ignored) {
 			// Non-file URI (e.g. memory:/ or untitled:)

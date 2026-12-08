@@ -31,20 +31,40 @@ class DmnLspClient {
   ) {}
 
   async start(): Promise<void> {
-    const javaExe = resolveJavaExecutable();
-    const jarPath = resolveServerJar(this.extensionPath);
-    if (!jarPath) {
-      throw new Error(
-        "dmn-lsp server JAR not found. Build it with `mvn -pl dmn-lsp -am package -DskipTests` or configure `dmn.serverJar`."
-      );
+    const cfg = vscode.workspace.getConfiguration("dmn");
+    const nativeBinary = (cfg.get<string>("serverBinary") || "").trim();
+    const rootUri = vscode.workspace.workspaceFolders?.[0]?.uri.toString() ?? null;
+    if (nativeBinary && fs.existsSync(nativeBinary)) {
+      this.output.appendLine(`Starting native dmn-lsp: ${nativeBinary}`);
+      this.proc = cp.spawn(nativeBinary, [], { stdio: ["pipe", "pipe", "pipe"] });
+    } else {
+      const javaExe = resolveJavaExecutable();
+      const jarPath = resolveServerJar(this.extensionPath);
+      if (!jarPath) {
+        throw new Error(
+          "dmn-lsp server JAR not found. Build it with `mvn -pl dmn-lsp -am package -DskipTests` or configure `dmn.serverJar` / `dmn.serverBinary`."
+        );
+      }
+      const jvmArgs = cfg.get<string[]>("jvmArgs") || ["-Xmx256m"];
+      this.output.appendLine(`Starting dmn-lsp: ${javaExe} ${jvmArgs.join(" ")} -jar ${jarPath}`);
+      this.proc = cp.spawn(javaExe, [...jvmArgs, "-jar", jarPath], { stdio: ["pipe", "pipe", "pipe"] });
     }
-    this.output.appendLine(`Starting dmn-lsp: ${javaExe} -jar ${jarPath}`);
-    this.proc = cp.spawn(javaExe, ["-Xmx256m", "-jar", jarPath], { stdio: ["pipe", "pipe", "pipe"] });
     this.proc.stdout.on("data", (chunk: Buffer) => this.onData(chunk));
     this.proc.stderr.on("data", (chunk: Buffer) => this.output.append(chunk.toString("utf8")));
-    this.proc.on("exit", (code) => this.output.appendLine(`dmn-lsp exited with code ${code}`));
-    await this.request("initialize", { processId: process.pid, rootUri: null, capabilities: {} });
+    this.proc.on("exit", (code) => {
+      this.output.appendLine(`dmn-lsp exited with code ${code}`);
+      this.rejectAllPending(new Error(`dmn-lsp exited unexpectedly with code ${code}`));
+      this.proc = undefined;
+    });
+    await this.request("initialize", { processId: process.pid, rootUri, capabilities: {} });
     this.notify("initialized", {});
+  }
+
+  private rejectAllPending(err: Error): void {
+    for (const { reject } of this.pending.values()) {
+      reject(err);
+    }
+    this.pending.clear();
   }
 
   async stop(): Promise<void> {
@@ -61,6 +81,9 @@ class DmnLspClient {
   }
 
   request(method: string, params: any, token?: vscode.CancellationToken): Promise<any> {
+    if (!this.proc || !this.proc.stdin.writable) {
+      return Promise.reject(new Error("dmn-lsp server is not running"));
+    }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -106,7 +129,11 @@ class DmnLspClient {
       }
       const bodyText = this.buffer.slice(headerEnd + 4, total).toString("utf8");
       this.buffer = this.buffer.slice(total);
-      this.handleMessage(JSON.parse(bodyText));
+      try {
+        this.handleMessage(JSON.parse(bodyText));
+      } catch (err: any) {
+        this.output.appendLine(`Failed to parse LSP message: ${err?.message ?? err}`);
+      }
     }
   }
 
@@ -306,14 +333,63 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             token
           );
           return (items || []).map((i: any) => {
-            const ci = new vscode.CompletionItem(i.label, i.kind);
+            // LSP CompletionItemKind is 1-based; vscode.CompletionItemKind is 0-based.
+            const kind = typeof i.kind === "number" ? Math.max(0, i.kind - 1) : undefined;
+            const ci = new vscode.CompletionItem(i.label, kind);
             ci.detail = i.detail;
             return ci;
           });
         }
       },
       "."
-    )
+    ),
+    vscode.languages.registerDocumentSymbolProvider("decision", {
+      async provideDocumentSymbols(doc, token) {
+        const raw = await client?.request(
+          "textDocument/documentSymbol",
+          { textDocument: { uri: doc.uri.toString() } },
+          token
+        );
+        const toSymbol = (s: any): vscode.DocumentSymbol => {
+          const r = new vscode.Range(
+            s.range.start.line,
+            s.range.start.character,
+            s.range.end.line,
+            s.range.end.character
+          );
+          const sym = new vscode.DocumentSymbol(
+            s.name,
+            s.detail || "",
+            Math.max(0, (s.kind ?? 13) - 1),
+            r,
+            r
+          );
+          if (Array.isArray(s.children)) {
+            sym.children = s.children.map(toSymbol);
+          }
+          return sym;
+        };
+        return (raw || []).map(toSymbol);
+      }
+    }),
+    vscode.languages.registerCodeLensProvider("decision", {
+      async provideCodeLenses(doc, token) {
+        const raw = await client?.request(
+          "textDocument/codeLens",
+          { textDocument: { uri: doc.uri.toString() } },
+          token
+        );
+        return (raw || []).map((l: any) => {
+          const r = new vscode.Range(
+            l.range.start.line,
+            l.range.start.character,
+            l.range.end.line,
+            l.range.end.character
+          );
+          return new vscode.CodeLens(r, l.command);
+        });
+      }
+    })
   );
 
   // VS Code Test Explorer integration delegating to `dmn.runTests`
@@ -322,26 +398,56 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const runHandler = async (request: vscode.TestRunRequest) => {
     const run = testController.createTestRun(request);
-    const activeDoc = vscode.window.activeTextEditor?.document;
-    const targets = activeDoc && activeDoc.languageId === "decision" ? [activeDoc] : [];
-    for (const doc of targets) {
+    const includedNames = new Set<string>();
+    const targetUris = new Map<string, vscode.Uri>();
+    if (request.include && request.include.length > 0) {
+      for (const item of request.include) {
+        if (item.uri) {
+          targetUris.set(item.uri.toString(), item.uri);
+        }
+        includedNames.add(item.id);
+      }
+    } else {
+      const activeDoc = vscode.window.activeTextEditor?.document;
+      if (activeDoc && activeDoc.languageId === "decision") {
+        targetUris.set(activeDoc.uri.toString(), activeDoc.uri);
+      }
+    }
+    for (const [uriStr, uri] of targetUris.entries()) {
       try {
         const res = await client?.request("workspace/executeCommand", {
           command: "dmn.runTests",
-          arguments: [doc.uri.toString()]
+          arguments: [uriStr]
         });
+        const seenIds = new Set<string>();
         for (const r of res?.results || []) {
-          const id = `${doc.uri.toString()}::${r.testName}`;
+          const id = `${uriStr}::${r.testName}`;
+          seenIds.add(id);
           let item = testController.items.get(id);
           if (!item) {
-            item = testController.createTestItem(id, r.testName, doc.uri);
+            item = testController.createTestItem(id, r.testName, uri);
             item.range = new vscode.Range(r.line || 0, 0, r.line || 0, 1);
             testController.items.add(item);
+          }
+          if (includedNames.size > 0 && !includedNames.has(id)) {
+            continue;
           }
           if (r.passed) {
             run.passed(item);
           } else {
             run.failed(item, new vscode.TestMessage((r.failures || []).join("\n")));
+          }
+        }
+        // Prune stale test items for this document
+        if (includedNames.size === 0) {
+          const toDelete: string[] = [];
+          testController.items.forEach((existing) => {
+            if (existing.id.startsWith(`${uriStr}::`) && !seenIds.has(existing.id)) {
+              toDelete.push(existing.id);
+            }
+          });
+          for (const id of toDelete) {
+            testController.items.delete(id);
           }
         }
       } catch (err: any) {
@@ -353,6 +459,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   testController.createRunProfile("Run DMN Tests", vscode.TestRunProfileKind.Run, runHandler, true);
   context.subscriptions.push(
+    vscode.commands.registerCommand("dmn.restartServer", async () => {
+      await client?.stop();
+      await client?.start();
+      for (const doc of vscode.workspace.textDocuments) {
+        if (doc.languageId === "decision") {
+          client?.notify("textDocument/didOpen", {
+            textDocument: { uri: doc.uri.toString(), languageId: "decision", version: doc.version, text: doc.getText() }
+          });
+        }
+      }
+      vscode.window.showInformationMessage("DMN language server restarted.");
+    }),
     vscode.commands.registerCommand("dmn.runTests", () => runHandler(new vscode.TestRunRequest())),
     vscode.commands.registerCommand("dmn.showDrgPreview", async () => {
       const doc = vscode.window.activeTextEditor?.document;

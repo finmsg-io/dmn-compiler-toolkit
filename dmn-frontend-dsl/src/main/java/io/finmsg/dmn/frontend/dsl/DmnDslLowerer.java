@@ -394,6 +394,7 @@ final class DmnDslLowerer {
 			case "duration" -> BuiltinType.BUILTIN_TYPE_DURATION;
 			case "years and months duration" -> BuiltinType.BUILTIN_TYPE_YEARS_AND_MONTHS_DURATION;
 			case "days and time duration" -> BuiltinType.BUILTIN_TYPE_DAYS_AND_TIME_DURATION;
+			case "range" -> BuiltinType.BUILTIN_TYPE_RANGE;
 			default -> null;
 		};
 		if (builtin != null) {
@@ -403,7 +404,11 @@ final class DmnDslLowerer {
 		if (dot > 0) {
 			String alias = trimmed.substring(0, dot).trim();
 			String name = trimmed.substring(dot + 1).trim();
-			String ns = importNamespaces.getOrDefault(alias, modelNamespace);
+			String ns = importNamespaces.get(alias);
+			if (ns == null) {
+				throw new DmnDslParseException(new DmnDslDiagnostic("DSL-UNKNOWN-IMPORT", SourceSpan.point(1, 1, 0),
+						"Unknown import alias '" + alias + "' in type reference '" + trimmed + "'"));
+			}
 			return TypeReference.newBuilder().setNamed(NamedTypeReference.newBuilder().setNamespace(ns).setName(name))
 					.build();
 		}

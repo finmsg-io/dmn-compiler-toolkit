@@ -1,0 +1,11 @@
+{
+  "reflection": [
+    {
+      "type": "io.finmsg.dmn.lsp.DmnLspServerMain",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    }
+  ],
+  "resources": [],
+  "bundles": []
+}

@@ -177,7 +177,7 @@ feelLineStart
     | LPAREN | RPAREN | LBRACK | RBRACK | LBRACE | RBRACE
     | DOT | RANGE_DOTS | COMMA | COLON | HASH | AT
     | ARROW | EQ | NEQ | LTE | GTE | LT | GT
-    | PLUS | MINUS | STAR | SLASH | POWER | PIPE
+    | PLUS | MINUS | STAR | SLASH | POWER | PIPE | QUESTION
     | FROM | LIST | CONSTRAINT | REQUIRES | USES | TABLE | WHEN | DEFAULT | GIVEN | EXPECT
     ;
 
@@ -211,7 +211,7 @@ tableHeaderToken
     | LPAREN | RPAREN | LBRACK | RBRACK | LBRACE | RBRACE
     | DOT | RANGE_DOTS | COMMA | HASH | AT
     | EQ | NEQ | LTE | GTE | LT | GT
-    | PLUS | MINUS | STAR | SLASH | POWER
+    | PLUS | MINUS | STAR | SLASH | POWER | QUESTION
     | MODEL | NAMESPACE | ID | IMPORT | FROM | TYPE | LIST | CONSTRAINT
     | INPUT | BKM | DECISION | REQUIRES | USES | TABLE | WHEN | DEFAULT | TEST | GIVEN | EXPECT
     ;
@@ -286,6 +286,7 @@ PLUS        : '+' ;
 MINUS       : '-' ;
 STAR        : '*' ;
 SLASH       : '/' ;
+QUESTION    : '?' ;
 
 STRING
     : '"' ( '\\' . | ~["\\\r\n] )* '"'
@@ -296,7 +297,7 @@ NUMBER
     ;
 
 IDENT
-    : [A-Za-z_] [A-Za-z0-9_]*
+    : [\p{L}_] [\p{L}\p{N}_]*
     ;
 
 LINE_COMMENT

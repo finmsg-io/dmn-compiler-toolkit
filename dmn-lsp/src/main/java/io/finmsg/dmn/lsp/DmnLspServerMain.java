@@ -35,9 +35,15 @@ public final class DmnLspServerMain {
 			}
 		}
 
+		// Capture the protocol stdout stream before redirecting System.out to
+		// System.err
+		// so stray log writes from compiler internals cannot corrupt JSON-RPC framing.
+		java.io.PrintStream protocolOut = System.out;
+		System.setOut(System.err);
+
 		int exitCode = mcpMode
-				? new DmnMcpServer(System.in, System.out, workspace, allowWrite).run()
-				: new DmnLspServer(System.in, System.out).run();
+				? new DmnMcpServer(System.in, protocolOut, workspace, allowWrite).run()
+				: new DmnLspServer(System.in, protocolOut).run();
 		if (exitCode != 0) {
 			System.exit(exitCode);
 		}

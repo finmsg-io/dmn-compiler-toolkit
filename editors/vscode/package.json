@@ -55,6 +55,10 @@
       {
         "command": "dmn.exportDmnXml",
         "title": "DMN: Export DMN 1.6 XML"
+      },
+      {
+        "command": "dmn.restartServer",
+        "title": "DMN: Restart Language Server"
       }
     ],
     "menus": {
@@ -78,6 +82,17 @@
           "type": "string",
           "default": "",
           "description": "Path to dmn-lsp-*-server.jar. If omitted, looks for dmn-lsp/target/dmn-lsp-*-server.jar in the workspace."
+        },
+        "dmn.serverBinary": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to a GraalVM native dmn-lsp executable (takes precedence over dmn.serverJar and requires no JDK)."
+        },
+        "dmn.jvmArgs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["-Xmx256m"],
+          "description": "Additional JVM arguments passed when launching dmn-lsp-*-server.jar."
         }
       }
     }

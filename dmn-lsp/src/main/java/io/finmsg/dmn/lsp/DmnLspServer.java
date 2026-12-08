@@ -49,7 +49,13 @@ public final class DmnLspServer {
 			if (body == null) {
 				return shutdownRequested ? 0 : 1;
 			}
-			Map<String, Object> msg = JsonCodec.parseObject(body);
+			Map<String, Object> msg;
+			try {
+				msg = JsonCodec.parseObject(body);
+			} catch (Exception e) {
+				sendError(null, -32700, "Parse error: " + e.getMessage());
+				continue;
+			}
 			String method = (String) msg.get("method");
 			Object id = msg.get("id");
 			@SuppressWarnings("unchecked")
@@ -67,7 +73,10 @@ public final class DmnLspServer {
 
 	private void handleMessage(String method, Object id, Map<String, Object> params) throws IOException {
 		switch (method) {
-			case "initialize" -> sendResult(id, buildInitializeResult());
+			case "initialize" -> {
+				configureWorkspaceRoot(params);
+				sendResult(id, buildInitializeResult());
+			}
 			case "initialized" -> {
 				// No-op notification
 			}
@@ -87,6 +96,8 @@ public final class DmnLspServer {
 			case "textDocument/completion" -> handleCompletion(id, params);
 			case "textDocument/hover" -> handleHover(id, params);
 			case "textDocument/definition" -> handleDefinition(id, params);
+			case "textDocument/documentSymbol" -> handleDocumentSymbol(id, params);
+			case "textDocument/codeLens" -> handleCodeLens(id, params);
 			case "dmn/drgGraph" -> handleDrgGraph(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
@@ -129,6 +140,7 @@ public final class DmnLspServer {
 		String text = (String) lastChange.getOrDefault("text", "");
 		workspace.change(uri, version, text);
 		publishDiagnostics(uri, version);
+		republishOtherOpenDocuments(uri);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -146,6 +158,62 @@ public final class DmnLspServer {
 		payload.put("uri", uri);
 		payload.put("diagnostics", List.of());
 		sendNotification("textDocument/publishDiagnostics", payload);
+		republishOtherOpenDocuments(uri);
+	}
+
+	private void republishOtherOpenDocuments(String changedUri) throws IOException {
+		for (var doc : workspace.openDocuments()) {
+			if (!doc.uri().equals(changedUri)) {
+				publishDiagnostics(doc.uri(), doc.version());
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void configureWorkspaceRoot(Map<String, Object> params) {
+		if (params == null) {
+			return;
+		}
+		String rootUri = params.get("rootUri") instanceof String s ? s : null;
+		if ((rootUri == null || rootUri.isBlank()) && params.get("workspaceFolders") instanceof List<?> folders
+				&& !folders.isEmpty() && folders.getFirst() instanceof Map<?, ?> first) {
+			Object u = first.get("uri");
+			if (u instanceof String s) {
+				rootUri = s;
+			}
+		}
+		if (rootUri != null && !rootUri.isBlank()) {
+			try {
+				java.net.URI parsed = java.net.URI.create(rootUri);
+				if ("file".equalsIgnoreCase(parsed.getScheme())) {
+					workspace.setWorkspaceRoot(java.nio.file.Path.of(parsed));
+				}
+			} catch (Exception ignored) {
+				// Ignore invalid rootUri
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleDocumentSymbol(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td == null ? null : (String) td.get("uri");
+		sendResult(id, uri == null ? List.of() : workspace.documentSymbols(uri, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCodeLens(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td == null ? null : (String) td.get("uri");
+		sendResult(id, uri == null ? List.of() : workspace.codeLenses(uri, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -425,12 +493,14 @@ public final class DmnLspServer {
 		capabilities.put("documentFormattingProvider", true);
 		capabilities.put("hoverProvider", true);
 		capabilities.put("definitionProvider", true);
+		capabilities.put("documentSymbolProvider", true);
+		capabilities.put("codeLensProvider", Map.of("resolveProvider", false));
 		capabilities.put("completionProvider", completionProvider);
 		capabilities.put("executeCommandProvider", executeCommandProvider);
 
 		Map<String, Object> serverInfo = new LinkedHashMap<>();
 		serverInfo.put("name", "dmn-lsp");
-		serverInfo.put("version", "1.4.0");
+		serverInfo.put("version", "1.5.0");
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("capabilities", capabilities);

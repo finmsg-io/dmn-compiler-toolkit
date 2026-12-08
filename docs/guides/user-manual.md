@@ -80,33 +80,38 @@ For live diagnostics, comment-preserving format-on-save, dot-completion, and VS 
 
 ## 3. Using the Standalone CLI (`dmn-compiler-*-cli.jar`)
 
-The standalone CLI exposes `format`, `check`, `test`, `compile`, and `export-xml` subcommands with both human-readable (`--format text`, default) and machine-readable (`--format json`) output.
+The standalone CLI (`dmnc` / `dmn-compiler-*-cli.jar`) exposes `check`, `format`, `test`, `synthesize`, `inspect`, `compile`, and `export` subcommands with both human-readable (`--format text`, default) and machine-readable (`--format json`) output.
 
 ### Exit codes
 
 | Exit code | Meaning |
 | ---: | --- |
 | `0` | Success (all checks/tests passed) |
-| `1` | Compilation, validation, or inline test failure |
-| `2` | CLI usage error or missing/unreadable input file |
+| `1` | Compilation, validation, formatting `--check`, inline test, or I/O failure |
+| `2` | CLI usage error (unknown command, missing/invalid option) |
 
 ### Common CLI commands
 
 ```bash
 # 1. Comment-preserving canonical format (idempotent: format(format(x)) == format(x))
-java -jar dmn-compiler-cli.jar format payment-quality-check.decision --in-place
+java -jar dmn-compiler-cli.jar format payment-quality-check.decision --write
+java -jar dmn-compiler-cli.jar format payment-quality-check.decision --check
 
 # 2. Validate syntax, imports, types, and embedded FEEL (structured JSON diagnostics)
 java -jar dmn-compiler-cli.jar --format json check payment-quality-check.decision
 
-# 3. Execute inline `test` blocks
+# 3. Execute inline `test` blocks (or synthesize minimal witness test scenarios)
 java -jar dmn-compiler-cli.jar --format json test payment-quality-check.decision
+java -jar dmn-compiler-cli.jar synthesize payment-quality-check.decision
 
-# 4. Compile to portable DMNIR v1.0 and print the canonical-wire SHA-256 digest
+# 4. Inspect a model schema or portable .dmnir artifact metadata & canonical SHA-256
+java -jar dmn-compiler-cli.jar --format json inspect payment-quality-check.decision
+
+# 5. Compile to portable DMNIR v1.0 and print the canonical-wire SHA-256 digest
 java -jar dmn-compiler-cli.jar --format json compile payment-quality-check.decision --out payment-quality-check.dmnir
 
-# 5. Export conforming DMN 1.6 (or 1.5 / 1.3) XML
-java -jar dmn-compiler-cli.jar export-xml payment-quality-check.decision --dmn-version 1.6 --out ./exported-xml
+# 6. Export conforming DMN 1.6 (or 1.5 / 1.3) XML
+java -jar dmn-compiler-cli.jar export payment-quality-check.decision --dmn-version 1.6 --out ./exported-xml
 ```
 
 ---

@@ -154,7 +154,7 @@ Downstream Spring Boot, Quarkus, Micronaut, or plain Java applications that depe
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-runtime</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
 </dependency>
 ```
 
@@ -177,4 +177,4 @@ Trigger it manually via **Actions → Native CLI (dmnc) 3-OS Build & Parity → 
 
 ## 8. Deferred Scope
 
-- Native gRPC sidecars (`dmn-grpc-native`) and C-ABI shared libraries (`libdmnruntime.so` via `@CEntryPoint`) are intentionally deferred beyond `1.4.0`.
+- C-ABI shared libraries (`libdmnruntime.so` via `@CEntryPoint`) are intentionally deferred beyond `1.5.0`.

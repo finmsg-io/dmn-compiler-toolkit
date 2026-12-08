@@ -72,7 +72,11 @@ public final class DmnDslReader {
 		if (content == null || content.length == 0) {
 			return false;
 		}
-		String prefix = new String(content, 0, Math.min(content.length, 256), StandardCharsets.UTF_8).stripLeading();
+		String prefix = new String(content, 0, Math.min(content.length, 256), StandardCharsets.UTF_8);
+		if (prefix.startsWith("\uFEFF")) {
+			prefix = prefix.substring(1);
+		}
+		prefix = prefix.stripLeading();
 		return !prefix.startsWith("<")
 				&& (prefix.startsWith("model ") || prefix.startsWith("//") || prefix.startsWith("/*"));
 	}

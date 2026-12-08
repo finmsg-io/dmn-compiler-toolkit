@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-08
 
 <!-- generated-toc:start -->
 ## Table of contents
@@ -53,11 +53,17 @@ Governed by [ADR-0028](architecture/adr/adr-0028-release-1-5-capability-and-topo
 - [x] **`R15-01` (`IDEA-014` Phase 1):** Bounded workspace-sandboxed MCP server (`dmn-lsp-*-server.jar --mcp --workspace <dir>`) + composable pattern catalog seed (`examples/pattern-catalog/`)
 - [x] **`R15-02` (`IDEA-005` MVP):** Decision Scenario Synthesizer (`DmnScenarioSynthesizer`), CLI `synthesize`, and `dmn_synthesize_scenarios` MCP tool
 - [x] **`R15-03` (`IDEA-010`):** Zero-dependency WebAssembly (`--target wasm` / `wasm32-unknown-unknown`) via `dmn-generator-rust` (`pub mod wasm_abi`, `dmn_wasm_host.mjs`, `61,738`-byte `.wasm` verified in Node.js)
-- [ ] **`R15-04a` (`IDEA-011`):** Apache Flink SQL backend targeting **100% OMG DMN TCK compliance (`3,437 / 3,437`)**
-- [ ] **`R15-04b` (`IDEA-021` Phase 2):** `dmn-grpc-native` lightweight GraalVM Native Image gRPC sidecar
-- [ ] **`R15-05`:** Elaborated library & pattern-catalog examples (multi-file `.decision` compositions, Java/Rust/Wasm consumption, automated tests)
+- [x] **`R15-04a` (`IDEA-011`):** Apache Flink SQL backend achieving **100% OMG DMN TCK compliance (`3,437 / 3,437` native, `0` fallback)**
+- [x] **`R15-04b` (`IDEA-021` Phase 2):** `dmn-grpc-native` lightweight GraalVM Native Image gRPC sidecar
+- [x] **`R15-05`:** Elaborated library & pattern-catalog examples (multi-file `.decision` compositions, Java/Rust/Wasm consumption, automated tests)
 - [x] **`R15-06`:** Dedicated [WebAssembly usage guide](guides/webassembly-guide.md), full documentation actualization, outdated slice removal, and benchmark claim tightening
-- [ ] **`R15-07`:** Hardened Release `1.5.0` signoff gates (real generated-Java GraalVM native consumer proof in CI, 3-OS `dmnc` + version-matched `1.5.0` VSIX attached to GitHub Release, `verify_api_and_wire_compat.py` on final `1.5.0` JARs, all CI green before tagging)
+- [x] **`R15-08`:** MCP server hardening & protocol upgrades (`toRealPath()` sandbox fix, `workspaceRoot` imports, `System.out` guard, structured parse diagnostics, protocol/annotations/`structuredContent`, `dmn_evaluate`, resources & prompts)
+- [x] **`R15-09`:** `.decision` Authoring DSL fixes (`?` unary-test lexer token, Unicode identifiers, UTF-8 BOM stripping, quoted output column `formatName()` round-trip, `BUILTIN_TYPE_RANGE` & `DSL-UNKNOWN-IMPORT`)
+- [x] **`R15-10`:** LSP & VS Code plugin fixes & capabilities (`CompletionItemKind` icon fix, `documentSymbol` + `codeLens`, `rootUri` + cross-file dependent diagnostics, last-good AST mid-file completions, `dmn.jvmArgs`/`dmn.serverBinary`, `dmn.restartServer`, Test Explorer `request.include` + pruning, TextMate grammar fixes)
+- [x] **`R15-11`:** GraalVM Native Image upgrades (native `dmn-lsp` LSP+MCP metadata/profile/CI job, `-march=compatibility`, `synthesize`/XML agent tracing, complete CI `paths:` triggers, `concurrency:` cancellation, `-T 1C` builds)
+- [x] **`R15-12`:** CLI (`dmnc`) UX, diagnostics & doc alignment (`--version`, per-subcommand `--help`, `--format=json`, `-I/--import-path`, flexible flag ordering, `check --strict` + warnings, `format --check`, `inspect`, `DmnIrProductionException` spans, `user-manual.md` alignment)
+- [x] **`R15-13`:** Spark SQL benchmark methodology hardening & plan/partition sweep (parameterized `local[N]` & partitions, median/min/max & planning vs. execution split, zero-`Exchange` plan assertion, fail-fast + diverse seeded inputs + row-count parity)
+- [ ] **`R15-07`:** Hardened Release `1.5.0` signoff gates (real generated-Java GraalVM native consumer proof in CI, 3-OS/ARM64 `dmnc`/`dmn-lsp`/`dmn-grpc-native` + version-matched `1.5.0` VSIX attached to GitHub Release, `verify_api_and_wire_compat.py` on final `1.5.0` JARs, all CI green before tagging)
 
 ---
 
