@@ -1287,10 +1287,12 @@ final class FlinkSqlExpressionEmitter {
 		if (concatArgs == null || concatArgs.isEmpty()) {
 			return null;
 		}
+		List<RuntimeExpression> flatParts = new ArrayList<>();
+		flattenConcatenateParts(concatArgs, flatParts);
 		String decType = options.decimalTypeSql();
 		List<String> terms = new ArrayList<>();
 		List<String> nonEmptyConds = new ArrayList<>();
-		for (RuntimeExpression part : concatArgs) {
+		for (RuntimeExpression part : flatParts) {
 			if (part instanceof RuntimeConditionalExpression cond) {
 				if (cond.thenExpression() instanceof RuntimeListExpression thenList && thenList.elements().size() == 1
 						&& cond.elseExpression() instanceof RuntimeListExpression elseList
@@ -1334,6 +1336,17 @@ final class FlinkSqlExpressionEmitter {
 		}
 		return "(CASE WHEN (" + String.join(" OR ", nonEmptyConds) + ") THEN " + sumExpr + " ELSE CAST(NULL AS "
 				+ decType + ") END)";
+	}
+
+	private static void flattenConcatenateParts(List<RuntimeExpression> args, List<RuntimeExpression> out) {
+		for (RuntimeExpression a : args) {
+			List<RuntimeExpression> nested = extractConcatenateArgs(a);
+			if (nested != null) {
+				flattenConcatenateParts(nested, out);
+			} else {
+				out.add(a);
+			}
+		}
 	}
 
 	private static List<RuntimeExpression> extractAppendArgs(RuntimeExpression expr) {

@@ -157,17 +157,34 @@ Every optimization across Java, Rust, and Spark SQL was engineered under three n
 | **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | Petabyte-scale Lakehouse ETL (Delta Lake, Iceberg, Parquet) governed purely in SQL without deploying native binaries to executors. | 100% Catalyst Whole-Stage CodeGen (`0` UDFs, `0` Python/JVM ser-de); parameterized `local[N]` + partition sweep + plan/exec split (`SparkSqlPureCteBatchThroughputTest`). | Exact parity (`600/600`) with Java & Rust across all 3 tiers; `3,437 / 3,437` native TCK PASS. |
 | **Pure-CTE Apache Flink SQL (`dmn-generator-flinksql`)** | Bounded batch and append-only streaming message enrichment (Kafka/Flink SQL) with `0` UDFs and exact `DECIMAL(38, 10)` semantics. | Built-in `datagen` → `blackhole` 3-tier benchmark (`FlinkSqlPureCteBatchThroughputTest`) with parallelism sweep, Calcite planning vs. execution split, and hash-exchange plan inspection. | **`3,437 / 3,437` (`100.00%`)** native OMG DMN TCK PASS (`0` fallback); verified exact row-count parity across all 3 tiers. |
 
+### Hardened Pure-CTE Spark SQL 4.2.0 Assessment & Plan/Partition Sweep (`R15-13`)
+
+Following the independent benchmark review, `SparkSqlPureCteBatchThroughputTest` was hardened to replace `local[*]` and fixed 8-partition cyclic inputs with explicit parameterized `local[N]` + input-partition sweeps (`-Dspark.bench.cores`, `-Dspark.bench.partitions`), per-iteration median/min/max reporting, separate Catalyst planning vs. execution timing, automatic zero-`Exchange` physical-plan assertions (`-Dspark.bench.explain=true` for `formatted`/`codegen`), fail-fast missing-model checks, diverse hash-seeded inputs, and exact row-count parity.
+
+Measured baseline on `local[4]` (`10,000` rows, `warmup=1`, `iters=3`, `0` UDFs, `54/54` native queries, `0` fallback, `0` `Exchange` shuffles):
+
+| Workload (`local[4]`, `10,000` rows) | Partitions (`P`) | Median Plan | Median Exec | Total Min..Max | Exec Throughput | Exec Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`, 2 dec)** | `1` / `4` / `8` | `260` / `148` / `158 ms` | `241` / `209` / `211 ms` | `291..512 ms` | `41k` / `48k` / `47k rows/s` | `24.1` / `20.9` / `21.1 µs/row` |
+| **Medium (`abigone`, 21 dec DRG)** | `1` / `4` / `8` | `1,288` / `651` / `715 ms` | `863` / `515` / `460 ms` | `959..2,240 ms` | `12k` / `19k` / `22k rows/s` | `86.3` / `51.5` / `46.0 µs/row` |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `1` / `4` / `8` | `447` / `427` / `392 ms` | `808` / `646` / `637 ms` | `960..1,438 ms` | `12k` / `15k` / `16k rows/s` | `80.8` / `64.6` / `63.7 µs/row` |
+
+*Key findings:* (1) Physical plans contain **0 unexpected `Exchange` shuffles** across all three tiers; (2) on small `10k`-row batches, Catalyst planning (`148–1,288 ms`) accounts for ~40–60% of wall time, whereas at `1M` rows (`-Dspark.bench.full=true`) planning is amortized (`946k` S / `358k` M / `52k` Big rows/s); (3) all Spark numbers represent **cached batch amortized cost**, not single-request latency or distributed cluster scaling.
+
 ### Pure-CTE Apache Flink 2.3.1 SQL Benchmark & Physical Plan Baseline (`FlinkSqlPureCteBatchThroughputTest`)
 
-Measured on the 3-tier corpus (`datagen` deterministic sequence source → `blackhole` sink, `0` UDFs, `P=4`, `warmup=1`, `iters=3`, `10,000` rows default CI scale):
+Measured on a **persistent shared `MiniCluster`** (`execution.target=remote`, `pipeline.object-reuse=true`, unthrottled `datagen` `'rows-per-second'='100000000'` → `blackhole` sink, `0` UDFs, `P=4`, `warmup=2`, `iters=3`, exact row-count parity verified on every tier):
 
-| Workload (`10,000` rows, `P=4`, Flink `2.3.1` BATCH) | Hash Exchanges | Median Plan | Median Exec | Exec Min..Max | Exact Row Parity |
-| --- | ---: | ---: | ---: | ---: | --- |
-| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,005.34 ms` | `5,112.59 ms` | `4,832.95..5,190.38 ms` | `10,000 / 10,000` |
-| **Medium (`abigone`, 21 dec DRG)** | `0` | `693.59 ms` | `4,294.61 ms` | `3,642.62..4,934.29 ms` | `10,000 / 10,000` |
-| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `1,571.17 ms` | `5,905.38 ms` | `5,785.47..6,356.14 ms` | `10,000 / 10,000` |
+| Workload (`P=4`, Flink `2.3.1` BATCH, Persistent `MiniCluster`) | HashEx | Rows | Median Plan | Median Exec (Full Batch) | Exec Min..Max | Exec Throughput | Per-Record Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`, 2 dec)** | `0` | `100,000` | `807.81 ms` | `3,866.19 ms` | `3,768.58..4,155.25 ms` | `25,865 rows/s` | `38.66 µs/row` |
+| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,000,000` | `543.36 ms` | `9,575.78 ms` | `7,492.41..9,779.31 ms` | **`104,430 rows/s`** | **`9.58 µs/row`** |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `100,000` | `391.61 ms` | `2,036.76 ms` | `1,991.93..2,082.75 ms` | `49,098 rows/s` | `20.37 µs/row` |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `1,000,000` | `251.11 ms` | `5,392.73 ms` | `5,211.24..7,472.11 ms` | **`185,435 rows/s`** | **`5.39 µs/row`** |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `100,000` | `1,513.79 ms` | `8,383.66 ms` | `6,173.36..8,599.82 ms` | `11,928 rows/s` | `83.84 µs/row` |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `2` | `1,000,000` | `895.46 ms` | `30,134.97 ms` | `29,905.01..32,146.01 ms` | **`33,184 rows/s`** | **`30.14 µs/row`** |
 
-*Methodology notes:* At `10,000` rows in local `TableEnvironment` batch mode, ephemeral `MiniCluster` job startup/teardown (~4 s/job) dominates wall time rather than per-row evaluation; run with `-Dflink.bench.full=true` (`100k` and `1M` rows) or against a persistent Flink cluster to amortize job submission. Physical-plan inspection (`env.explainSql`) confirms `0` hash-shuffle exchanges on Small and Medium and identifies `2` hash-shuffle exchanges on Big caused by `COLLECT SUM` `UNNEST` + `GROUP BY __dmn_row_id` lowering (tracked as a future inline-sum optimization candidate).
+*Methodology notes:* `Median Exec` is the full-batch execution time for all `100,000` or `1,000,000` rows; `Per-Record Cost` is the amortized cost per row (`Median Exec / Rows`). Reusing a persistent `MiniCluster` and setting `'rows-per-second' = '100000000'` eliminates both ephemeral per-job cluster startup (~4 s) and `datagen`'s default 10,000 rows/s throttle. Physical-plan inspection (`env.explainSql`) confirms `0` hash-shuffle exchanges on Small and Medium and identifies `2` hash-shuffle exchanges on Big caused by `COLLECT` `UNNEST` + `GROUP BY __dmn_row_id` lowering (tracked as a follow-up inline-sum optimization candidate).
 
 ---
 

@@ -19,10 +19,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.flink.configuration.Configuration;
+import org.apache.flink.configuration.RestOptions;
+import org.apache.flink.runtime.minicluster.MiniCluster;
+import org.apache.flink.runtime.minicluster.MiniClusterConfiguration;
 import org.apache.flink.table.api.EnvironmentSettings;
 import org.apache.flink.table.api.TableEnvironment;
 import org.apache.flink.types.Row;
 import org.apache.flink.util.CloseableIterator;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -93,12 +98,39 @@ class FlinkSqlPureCteBatchThroughputTest {
 			</definitions>
 			""";
 
+	private static MiniCluster sharedCluster;
+	private static int sharedRestPort;
+
+	@BeforeAll
+	static void startSharedMiniCluster() throws Exception {
+		Configuration clusterConf = new Configuration();
+		clusterConf.set(RestOptions.BIND_PORT, "0");
+		clusterConf.setString("rest.address", "127.0.0.1");
+		int maxSlots = Math.max(8, Runtime.getRuntime().availableProcessors() * 2);
+		MiniClusterConfiguration cfg = new MiniClusterConfiguration.Builder().setNumTaskManagers(1)
+				.setNumSlotsPerTaskManager(maxSlots).setConfiguration(clusterConf).build();
+		sharedCluster = new MiniCluster(cfg);
+		sharedCluster.start();
+		sharedRestPort = sharedCluster.getRestAddress().get().getPort();
+	}
+
+	@AfterAll
+	static void stopSharedMiniCluster() throws Exception {
+		if (sharedCluster != null) {
+			sharedCluster.close();
+		}
+	}
+
 	private final DmnCompiler compiler = new DmnCompiler();
 	private final DmnFlinkSqlGenerator generator = new DmnFlinkSqlGenerator();
 
 	private static TableEnvironment createEnv(boolean streaming, int parallelism) {
 		Configuration cfg = new Configuration();
+		cfg.setString("execution.target", "remote");
+		cfg.setString("rest.address", "127.0.0.1");
+		cfg.set(RestOptions.PORT, sharedRestPort);
 		cfg.setString("table.exec.resource.default-parallelism", String.valueOf(parallelism));
+		cfg.setString("pipeline.object-reuse", "true");
 		EnvironmentSettings settings = (streaming
 				? EnvironmentSettings.newInstance().inStreamingMode()
 				: EnvironmentSettings.newInstance().inBatchMode()).withConfiguration(cfg).build();
@@ -194,8 +226,9 @@ class FlinkSqlPureCteBatchThroughputTest {
 	private static void registerSeqSource(TableEnvironment env, String seqTable, long rowCount) {
 		env.executeSql("DROP TEMPORARY TABLE IF EXISTS `" + seqTable + "`");
 		env.executeSql("CREATE TEMPORARY TABLE `" + seqTable + "` (id BIGINT) WITH (" + "'connector' = 'datagen', "
-				+ "'number-of-rows' = '" + rowCount + "', " + "'fields.id.kind' = 'sequence', "
-				+ "'fields.id.start' = '0', " + "'fields.id.end' = '" + (rowCount - 1) + "')");
+				+ "'rows-per-second' = '100000000', " + "'number-of-rows' = '" + rowCount + "', "
+				+ "'fields.id.kind' = 'sequence', " + "'fields.id.start' = '0', " + "'fields.id.end' = '"
+				+ (rowCount - 1) + "')");
 	}
 
 	@Test
