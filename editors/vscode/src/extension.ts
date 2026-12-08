@@ -176,6 +176,9 @@ class DmnLspClient {
 function resolveJavaExecutable(): string {
   const configured = vscode.workspace.getConfiguration("dmn").get<string>("javaPath")?.trim();
   if (configured) {
+    if (process.platform === "win32" && !configured.toLowerCase().endsWith(".exe") && fs.existsSync(`${configured}.exe`)) {
+      return `${configured}.exe`;
+    }
     return configured;
   }
   const javaHome = process.env.JAVA_HOME;
@@ -396,11 +399,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const testController = vscode.tests.createTestController("dmnDecisionTests", "DMN Decision Tests");
   context.subscriptions.push(testController);
 
-  const runHandler = async (request: vscode.TestRunRequest) => {
+  const runHandler = async (request: vscode.TestRunRequest, explicitUriStr?: string) => {
     const run = testController.createTestRun(request);
     const includedNames = new Set<string>();
     const targetUris = new Map<string, vscode.Uri>();
-    if (request.include && request.include.length > 0) {
+    if (explicitUriStr) {
+      const parsed = vscode.Uri.parse(explicitUriStr);
+      targetUris.set(explicitUriStr, parsed);
+    } else if (request.include && request.include.length > 0) {
       for (const item of request.include) {
         if (item.uri) {
           targetUris.set(item.uri.toString(), item.uri);
@@ -413,6 +419,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         targetUris.set(activeDoc.uri.toString(), activeDoc.uri);
       }
     }
+    if (targetUris.size === 0) {
+      run.end();
+      vscode.window.showWarningMessage("Open a .decision file to run inline tests.");
+      return;
+    }
+    let totalPassed = 0;
+    let totalFailed = 0;
+    let hadError = false;
     for (const [uriStr, uri] of targetUris.entries()) {
       try {
         const res = await client?.request("workspace/executeCommand", {
@@ -433,8 +447,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             continue;
           }
           if (r.passed) {
+            totalPassed++;
             run.passed(item);
           } else {
+            totalFailed++;
             run.failed(item, new vscode.TestMessage((r.failures || []).join("\n")));
           }
         }
@@ -451,13 +467,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           }
         }
       } catch (err: any) {
-        output.appendLine(`dmn.runTests error: ${err?.message ?? err}`);
+        hadError = true;
+        const msg = err?.message ?? String(err);
+        output.appendLine(`dmn.runTests error: ${msg}`);
+        output.show(true);
+        vscode.window.showErrorMessage(`DMN Run Tests failed: ${msg}`);
       }
     }
     run.end();
+    if (!hadError) {
+      const total = totalPassed + totalFailed;
+      if (total === 0) {
+        vscode.window.showInformationMessage("DMN Tests: No inline test blocks found in this .decision file.");
+      } else if (totalFailed === 0) {
+        vscode.window.showInformationMessage(`DMN Tests: ${totalPassed}/${total} passed.`);
+      } else {
+        vscode.window.showErrorMessage(`DMN Tests: ${totalPassed}/${total} passed, ${totalFailed} failed — see Test Explorer.`);
+      }
+    }
   };
 
-  testController.createRunProfile("Run DMN Tests", vscode.TestRunProfileKind.Run, runHandler, true);
+  testController.createRunProfile("Run DMN Tests", vscode.TestRunProfileKind.Run, (req) => runHandler(req), true);
   context.subscriptions.push(
     vscode.commands.registerCommand("dmn.restartServer", async () => {
       await client?.stop();
@@ -471,7 +501,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       vscode.window.showInformationMessage("DMN language server restarted.");
     }),
-    vscode.commands.registerCommand("dmn.runTests", () => runHandler(new vscode.TestRunRequest())),
+    vscode.commands.registerCommand("dmn.runTests", (uriStr?: string) =>
+      runHandler(new vscode.TestRunRequest(), typeof uriStr === "string" ? uriStr : undefined)
+    ),
     vscode.commands.registerCommand("dmn.showDrgPreview", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "decision") {

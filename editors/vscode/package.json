@@ -41,7 +41,8 @@
     "commands": [
       {
         "command": "dmn.runTests",
-        "title": "DMN: Run Inline Tests"
+        "title": "DMN: Run Inline Tests",
+        "icon": "$(testing-run-icon)"
       },
       {
         "command": "dmn.showDrgPreview",
@@ -63,6 +64,11 @@
     ],
     "menus": {
       "editor/title": [
+        {
+          "command": "dmn.runTests",
+          "when": "resourceLangId == decision",
+          "group": "navigation"
+        },
         {
           "command": "dmn.showDrgPreview",
           "when": "resourceLangId == decision",
