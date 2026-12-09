@@ -15,14 +15,16 @@ Thin, zero-duplication VS Code extension for authoring FinMsg `.decision` DMN mo
   - `DMN: Run Inline Tests` (`dmn.runTests`) — runs `test "..."` blocks directly in VS Code Test Explorer.
   - `DMN: Compile DMNIR v1` (`dmn.compileDmnIr`) — writes a canonical `.dmnir` v1.0 artifact and reports size + SHA-256 digest.
   - `DMN: Export DMN 1.6 XML` (`dmn.exportDmnXml`) — exports standards-conforming DMN `1.6`, `1.5`, or `1.3` XML.
+  - `DMN: Convert DMN / DMNIR to .decision` (`dmn.convertToDecision`) — converts `.dmn` XML or `.dmnir` binary artifacts into canonical `.decision` DSL file(s) (available from the Command Palette and the Explorer right-click menu on `.dmn` / `.dmnir` files) and opens the generated `.decision` file.
 
 ## Prerequisites & Server Discovery
 
 - **Java 25+** (discovered in order: `dmn.javaPath` setting → `$JAVA_HOME/bin/java` → `java` on `PATH`).
-- **`dmn-lsp` Server JAR** (discovered in order):
-  1. `dmn.serverJar` VS Code setting,
-  2. Bundled `server/dmn-lsp-*-server.jar` inside the installed `.vsix`,
-  3. `<workspace>/dmn-lsp/target/dmn-lsp-*-server.jar` in the current workspace.
+- **`dmn-lsp` Server** (discovered in order):
+  1. `dmn.serverBinary` VS Code setting (GraalVM native executable — no JDK required),
+  2. `dmn.serverJar` VS Code setting,
+  3. Bundled `server/dmn-lsp-*-server.jar` inside the installed `.vsix`,
+  4. `<workspace>/dmn-lsp/target/dmn-lsp-*-server.jar` in the current workspace.
 
 ## Building & Installing Locally (`.vsix`)
 

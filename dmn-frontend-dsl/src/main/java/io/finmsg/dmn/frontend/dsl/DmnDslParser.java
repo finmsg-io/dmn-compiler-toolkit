@@ -56,7 +56,7 @@ final class DmnDslParser {
 			}
 		}
 
-		AstBuilder builder = new AstBuilder(source, charStream, lineIndex, comments, options, diagnostics);
+		AstBuilder builder = new AstBuilder(source, charStream, tokens, lineIndex, comments, options, diagnostics);
 		DslModel model = builder.build(tree);
 		if (!diagnostics.isEmpty()) {
 			throw new DmnDslParseException(diagnostics);
@@ -95,6 +95,7 @@ final class DmnDslParser {
 	private static final class AstBuilder extends DecisionDslBaseVisitor<Void> {
 		private final String source;
 		private final CharStream input;
+		private final CommonTokenStream tokens;
 		private final SourceLineIndex lineIndex;
 		private final List<DslComment> comments;
 		private final DmnDslReadOptions options;
@@ -114,10 +115,11 @@ final class DmnDslParser {
 		private final List<DslTest> tests = new ArrayList<>();
 		private int declarations = 0;
 
-		private AstBuilder(String source, CharStream input, SourceLineIndex lineIndex, List<DslComment> comments,
-				DmnDslReadOptions options, List<DmnDslDiagnostic> diagnostics) {
+		private AstBuilder(String source, CharStream input, CommonTokenStream tokens, SourceLineIndex lineIndex,
+				List<DslComment> comments, DmnDslReadOptions options, List<DmnDslDiagnostic> diagnostics) {
 			this.source = source;
 			this.input = input;
+			this.tokens = tokens;
 			this.lineIndex = lineIndex;
 			this.comments = comments;
 			this.options = options;
@@ -300,7 +302,7 @@ final class DmnDslParser {
 			List<DslTestEntry> expects = new ArrayList<>();
 			for (var entryCtx : ctx.testEntry()) {
 				String entryName = unquote(entryCtx.nameExpr());
-				FeelSourceMap exprMap = singleFeelMap(entryCtx.testExpr());
+				FeelSourceMap exprMap = multilineTokenFeelMap(entryCtx.testExpr());
 				DslTestEntry entry = new DslTestEntry(entryName, exprMap.normalizedFeel(), Optional.of(exprMap),
 						span(entryCtx));
 				if (entryCtx.kind.getType() == DecisionDslParser.GIVEN) {
@@ -409,6 +411,61 @@ final class DmnDslParser {
 			return builder.build(hostSpan);
 		}
 
+		private FeelSourceMap multilineTokenFeelMap(ParserRuleContext ctx) {
+			if (ctx == null || ctx.getStart() == null || ctx.getStop() == null) {
+				return singleFeelMap(ctx);
+			}
+			int startTokIdx = ctx.getStart().getTokenIndex();
+			int stopTokIdx = ctx.getStop().getTokenIndex();
+			if (startTokIdx < 0 || stopTokIdx < startTokIdx) {
+				return singleFeelMap(ctx);
+			}
+			FeelSourceMap.Builder builder = new FeelSourceMap.Builder();
+			int firstOrigStart = -1;
+			int lastOrigEnd = -1;
+			int runStartCp = -1;
+			int runStopCp = -1;
+			List<Token> range = tokens.getTokens(startTokIdx, stopTokIdx);
+			if (range != null) {
+				for (Token tok : range) {
+					if (tok.getChannel() != Token.DEFAULT_CHANNEL) {
+						continue;
+					}
+					if (tok.getType() == DecisionDslLexer.NEWLINE) {
+						if (runStartCp >= 0) {
+							TrimmedSlice slice = trimmedSlice(runStartCp, runStopCp);
+							if (!slice.text().isEmpty()) {
+								if (firstOrigStart < 0) {
+									firstOrigStart = slice.startOffset();
+								}
+								lastOrigEnd = slice.endOffset();
+								builder.appendSegment(slice.text(), slice.startOffset(), slice.endOffset());
+							}
+							runStartCp = -1;
+							runStopCp = -1;
+						}
+					} else {
+						if (runStartCp < 0) {
+							runStartCp = tok.getStartIndex();
+						}
+						runStopCp = tok.getStopIndex();
+					}
+				}
+			}
+			if (runStartCp >= 0) {
+				TrimmedSlice slice = trimmedSlice(runStartCp, runStopCp);
+				if (!slice.text().isEmpty()) {
+					if (firstOrigStart < 0) {
+						firstOrigStart = slice.startOffset();
+					}
+					lastOrigEnd = slice.endOffset();
+					builder.appendSegment(slice.text(), slice.startOffset(), slice.endOffset());
+				}
+			}
+			SourceSpan hostSpan = firstOrigStart >= 0 ? lineIndex.spanOf(firstOrigStart, lastOrigEnd) : span(ctx);
+			return builder.build(hostSpan);
+		}
+
 		private FeelSourceMap singleFeelMap(ParserRuleContext ctx) {
 			TrimmedSlice slice = trimmedSlice(ctx);
 			SourceSpan hostSpan = lineIndex.spanOf(slice.startOffset(), slice.endOffset());
@@ -422,8 +479,10 @@ final class DmnDslParser {
 			if (ctx == null || ctx.getStart() == null || ctx.getStop() == null) {
 				return new TrimmedSlice("", 0, 0);
 			}
-			int cpStart = ctx.getStart().getStartIndex();
-			int cpStop = ctx.getStop().getStopIndex();
+			return trimmedSlice(ctx.getStart().getStartIndex(), ctx.getStop().getStopIndex());
+		}
+
+		private TrimmedSlice trimmedSlice(int cpStart, int cpStop) {
 			if (cpStart < 0 || cpStop < cpStart) {
 				int safe = lineIndex.codePointToUtf16Offset(Math.max(0, cpStart));
 				return new TrimmedSlice("", safe, safe);

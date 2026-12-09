@@ -147,7 +147,7 @@ testDecl
     ;
 
 testEntry
-    : kind=(GIVEN | EXPECT) nameExpr EQ testExpr
+    : kind=(GIVEN | EXPECT) nameExpr EQ NEWLINE* testExpr
     ;
 
 nameExpr
@@ -191,7 +191,47 @@ constraintExpr
     ;
 
 testExpr
-    : lineExprToken+
+    : testExprLine (NEWLINE+ testExprLine)*
+    ;
+
+testExprLine
+    : testExprStart testExprItem*
+    ;
+
+testExprStart
+    : testBraceBlock
+    | testExprStartToken
+    ;
+
+testExprItem
+    : testBraceBlock
+    | testExprToken
+    ;
+
+testBraceBlock
+    : LBRACE (testBraceItem | NEWLINE)* RBRACE
+    ;
+
+testBraceItem
+    : testBraceBlock
+    | testExprToken
+    ;
+
+testExprStartToken
+    : STRING
+    | NUMBER
+    | IDENT
+    | LPAREN | RPAREN | LBRACK | RBRACK
+    | DOT | RANGE_DOTS | COMMA | COLON | HASH | AT
+    | ARROW | EQ | NEQ | LTE | GTE | LT | GT
+    | PLUS | MINUS | STAR | SLASH | POWER | PIPE | QUESTION
+    | MODEL | NAMESPACE | ID | IMPORT | FROM | TYPE | LIST | CONSTRAINT
+    | INPUT | BKM | DECISION | REQUIRES | USES | TABLE | WHEN | DEFAULT | TEST
+    ;
+
+testExprToken
+    : testExprStartToken
+    | GIVEN | EXPECT
     ;
 
 lineExprToken
@@ -309,7 +349,7 @@ BLOCK_COMMENT
     ;
 
 NEWLINE
-    : ( '\r'? '\n' )+
+    : ( '\r' '\n'? | '\n' )+
     ;
 
 WS

@@ -1,6 +1,6 @@
 # VS Code Plugin Tutorial: Install & Try Out `.decision` Authoring
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-09
 
 This hands-on tutorial walks you through building, installing, configuring, and testing the **`DMN Decision DSL (.decision)`** VS Code extension (`editors/vscode`), backed by the pure-Java `dmn-lsp` language server.
 
@@ -168,12 +168,13 @@ Open **`examples/data-quality-adoption/payment-quality-check.decision`** (or **`
 2. Inspect inputs, decisions, BKMs, and imported requirements rendered as an offline interactive SVG graph.
 3. Click any node in the graph to navigate directly to its declaration in `.decision` source, or click **Copy Mermaid** to paste the DRG into documentation.
 
-### Step 9 — Compile DMNIR, Export DMN XML & Restart Server
+### Step 9 — Compile DMNIR, Export DMN XML, Convert to `.decision` & Restart Server
 
 Open the Command Palette (**`Ctrl+Shift+P`** / **`Cmd+Shift+P`**) and try:
 
 - **`DMN: Compile DMNIR v1`** — compiles the active model (including unsaved edits) to portable `.dmnir` v1.0 and displays byte size and canonical `sha256` digest.
-- **`DMN: Export DMN 1.6 XML`** — exports standards-conforming DMN `1.6` XML files.
+- **`DMN: Export DMN 1.6 XML`** — exports standards-conforming DMN `1.6` / `1.5` / `1.3` XML files.
+- **`DMN: Convert DMN / DMNIR to .decision`** — converts an existing `.dmn` XML file or `.dmnir` v1.0 artifact into canonical `.decision` DSL source and opens it in the editor. You can also right-click any `.dmn` or `.dmnir` file in the VS Code Explorer and select **`DMN: Convert DMN / DMNIR to .decision`**.
 - **`DMN: Restart Language Server`** — restarts `dmn-lsp` cleanly without reloading the VS Code window.
 
 ---

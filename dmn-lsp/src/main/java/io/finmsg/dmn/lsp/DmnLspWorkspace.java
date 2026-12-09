@@ -7,6 +7,8 @@ import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.*;
 import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+import io.finmsg.dmn.frontend.xml.dmn.DmnXmlReader;
+import io.finmsg.dmn.model.Definitions;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -72,6 +74,9 @@ public final class DmnLspWorkspace {
 	}
 
 	public record ExportResult(String dmnVersion, String outDir, String rootDocument, List<String> files) {
+	}
+
+	public record ConvertResult(String sourceKind, String outputPath, List<String> files) {
 	}
 
 	private final Map<String, DocumentState> documents = new ConcurrentHashMap<>();
@@ -423,6 +428,82 @@ public final class DmnLspWorkspace {
 		return new ExportResult(version.name(), targetDir.toString(), bundle.rootDocument(), List.copyOf(files));
 	}
 
+	/**
+	 * Converts a DMN XML ({@code .dmn} / {@code .xml}) or portable DMNIR v1.0
+	 * ({@code .dmnir}) file into canonical {@code .decision} DSL source. Writes the
+	 * resulting file(s) to {@code outPath} (or sibling {@code <stem>.decision} when
+	 * {@code outPath} is null/blank).
+	 */
+	public ConvertResult convertToDecision(String uri, String outPath) throws IOException {
+		String lowerUri = uri == null ? "" : uri.toLowerCase(Locale.ROOT);
+		DmnXmlReader xmlReader = new DmnXmlReader();
+		if (lowerUri.endsWith(".dmnir")) {
+			Path sourceFile = uriToLocalPath(uri);
+			byte[] bytes = Files.readAllBytes(sourceFile);
+			DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrArtifactReader().read(bytes);
+			var bundle = new DmnIrScalarDmnExporter().export(verified, DmnVersion.DMN_1_6);
+			if (bundle.documents().size() <= 1) {
+				String xml = bundle.documents().get(bundle.rootDocument());
+				Definitions defs = xmlReader.read(xml.getBytes(StandardCharsets.UTF_8));
+				String dsl = DmnDslEmitter.emit(defs, DmnLspWorkspace::rewriteDmnExtToDecision);
+				Path target = resolveOutputFile(uri, outPath, ".decision");
+				if (target.getParent() != null) {
+					Files.createDirectories(target.getParent());
+				}
+				Files.writeString(target, dsl, StandardCharsets.UTF_8);
+				return new ConvertResult("dmnir", target.toString(), List.of(target.toString()));
+			}
+			Path targetDir = (outPath != null && !outPath.isBlank())
+					? Path.of(outPath).toAbsolutePath().normalize()
+					: sourceFile.getParent();
+			Files.createDirectories(targetDir);
+			List<String> written = new ArrayList<>();
+			Path rootTarget = null;
+			for (var entry : bundle.documents().entrySet()) {
+				Definitions defs = xmlReader.read(entry.getValue().getBytes(StandardCharsets.UTF_8));
+				String dsl = DmnDslEmitter.emit(defs, DmnLspWorkspace::rewriteDmnExtToDecision);
+				String outFileName = rewriteDmnExtToDecision(entry.getKey());
+				Path target = targetDir.resolve(outFileName);
+				Files.writeString(target, dsl, StandardCharsets.UTF_8);
+				written.add(target.toString());
+				if (entry.getKey().equals(bundle.rootDocument())) {
+					rootTarget = target;
+				}
+			}
+			if (rootTarget == null && !written.isEmpty()) {
+				rootTarget = Path.of(written.getFirst());
+			}
+			return new ConvertResult("dmnir", rootTarget == null ? "" : rootTarget.toString(), List.copyOf(written));
+		}
+
+		DocumentState openDoc = documents.get(uri);
+		byte[] bytes = openDoc != null
+				? openDoc.text().getBytes(StandardCharsets.UTF_8)
+				: Files.readAllBytes(uriToLocalPath(uri));
+		Definitions defs = xmlReader.read(bytes);
+		String dsl = DmnDslEmitter.emit(defs);
+		Path target = resolveOutputFile(uri, outPath, ".decision");
+		if (target.getParent() != null) {
+			Files.createDirectories(target.getParent());
+		}
+		Files.writeString(target, dsl, StandardCharsets.UTF_8);
+		return new ConvertResult("dmn-xml", target.toString(), List.of(target.toString()));
+	}
+
+	private static String rewriteDmnExtToDecision(String pathOrName) {
+		if (pathOrName == null) {
+			return "";
+		}
+		String lower = pathOrName.toLowerCase(Locale.ROOT);
+		if (lower.endsWith(".dmn")) {
+			return pathOrName.substring(0, pathOrName.length() - ".dmn".length()) + ".decision";
+		}
+		if (lower.endsWith(".xml")) {
+			return pathOrName.substring(0, pathOrName.length() - ".xml".length()) + ".decision";
+		}
+		return pathOrName;
+	}
+
 	private Map<String, DmnLspSymbolIndex.ResolvedModel> resolveImports(String importerUri, DslModel model) {
 		if (model.imports().isEmpty()) {
 			return Map.of();
@@ -495,10 +576,18 @@ public final class DmnLspWorkspace {
 		}
 		Path sourceFile = uriToLocalPath(uri);
 		String fileName = sourceFile.getFileName().toString();
-		String stem = fileName.endsWith(".decision")
-				? fileName.substring(0, fileName.length() - ".decision".length())
-				: fileName;
+		String stem = stripKnownModelExtension(fileName);
 		return sourceFile.getParent().resolve(stem + suffix);
+	}
+
+	private static String stripKnownModelExtension(String fileName) {
+		String lower = fileName.toLowerCase(Locale.ROOT);
+		for (String ext : List.of(".decision", ".dmnir", ".dmn", ".xml")) {
+			if (lower.endsWith(ext)) {
+				return fileName.substring(0, fileName.length() - ext.length());
+			}
+		}
+		return fileName;
 	}
 
 	private static Path resolveOutputDir(String uri, String explicitOutDir, String dirSuffix) {

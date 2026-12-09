@@ -17,8 +17,15 @@ Pure-Java Language Server Protocol (**LSP 3.17**) server for the `.decision` aut
 | `textDocument/publishDiagnostics` | Live compiler & DSL diagnostics with 0-based UTF-16 `SourceSpan` ranges; stale-version discard |
 | `$/cancelRequest` | Cancels in-flight requests (`-32800 Request cancelled`) |
 | `textDocument/formatting` | Comment-preserving canonical formatting (`format(format(x)) == format(x)`) |
-| `textDocument/completion` | Deterministic completions: record fields after `.`, symbols in scope, types, hit policies, core FEEL built-ins |
+| `textDocument/completion` | Deterministic completions: record fields after `.`, imported-alias members, symbols in scope, types, hit policies, core FEEL built-ins |
+| `textDocument/hover` | Declared/inferred types, record fields, local & imported BKM signatures, and `constraint` summaries |
+| `textDocument/definition` | Cross-file go-to-definition across local declarations, record fields, and imported `.decision` files |
+| `textDocument/documentSymbol` / `codeLens` | Document outline symbols and `▶ Run Test` CodeLens above inline `test "..."` blocks |
+| `dmn/drgGraph` | Read-only DRG nodes/edges and Mermaid diagram with last-good graph retention on transient syntax errors |
 | `workspace/executeCommand` (`dmn.runTests`) | Runs inline `test "..."` blocks against unsaved overlays and returns structured pass/fail diffs |
+| `workspace/executeCommand` (`dmn.compileDmnIr`) | Compiles `.decision` (with unsaved overlays) to portable `DMNIR v1.0` (`.dmnir`) |
+| `workspace/executeCommand` (`dmn.exportDmnXml`) | Exports standards-conforming DMN `1.6` / `1.5` / `1.3` XML |
+| `workspace/executeCommand` (`dmn.convertToDecision`) | Converts `.dmn` / `.xml` (DMN XML) or `.dmnir` (DMNIR v1.0) into canonical `.decision` DSL file(s) via `DmnDslEmitter` |
 
 ## Build, Run & Test
 
@@ -30,7 +37,7 @@ mvn -pl dmn-lsp -am -Dtest=DmnLspServerTest -DfailIfNoTests=false test
 mvn -pl dmn-lsp -am package -DskipTests
 
 # Launch over stdio (used by editors/vscode)
-java -Xmx256m -jar dmn-lsp/target/dmn-lsp-1.2.0-server.jar
+java -Xmx256m -jar dmn-lsp/target/dmn-lsp-1.4.0-server.jar
 ```
 
 For full VS Code setup, configuration settings, and developer architecture, see the [LSP & VS Code Extension Guide](../docs/guides/lsp-and-vscode-guide.md).

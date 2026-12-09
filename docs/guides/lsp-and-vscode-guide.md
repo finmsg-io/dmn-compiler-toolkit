@@ -46,6 +46,7 @@ Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), 
 | --- | --- | --- |
 | `dmn.javaPath` | `"java"` | Path to the JDK 25+ `java` executable |
 | `dmn.serverJar` | `""` (auto-discovered) | Explicit path to `dmn-lsp-*-server.jar`; if blank, checks bundled JAR and workspace `dmn-lsp/target/` |
+| `dmn.serverBinary` | `""` | Optional path to a GraalVM native `dmn-lsp` executable (takes precedence over `dmn.serverJar`, no JDK required) |
 | `dmn.jvmArgs` | `["-Xmx256m"]` | Bounded JVM arguments passed when launching `dmn-lsp` |
 
 ### Supported Editor Features
@@ -72,6 +73,7 @@ Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), 
    - **Inline Test Execution (`DMN: Run Inline Tests` / `dmn.runTests`):** Discovers `test "..."` blocks and executes them directly in VS Code Test Explorer.
    - **Compile DMNIR v1 (`DMN: Compile DMNIR v1` / `dmn.compileDmnIr`):** Compiles the active `.decision` model (including unsaved overlays) to a canonical `.dmnir` v1.0 artifact and reports byte size and SHA-256 digest.
    - **Export DMN XML (`DMN: Export DMN 1.6 XML` / `dmn.exportDmnXml`):** Exports standards-conforming DMN 1.6 / 1.5 / 1.3 XML via `DmnIrScalarDmnExporter`.
+   - **Convert DMN / DMNIR to `.decision` (`DMN: Convert DMN / DMNIR to .decision` / `dmn.convertToDecision`):** Converts `.dmn` XML or portable `.dmnir` v1.0 artifacts (single-file or multi-model bundles) into canonical `.decision` DSL file(s) via `DmnDslEmitter` and opens the resulting `.decision` file. Available via the Command Palette and the Explorer right-click menu on `.dmn` and `.dmnir` files.
 
 ---
 
@@ -83,7 +85,7 @@ Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), 
 | --- | --- |
 | `DmnLspServerMain` | CLI entrypoint wiring `System.in`/`System.out` (redirecting logs to `System.err` so stdout remains pure JSON-RPC) |
 | `DmnLspServer` | Zero-dependency LSP 3.17 JSON-RPC 2.0 `Content-Length` message loop (`initialize`, `shutdown`, `exit`, `$/cancelRequest`, `didOpen`/`didChange`/`didClose`, `publishDiagnostics`, `formatting`, `completion`, `hover`, `definition`, `dmn/drgGraph`, `workspace/executeCommand`) |
-| `DmnLspWorkspace` | Versioned document store, stale-version guard, last-good DRG cache, compiler diagnostic projection, formatter bridge, completion/hover/definition/DRG provider, and `dmn.runTests` / `dmn.compileDmnIr` / `dmn.exportDmnXml` commands |
+| `DmnLspWorkspace` | Versioned document store, stale-version guard, last-good DRG cache, compiler diagnostic projection, formatter bridge, completion/hover/definition/DRG provider, and `dmn.runTests` / `dmn.compileDmnIr` / `dmn.exportDmnXml` / `dmn.convertToDecision` commands |
 | `DmnLspSymbolIndex` | Cross-file symbol resolution, Markdown hover formatting, go-to-definition location resolution, and read-only DRG JSON + Mermaid graph builder |
 | `OverlayDmnModelResolver` | `DmnModelResolver` checking unsaved in-memory editor overlays before falling back to `FilesystemDmnModelResolver` |
 | `JsonCodec` | Minimal deterministic JSON parser and serializer (zero external dependencies) |

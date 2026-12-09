@@ -424,4 +424,106 @@ class DmnLspServerTest {
 		assertTrue(drg.get().nodes().stream()
 				.anyMatch(n -> "import:DQ:IsNonEmpty".equals(n.id()) && dqLibUri.equals(n.uri())));
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void convertsDmnXmlAndDmnIrToDecisionDslViaExecuteCommand(@TempDir Path tempDir) throws Exception {
+		String dsl = """
+				model SimplePricing
+				namespace "urn:lsp:convert:pricing"
+
+				input Amount: number
+
+				decision Discount: number
+				  requires Amount
+				  table first {
+				    when Amount: number => result: number default 0
+				    | >= 1000 | => 100
+				    | - | => 0
+				  }
+				""";
+		Path srcDecision = tempDir.resolve("pricing.decision");
+		Files.writeString(srcDecision, dsl, StandardCharsets.UTF_8);
+		String srcUri = srcDecision.toUri().toString();
+		Path outDmnIr = tempDir.resolve("pricing.dmnir");
+		Path outXmlDir = tempDir.resolve("xml-out");
+
+		// Step 1: compile to .dmnir and export to .dmn XML via LSP workspace
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		ws.open(srcUri, 1, dsl);
+		ws.compileDmnIr(srcUri, outDmnIr.toString());
+		var exported = ws.exportDmnXml(srcUri, outXmlDir.toString(), "1.6");
+		Path exportedDmn = outXmlDir.resolve(exported.rootDocument());
+		assertTrue(Files.isRegularFile(exportedDmn));
+		assertTrue(Files.isRegularFile(outDmnIr));
+
+		// Step 2: invoke dmn.convertToDecision over JSON-RPC for both .dmn and .dmnir
+		Path fromXmlOut = tempDir.resolve("from-xml.decision");
+		Path fromDmnIrOut = tempDir.resolve("from-dmnir.decision");
+		StringBuilder wireIn = new StringBuilder();
+		wireIn.append(frame("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"));
+		wireIn.append(frame(JsonCodec.stringify(Map.of("jsonrpc", "2.0", "id", 2, "method", "workspace/executeCommand",
+				"params", Map.of("command", DmnLspServer.CMD_CONVERT_TO_DECISION, "arguments",
+						List.of(exportedDmn.toUri().toString(), fromXmlOut.toString()))))));
+		wireIn.append(frame(JsonCodec.stringify(Map.of("jsonrpc", "2.0", "id", 3, "method", "workspace/executeCommand",
+				"params", Map.of("command", DmnLspServer.CMD_CONVERT_TO_DECISION, "arguments",
+						List.of(outDmnIr.toUri().toString(), fromDmnIrOut.toString()))))));
+		wireIn.append(frame("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"shutdown\",\"params\":null}"));
+		wireIn.append(frame("{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}"));
+
+		ByteArrayOutputStream wireOut = new ByteArrayOutputStream();
+		DmnLspServer server = new DmnLspServer(
+				new ByteArrayInputStream(wireIn.toString().getBytes(StandardCharsets.UTF_8)), wireOut);
+		assertEquals(0, server.run());
+
+		List<Map<String, Object>> responses = readAllMessages(wireOut.toByteArray());
+		Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+		for (var m : responses) {
+			if (m.get("id") instanceof Number n) {
+				byId.put(n.longValue(), m);
+			}
+		}
+
+		Map<String, Object> xmlRes = (Map<String, Object>) byId.get(2L).get("result");
+		assertEquals("dmn-xml", xmlRes.get("sourceKind"));
+		assertTrue(Files.isRegularFile(fromXmlOut));
+		String xmlDsl = Files.readString(fromXmlOut, StandardCharsets.UTF_8);
+		assertTrue(xmlDsl.contains("decision Discount"), xmlDsl);
+		assertTrue(xmlDsl.contains("table first"), xmlDsl);
+
+		Map<String, Object> dmnIrRes = (Map<String, Object>) byId.get(3L).get("result");
+		assertEquals("dmnir", dmnIrRes.get("sourceKind"));
+		assertTrue(Files.isRegularFile(fromDmnIrOut));
+		String dmnIrDsl = Files.readString(fromDmnIrOut, StandardCharsets.UTF_8);
+		assertTrue(dmnIrDsl.contains("decision Discount"), dmnIrDsl);
+		assertTrue(dmnIrDsl.contains("table first"), dmnIrDsl);
+
+		// Both converted .decision files must compile cleanly with zero diagnostics
+		DmnLspWorkspace verifyWs = new DmnLspWorkspace();
+		verifyWs.open(fromXmlOut.toUri().toString(), 1, xmlDsl);
+		assertTrue(verifyWs.computeDiagnostics(fromXmlOut.toUri().toString(), 1, () -> false).orElseThrow().isEmpty());
+		verifyWs.open(fromDmnIrOut.toUri().toString(), 1, dmnIrDsl);
+		assertTrue(
+				verifyWs.computeDiagnostics(fromDmnIrOut.toUri().toString(), 1, () -> false).orElseThrow().isEmpty());
+	}
+
+	@Test
+	void convertsChapter11LoanOriginationWithHyphenatedParameterNamesCleanly(@TempDir Path tempDir) throws Exception {
+		Path ch11 = Path.of("..", "examples", "benchmark-models", "big-ch11-loan-origination.dmn").toAbsolutePath()
+				.normalize();
+		if (!Files.isRegularFile(ch11)) {
+			return;
+		}
+		Path outDecision = tempDir.resolve("big-ch11-loan-origination.decision");
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		var converted = ws.convertToDecision(ch11.toUri().toString(), outDecision.toString());
+		assertEquals("dmn-xml", converted.sourceKind());
+		String dsl = Files.readString(outDecision, StandardCharsets.UTF_8);
+		assertTrue(dsl.contains("Pre-Bureau Risk Category: Pre-bureau risk category"), dsl);
+
+		String outUri = outDecision.toUri().toString();
+		ws.open(outUri, 1, dsl);
+		var diags = ws.computeDiagnostics(outUri, 1, () -> false).orElseThrow();
+		assertEquals(List.of(), diags, () -> "Unexpected diagnostics: " + diags);
+	}
 }

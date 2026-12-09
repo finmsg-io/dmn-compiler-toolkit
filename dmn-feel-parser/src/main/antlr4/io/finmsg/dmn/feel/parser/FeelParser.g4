@@ -160,7 +160,7 @@ formalParameter
     ;
 
 parameterName
-    : qualifiedName
+    : nameSegment keySegment*
     ;
 
 list

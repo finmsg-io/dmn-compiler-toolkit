@@ -15,6 +15,7 @@ public final class DmnLspServer {
 	public static final String CMD_RUN_TESTS = "dmn.runTests";
 	public static final String CMD_COMPILE_DMNIR = "dmn.compileDmnIr";
 	public static final String CMD_EXPORT_DMN_XML = "dmn.exportDmnXml";
+	public static final String CMD_CONVERT_TO_DECISION = "dmn.convertToDecision";
 	public static final String CMD_GET_DRG_GRAPH = "dmn.getDrgGraph";
 
 	private final InputStream in;
@@ -409,6 +410,18 @@ public final class DmnLspServer {
 					result.put("files", exported.files());
 					sendResult(id, result);
 				}
+				case CMD_CONVERT_TO_DECISION -> {
+					String outPath = arguments.size() >= 2 && arguments.get(1) != null
+							? String.valueOf(arguments.get(1))
+							: null;
+					var converted = workspace.convertToDecision(uri, outPath);
+					Map<String, Object> result = new LinkedHashMap<>();
+					result.put("uri", uri);
+					result.put("sourceKind", converted.sourceKind());
+					result.put("outputPath", converted.outputPath());
+					result.put("files", converted.files());
+					sendResult(id, result);
+				}
 				case CMD_GET_DRG_GRAPH -> {
 					var graph = workspace.drgGraph(uri, () -> isCancelled(id));
 					sendResult(id, graph.map(DmnLspServer::toDrgGraphMap).orElse(null));
@@ -485,8 +498,8 @@ public final class DmnLspServer {
 		completionProvider.put("triggerCharacters", List.of("."));
 
 		Map<String, Object> executeCommandProvider = new LinkedHashMap<>();
-		executeCommandProvider.put("commands",
-				List.of(CMD_RUN_TESTS, CMD_COMPILE_DMNIR, CMD_EXPORT_DMN_XML, CMD_GET_DRG_GRAPH));
+		executeCommandProvider.put("commands", List.of(CMD_RUN_TESTS, CMD_COMPILE_DMNIR, CMD_EXPORT_DMN_XML,
+				CMD_CONVERT_TO_DECISION, CMD_GET_DRG_GRAPH));
 
 		Map<String, Object> capabilities = new LinkedHashMap<>();
 		capabilities.put("textDocumentSync", 1); // Full document sync

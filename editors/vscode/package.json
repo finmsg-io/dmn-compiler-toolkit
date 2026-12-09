@@ -19,7 +19,10 @@
   ],
   "activationEvents": [
     "onLanguage:decision",
-    "workspaceContains:**/*.decision"
+    "onCommand:dmn.convertToDecision",
+    "workspaceContains:**/*.decision",
+    "workspaceContains:**/*.dmn",
+    "workspaceContains:**/*.dmnir"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -58,6 +61,10 @@
         "title": "DMN: Export DMN 1.6 XML"
       },
       {
+        "command": "dmn.convertToDecision",
+        "title": "DMN: Convert DMN / DMNIR to .decision"
+      },
+      {
         "command": "dmn.restartServer",
         "title": "DMN: Restart Language Server"
       }
@@ -72,6 +79,13 @@
         {
           "command": "dmn.showDrgPreview",
           "when": "resourceLangId == decision",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "dmn.convertToDecision",
+          "when": "resourceExtname == .dmn || resourceExtname == .dmnir",
           "group": "navigation"
         }
       ]

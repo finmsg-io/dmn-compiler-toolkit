@@ -559,6 +559,44 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       } catch (err: any) {
         vscode.window.showErrorMessage(`DMN XML export failed: ${err?.message ?? err}`);
       }
+    }),
+    vscode.commands.registerCommand("dmn.convertToDecision", async (resourceUri?: vscode.Uri) => {
+      let targetUri: vscode.Uri | undefined = resourceUri;
+      if (!targetUri) {
+        const activeUri = vscode.window.activeTextEditor?.document.uri;
+        const activeLower = activeUri?.fsPath.toLowerCase() ?? "";
+        if (activeUri && (activeLower.endsWith(".dmn") || activeLower.endsWith(".xml") || activeLower.endsWith(".dmnir"))) {
+          targetUri = activeUri;
+        }
+      }
+      if (!targetUri) {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: false,
+          openLabel: "Convert to .decision",
+          filters: { "DMN / DMNIR Models": ["dmn", "dmnir", "xml"] }
+        });
+        targetUri = picked?.[0];
+      }
+      if (!targetUri) {
+        return;
+      }
+      try {
+        const res = await client?.request("workspace/executeCommand", {
+          command: "dmn.convertToDecision",
+          arguments: [targetUri.toString()]
+        });
+        const outputPath = String(res?.outputPath || "");
+        const count = Array.isArray(res?.files) ? res.files.length : 1;
+        if (outputPath && fs.existsSync(outputPath)) {
+          const opened = await vscode.workspace.openTextDocument(vscode.Uri.file(outputPath));
+          await vscode.window.showTextDocument(opened);
+        }
+        vscode.window.showInformationMessage(
+          `Converted ${res?.sourceKind || "model"} to ${count} .decision file(s): ${path.basename(outputPath)}`
+        );
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`Convert to .decision failed: ${err?.message ?? err}`);
+      }
     })
   );
 }

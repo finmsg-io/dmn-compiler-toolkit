@@ -216,6 +216,20 @@ public final class FeelAstBuilder {
 						ops.remove(i);
 						continue;
 					}
+				} else if (left.hasName() && right.hasInvocation() && right.getInvocation().getTarget().hasName()) {
+					String candidate = left.getName().getName() + "-"
+							+ right.getInvocation().getTarget().getName().getName();
+					if (declaredNames.contains(candidate)) {
+						exprs.set(i,
+								Expression.newBuilder()
+										.setInvocation(right.getInvocation().toBuilder()
+												.setTarget(Expression.newBuilder()
+														.setName(NameExpression.newBuilder().setName(candidate))))
+										.build());
+						exprs.remove(i + 1);
+						ops.remove(i);
+						continue;
+					}
 				}
 			}
 			i++;
@@ -645,11 +659,22 @@ public final class FeelAstBuilder {
 	}
 
 	private static String parameterName(FeelParser.ParameterNameContext context) {
-		if (context.qualifiedName() != null) {
-			return context.qualifiedName().name().stream().map(FeelAstBuilder::name)
-					.collect(java.util.stream.Collectors.joining("."));
+		StringBuilder sb = new StringBuilder();
+		FeelParser.NameSegmentContext first = context.nameSegment();
+		org.antlr.v4.runtime.Token prev = null;
+		if (first != null) {
+			sb.append(first.getText().replaceAll("\\s+", " "));
+			prev = first.getStop();
 		}
-		return context.getText();
+		for (FeelParser.KeySegmentContext seg : context.keySegment()) {
+			org.antlr.v4.runtime.Token curr = seg.getStart();
+			if (prev != null && curr != null && curr.getStartIndex() > prev.getStopIndex() + 1) {
+				sb.append(" ");
+			}
+			sb.append(seg.getText().replaceAll("\\s+", " "));
+			prev = seg.getStop();
+		}
+		return sb.toString();
 	}
 
 	private static String key(FeelParser.KeyContext context) {

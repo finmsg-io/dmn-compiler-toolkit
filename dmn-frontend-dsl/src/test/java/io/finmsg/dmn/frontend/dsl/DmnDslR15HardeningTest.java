@@ -96,4 +96,68 @@ class DmnDslR15HardeningTest {
 		assertThatThrownBy(() -> reader.read(unknownImport)).isInstanceOf(DmnDslParseException.class)
 				.hasMessageContaining("DSL-UNKNOWN-IMPORT");
 	}
+
+	@Test
+	void supportsMultilineTestExpressionsWithLfCrlfAndCr() {
+		String lfSource = """
+				model PaymentCheck
+				namespace "urn:test:payment"
+
+				type tPayment {
+				  Reference: string
+				  Currency: string
+				  Amount: number
+				  DebtorIban: string
+				}
+
+				input Payment: tPayment
+
+				decision QualityScore: number
+				  requires Payment
+				  = 50
+
+				decision ReleaseDecision: string
+				  requires QualityScore
+				  = "REJECT"
+
+				test "invalid currency and short IBAN rejected" {
+				  given Payment = { Reference: "PAY-2026-0003",
+				 Currency: "XXX", Amount: 500, DebtorIban: "SHORT" }
+				  expect QualityScore = 50
+				  expect ReleaseDecision = "REJECT"
+				}
+
+				test "multiline nested context and list" {
+				  given Payment =
+				    {
+				      Reference: "PAY-2026-0004",
+				      Currency: "EUR",
+				      Amount: 100 +
+				        400,
+				      DebtorIban: "DE89370400440532013000"
+				    }
+				  expect QualityScore = 50
+				  expect ReleaseDecision =
+				    "REJECT"
+				}
+				""";
+
+		String crlfSource = lfSource.replace("\n", "\r\n");
+		String crSource = lfSource.replace("\n", "\r");
+
+		for (String src : new String[]{lfSource, crlfSource, crSource}) {
+			DslModel parsed = reader.parse(src);
+			assertThat(parsed.tests()).hasSize(2);
+			assertThat(parsed.tests().get(0).givens()).hasSize(1);
+			assertThat(parsed.tests().get(0).givens().get(0).feelExpression()).isEqualTo(
+					"{ Reference: \"PAY-2026-0003\", Currency: \"XXX\", Amount: 500, DebtorIban: \"SHORT\" }");
+			assertThat(parsed.tests().get(0).expects()).hasSize(2);
+			assertThat(parsed.tests().get(1).givens().get(0).feelExpression()).isEqualTo(
+					"{ Reference: \"PAY-2026-0004\", Currency: \"EUR\", Amount: 100 + 400, DebtorIban: \"DE89370400440532013000\" }");
+			assertThat(parsed.tests().get(1).expects().get(1).feelExpression()).isEqualTo("\"REJECT\"");
+
+			String formatted = reader.format(src);
+			assertThat(reader.format(formatted)).isEqualTo(formatted);
+		}
+	}
 }
