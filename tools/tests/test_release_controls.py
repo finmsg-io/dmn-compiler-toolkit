@@ -46,8 +46,8 @@ class ReleaseControlsTest(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "publish-release.yml").read_text(encoding="utf-8")
         self.assertEqual(2, workflow.count("name: Set up pinned Maven 3.9.12"))
         self.assertEqual(2, workflow.count("sha512sum --check"))
-        self.assertIn('CENTRAL_REQUIRE_PUBLISHED: "true"', workflow)
-        self.assertIn("name: Require completed Central publication", workflow)
+        self.assertIn('CENTRAL_ACCEPT_PUBLISHING: "true"', workflow)
+        self.assertIn("name: Require validated Central publication (PUBLISHING or PUBLISHED)", workflow)
         self.assertIn("github.workflow_sha", workflow)
 
 
