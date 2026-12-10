@@ -2,7 +2,7 @@
 
 The **DMN Compiler Toolkit** compiles DMN 1.3 / 1.5 / 1.6 XML and `.decision` DSL models into standalone, **zero-dependency WebAssembly (`.wasm`) modules** via `dmn-generator-rust --target wasm`.
 
-Because `--target wasm` builds directly on the standalone Rust backend (`dmn-generator-rust`, whose dynamic `evaluate(&BTreeMap)` API is verified on `3,437 / 3,437` official OMG DMN TCK cases), the emitted `.wasm` binary requires:
+Because `--target wasm` builds directly on the standalone Rust backend (`dmn-generator-rust`, whose underlying dynamic `evaluate(&BTreeMap)` API is verified on `3,437 / 3,437` official OMG DMN TCK cases, while the `wasm_abi` JSON C-ABI layer is verified via dedicated Node.js ABI tests in `tests/wasm_abi.rs` across strings, nulls, decimals, nested records, and lists plus Playwright Chromium E2E tests across Small/Medium/Big benchmark models), the emitted `.wasm` binary requires:
 
 - **Zero JVM** and **zero external Cargo crates** (no `wasm-bindgen`, no `serde`, no `js-sys`)
 - **Exact IEEE-754 `DECIMAL128` arithmetic** (34 decimal digits, preserved across the JSON ABI)

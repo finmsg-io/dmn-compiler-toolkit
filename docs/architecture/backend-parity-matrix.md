@@ -1,6 +1,6 @@
 # Backend Capability and Parity Matrix
 
-Status: implementation-aligned reference. Reviewed: 2026-12-06 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
+Status: implementation-aligned reference. Reviewed: 2026-12-10 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
 This page describes representations, verified behavior and capability boundaries;
 it does not turn aggregate TCK results into guarantees for every possible model.
 
@@ -10,9 +10,10 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 | --- | --- | --- |
 | Interpreter (`dmn-runtime`) | JVM Runtime IR evaluation with lexical frames | Model-defined Java descriptors use the explicit, default-deny `ExternalJavaPolicy`. |
 | Java generator (`dmn-generator-java`) | Direct or portable DMNIR Java source compiled to a JVM engine | Comparator calls use generated `FeelCallable` or the two-argument BKM adapter. External Java calls retain the runtime policy boundary. |
-| Standalone Rust & WebAssembly generator (`dmn-generator-rust`) | Native Rust crate (`pub mod typed`, `pub mod arrow_ffi`) or `wasm32-unknown-unknown` `.wasm` (`--target wasm`, `pub mod wasm_abi`) generated from `.dmnir` | Zero JVM dependency, zero external Cargo crates, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. Dynamic `evaluate(&BTreeMap)` API is verified on all `3,437` TCK cases; `typed`, `arrow_ffi`, and `wasm_abi` carry dedicated parity tests. |
-| Generic & Typed gRPC (`dmn-grpc`) | Generated Java engines served over real Netty HTTP/2 Protobuf RPCs | Generic `Evaluate` API and model-specific typed Protobuf/gRPC services share the generated Java engine and policy boundary. |
+| Standalone Rust & WebAssembly generator (`dmn-generator-rust`) | Native Rust crate (`pub mod typed`, `pub mod arrow_ffi`) or `wasm32-unknown-unknown` `.wasm` (`--target wasm`, `pub mod wasm_abi`) generated from `.dmnir` | Zero JVM dependency, zero external Cargo crates, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. Dynamic `evaluate(&BTreeMap)` API is verified on all `3,437` TCK cases; `typed`, `arrow_ffi`, and `wasm_abi` carry dedicated parity tests (`tests/wasm_abi.rs` across strings, nulls, decimals, nested records, and lists + Playwright Chromium E2E) rather than a full 3,437-case JSON-ABI sweep. |
+| Generic & Typed gRPC (`dmn-grpc`) | Generated Java engines served over real Netty HTTP/2 Protobuf RPCs (plus optional GraalVM Native Image sidecar) | Generic `Evaluate` API and model-specific typed Protobuf/gRPC services share the generated Java engine and policy boundary. |
 | Spark generator (`dmn-generator-sparksql`) | Native CTE queries with optional decision-level JVM fallback | Routing is chosen before execution. Native temporal SQL uses Spark `try_reflect` with generator-selected JDK factories; permitted model-selected literal Java calls have a separate policy check. |
+| Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,437 / 3,437` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).
