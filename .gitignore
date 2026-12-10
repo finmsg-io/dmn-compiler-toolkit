@@ -23,3 +23,7 @@ tools/wasm-browser-e2e/node_modules/
 tools/wasm-browser-e2e/test-results/
 tools/wasm-browser-e2e/playwright-report/
 tools/wasm-browser-e2e/debug.log
+
+# MCP App build dependencies
+editors/mcp-app/node_modules/
+editors/mcp-app/dist/

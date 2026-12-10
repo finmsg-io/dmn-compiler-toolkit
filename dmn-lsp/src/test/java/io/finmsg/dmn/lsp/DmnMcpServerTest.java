@@ -98,10 +98,10 @@ class DmnMcpServerTest {
 		Map<String, Object> initRes = (Map<String, Object>) byId.get(1L).get("result");
 		assertEquals(DmnMcpServer.PROTOCOL_VERSION, initRes.get("protocolVersion"));
 
-		// id=2: tools/list has all 8 tools with annotations
+		// id=2: tools/list has all 11 tools with annotations
 		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L).get("result"))
 				.get("tools");
-		assertEquals(8, tools.size());
+		assertEquals(11, tools.size());
 		Map<String, Object> firstTool = tools.getFirst();
 		Map<String, Object> annotations = (Map<String, Object>) firstTool.get("annotations");
 		assertNotNull(annotations);
@@ -273,7 +273,8 @@ class DmnMcpServerTest {
 
 		List<Map<String, Object>> resources = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(5L)
 				.get("result")).get("resources");
-		assertEquals(2, resources.size());
+		assertEquals(3, resources.size());
+		assertEquals(DmnMcpServer.WORKBENCH_UI_URI, resources.getFirst().get("uri"));
 		List<Map<String, Object>> readContents = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(6L)
 				.get("result")).get("contents");
 		assertTrue(((String) readContents.getFirst().get("text")).contains("model Calc"));
@@ -287,5 +288,86 @@ class DmnMcpServerTest {
 		Map<String, Object> unknownToolErr = (Map<String, Object>) byId.get(9L).get("error");
 		assertNotNull(unknownToolErr);
 		assertEquals(-32602L, unknownToolErr.get("code"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void mcpWorkbenchAppDmnXmlDrgAndConvertWork(@TempDir Path workspace) throws Exception {
+		String dmnXml = """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+				             id="def_1" name="SimpleXml" namespace="urn:mcp:simple-xml">
+				  <inputData id="in_x" name="X">
+				    <variable id="var_x" name="X" typeRef="number"/>
+				  </inputData>
+				  <decision id="dec_y" name="DoubleX">
+				    <variable id="var_y" name="DoubleX" typeRef="number"/>
+				    <informationRequirement id="ir_1">
+				      <requiredInput href="#in_x"/>
+				    </informationRequirement>
+				    <literalExpression id="le_1">
+				      <text>X * 2</text>
+				    </literalExpression>
+				  </decision>
+				</definitions>
+				""";
+		Files.writeString(workspace.resolve("simple.dmn"), dmnXml, StandardCharsets.UTF_8);
+		// Ignored build directory should never appear in dmn_list_models or
+		// resources/list
+		Path targetDir = workspace.resolve("target");
+		Files.createDirectories(targetDir);
+		Files.writeString(targetDir.resolve("ignored.dmn"), dmnXml, StandardCharsets.UTF_8);
+
+		List<Map<String, Object>> requests = List.of(
+				Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/list", "params", Map.of()),
+				Map.of("jsonrpc", "2.0", "id", 2, "method", "resources/read", "params",
+						Map.of("uri", DmnMcpServer.WORKBENCH_UI_URI)),
+				Map.of("jsonrpc", "2.0", "id", 3, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_LIST_MODELS, "arguments", Map.of())),
+				Map.of("jsonrpc", "2.0", "id", 4, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_DRG_GRAPH, "arguments", Map.of("path", "simple.dmn"))),
+				Map.of("jsonrpc", "2.0", "id", 5, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_CONVERT_TO_DECISION, "arguments",
+								Map.of("path", "simple.dmn"))),
+				Map.of("jsonrpc", "2.0", "id", 6, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_WORKBENCH, "arguments", Map.of())));
+
+		List<Map<String, Object>> responses = runSession(workspace, false, requests);
+		Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+		for (var r : responses) {
+			byId.put(((Number) r.get("id")).longValue(), r);
+		}
+
+		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(1L).get("result"))
+				.get("tools");
+		Map<String, Object> wbTool = tools.stream().filter(t -> DmnMcpServer.TOOL_WORKBENCH.equals(t.get("name")))
+				.findFirst().orElseThrow();
+		Map<String, Object> wbMeta = (Map<String, Object>) wbTool.get("_meta");
+		assertNotNull(wbMeta);
+		assertEquals(DmnMcpServer.WORKBENCH_UI_URI, ((Map<String, Object>) wbMeta.get("ui")).get("resourceUri"));
+
+		List<Map<String, Object>> uiContents = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L)
+				.get("result")).get("contents");
+		assertEquals(DmnMcpServer.MCP_APP_MIME_TYPE, uiContents.getFirst().get("mimeType"));
+		String uiHtml = (String) uiContents.getFirst().get("text");
+		assertTrue(uiHtml.contains("DMN Workbench"), "expected workbench HTML");
+
+		Map<String, Object> listPayload = parseToolPayload(byId.get(3L));
+		assertEquals(1L, ((Number) listPayload.get("count")).longValue());
+
+		Map<String, Object> drgPayload = parseToolPayload(byId.get(4L));
+		assertEquals(Boolean.TRUE, drgPayload.get("ok"), drgPayload.toString());
+		assertEquals(2, ((List<?>) drgPayload.get("nodes")).size());
+		assertEquals(1, ((List<?>) drgPayload.get("edges")).size());
+
+		Map<String, Object> convertPayload = parseToolPayload(byId.get(5L));
+		assertEquals(Boolean.TRUE, convertPayload.get("ok"), convertPayload.toString());
+		assertEquals("dmn-xml", convertPayload.get("sourceFormat"));
+		assertTrue(((String) convertPayload.get("dsl")).contains("decision DoubleX"));
+
+		Map<String, Object> wbPayload = parseToolPayload(byId.get(6L));
+		assertEquals(Boolean.TRUE, wbPayload.get("ok"), wbPayload.toString());
+		assertEquals("simple.dmn", wbPayload.get("selectedPath"));
+		assertNotNull(wbPayload.get("drg"));
 	}
 }

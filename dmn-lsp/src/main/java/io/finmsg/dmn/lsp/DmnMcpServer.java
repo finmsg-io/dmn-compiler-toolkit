@@ -7,16 +7,22 @@ import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
+import io.finmsg.dmn.frontend.dsl.DmnDslEmitter;
 import io.finmsg.dmn.frontend.dsl.DmnDslParseException;
 import io.finmsg.dmn.frontend.dsl.DmnDslReader;
 import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+import io.finmsg.dmn.frontend.xml.dmn.DmnXmlReader;
+import io.finmsg.dmn.model.Definitions;
 import java.io.*;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitOption;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
-import java.util.stream.Stream;
 
 /**
  * Pure-Java, zero-dependency Model Context Protocol (MCP) stdio JSON-RPC 2.0
@@ -53,6 +59,15 @@ public final class DmnMcpServer {
 	public static final String TOOL_COMPILE_DMNIR = "dmn_compile_dmnir";
 	public static final String TOOL_EXPORT_DMN_XML = "dmn_export_dmn_xml";
 	public static final String TOOL_SYNTHESIZE_SCENARIOS = "dmn_synthesize_scenarios";
+	public static final String TOOL_CONVERT_TO_DECISION = "dmn_convert_to_decision";
+	public static final String TOOL_LIST_MODELS = "dmn_list_models";
+	public static final String TOOL_WORKBENCH = "dmn_workbench";
+
+	public static final String WORKBENCH_UI_URI = "ui://dmn/workbench.html";
+	public static final String MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
+	private static final String WORKBENCH_RESOURCE_PATH = "/io/finmsg/dmn/lsp/workbench.html";
+	private static final Set<String> IGNORED_DIRS = Set.of("target", "node_modules", "site", ".git", ".idea", ".vscode",
+			"tmp", "output", "zips", "build", "dist", "__pycache__");
 
 	private final InputStream in;
 	private final OutputStream out;
@@ -147,6 +162,9 @@ public final class DmnMcpServer {
 				case TOOL_COMPILE_DMNIR -> runCompileDmnIr(args);
 				case TOOL_EXPORT_DMN_XML -> runExportDmnXml(args);
 				case TOOL_SYNTHESIZE_SCENARIOS -> runSynthesizeScenarios(args);
+				case TOOL_CONVERT_TO_DECISION -> runConvertToDecision(args);
+				case TOOL_LIST_MODELS -> runListModels();
+				case TOOL_WORKBENCH -> runWorkbench(args);
 				default -> {
 					sendError(id, -32602, "Unknown MCP tool: " + toolName);
 					yield null;
@@ -358,9 +376,16 @@ public final class DmnMcpServer {
 
 	private Map<String, Object> runDrgGraph(Map<String, Object> args) throws IOException {
 		LoadedInput input = loadInput(args);
+		String dslText = input.text();
+		String drgUri = input.uri();
+		if (looksLikeDmnXml(drgUri, dslText)) {
+			Definitions defs = new DmnXmlReader().read(dslText.getBytes(StandardCharsets.UTF_8));
+			dslText = DmnDslEmitter.emit(defs, DmnMcpServer::rewriteDmnExtToDecision);
+			drgUri = rewriteDmnExtToDecision(drgUri);
+		}
 		DmnLspWorkspace ws = new DmnLspWorkspace();
-		ws.open(input.uri(), 1, input.text());
-		DmnLspWorkspace.DrgGraph graph = ws.drgGraph(input.uri(), () -> false)
+		ws.open(drgUri, 1, dslText);
+		DmnLspWorkspace.DrgGraph graph = ws.drgGraph(drgUri, () -> false)
 				.orElseThrow(() -> new IllegalArgumentException("Unable to parse model for DRG graph"));
 		List<Map<String, Object>> nodes = new ArrayList<>();
 		for (var n : graph.nodes()) {
@@ -481,6 +506,143 @@ public final class DmnMcpServer {
 		return out;
 	}
 
+	private Map<String, Object> runConvertToDecision(Map<String, Object> args) throws IOException {
+		String pathStr = stringArg(args, "path");
+		String inlineSource = stringArg(args, "source");
+		String outPathStr = stringArg(args, "outPath");
+		DmnXmlReader xmlReader = new DmnXmlReader();
+
+		String sourceFormat;
+		Map<String, String> documents = new LinkedHashMap<>();
+		String rootDsl;
+
+		if (pathStr != null && !pathStr.isBlank() && pathStr.toLowerCase(Locale.ROOT).endsWith(".dmnir")) {
+			Path file = resolveSandboxedPath(pathStr);
+			if (!Files.isRegularFile(file)) {
+				throw new IllegalArgumentException("File not found in workspace: " + pathStr);
+			}
+			if (Files.size(file) > MAX_INPUT_BYTES) {
+				throw new IllegalArgumentException("Input file exceeds maximum allowed size: " + pathStr);
+			}
+			byte[] bytes = Files.readAllBytes(file);
+			DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrArtifactReader().read(bytes);
+			var bundle = new DmnIrScalarDmnExporter().export(verified, DmnVersion.DMN_1_6);
+			sourceFormat = "dmnir";
+			String firstDsl = null;
+			for (var entry : bundle.documents().entrySet()) {
+				Definitions defs = xmlReader.read(entry.getValue().getBytes(StandardCharsets.UTF_8));
+				String dsl = DmnDslEmitter.emit(defs, DmnMcpServer::rewriteDmnExtToDecision);
+				String outName = rewriteDmnExtToDecision(entry.getKey());
+				documents.put(outName, dsl);
+				if (entry.getKey().equals(bundle.rootDocument())) {
+					firstDsl = dsl;
+				}
+			}
+			rootDsl = firstDsl != null ? firstDsl : (documents.isEmpty() ? "" : documents.values().iterator().next());
+		} else {
+			LoadedInput input = loadInput(args);
+			sourceFormat = "dmn-xml";
+			if (!looksLikeDmnXml(input.uri(), input.text())) {
+				rootDsl = dslReader.format(input.text());
+				sourceFormat = "decision-dsl";
+			} else {
+				Definitions defs = xmlReader.read(input.text().getBytes(StandardCharsets.UTF_8));
+				rootDsl = DmnDslEmitter.emit(defs, DmnMcpServer::rewriteDmnExtToDecision);
+			}
+			String name = pathStr != null && !pathStr.isBlank()
+					? rewriteDmnExtToDecision(Path.of(pathStr).getFileName().toString())
+					: "model.decision";
+			documents.put(name, rootDsl);
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("sourceFormat", sourceFormat);
+		out.put("dsl", rootDsl);
+		out.put("documents", documents);
+
+		if (outPathStr != null && !outPathStr.isBlank()) {
+			requireWriteEnabled(TOOL_CONVERT_TO_DECISION);
+			Path target = resolveSandboxedPath(outPathStr);
+			if (target.getParent() != null) {
+				Files.createDirectories(target.getParent());
+			}
+			Files.writeString(target, rootDsl, StandardCharsets.UTF_8);
+			out.put("written", true);
+			out.put("outputPath", workspaceRoot.relativize(target).toString().replace('\\', '/'));
+		} else {
+			out.put("written", false);
+		}
+		return out;
+	}
+
+	private Map<String, Object> runListModels() throws IOException {
+		List<Path> files = scanWorkspaceModelFiles();
+		List<Map<String, Object>> models = new ArrayList<>(files.size());
+		for (Path f : files) {
+			String rel = workspaceRoot.relativize(f).toString().replace('\\', '/');
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("path", rel);
+			m.put("uri", "dmn://workspace/" + rel);
+			m.put("format", rel.toLowerCase(Locale.ROOT).endsWith(".decision") ? "decision" : "dmn-xml");
+			models.add(m);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("count", models.size());
+		out.put("models", models);
+		return out;
+	}
+
+	private Map<String, Object> runWorkbench(Map<String, Object> args) throws IOException {
+		Map<String, Object> listPayload = runListModels();
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> models = (List<Map<String, Object>>) listPayload.get("models");
+		String requestedPath = stringArg(args, "path");
+		String selectedPath = requestedPath;
+		if ((selectedPath == null || selectedPath.isBlank()) && !models.isEmpty()) {
+			selectedPath = (String) models.getFirst().get("path");
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("selectedPath", selectedPath == null ? "" : selectedPath);
+		out.put("models", models);
+		if (selectedPath != null && !selectedPath.isBlank()) {
+			try {
+				out.put("drg", runDrgGraph(Map.of("path", selectedPath)));
+			} catch (Exception e) {
+				out.put("drg", Map.of("ok", false, "error",
+						e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+			}
+		}
+		return out;
+	}
+
+	private static boolean looksLikeDmnXml(String uri, String text) {
+		if (text != null && text.stripLeading().startsWith("<")) {
+			return true;
+		}
+		if (uri == null) {
+			return false;
+		}
+		String lower = uri.toLowerCase(Locale.ROOT);
+		return lower.endsWith(".dmn") || lower.endsWith(".xml");
+	}
+
+	private static String rewriteDmnExtToDecision(String pathOrName) {
+		if (pathOrName == null) {
+			return "";
+		}
+		String lower = pathOrName.toLowerCase(Locale.ROOT);
+		if (lower.endsWith(".dmn")) {
+			return pathOrName.substring(0, pathOrName.length() - ".dmn".length()) + ".decision";
+		}
+		if (lower.endsWith(".xml")) {
+			return pathOrName.substring(0, pathOrName.length() - ".xml".length()) + ".decision";
+		}
+		return pathOrName;
+	}
+
 	private record LoadedInput(String uri, String text, DmnSource source, DmnModelResolver resolver) {
 	}
 
@@ -547,40 +709,105 @@ public final class DmnMcpServer {
 		}
 	}
 
-	private List<Map<String, Object>> listWorkspaceResources() throws IOException {
+	private List<Path> scanWorkspaceModelFiles() throws IOException {
 		if (!Files.isDirectory(workspaceRoot)) {
 			return List.of();
 		}
-		List<Map<String, Object>> resources = new ArrayList<>();
-		try (Stream<Path> stream = Files.walk(workspaceRoot, MAX_RESOURCE_DEPTH)) {
-			List<Path> files = stream.filter(Files::isRegularFile).filter(p -> {
-				String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
-				return name.endsWith(".decision") || name.endsWith(".dmn");
-			}).sorted().limit(MAX_RESOURCE_ENTRIES).toList();
-			for (Path f : files) {
-				try {
-					Path real = f.toRealPath();
-					if (!real.startsWith(workspaceRoot)) {
-						continue;
+		List<Path> found = new ArrayList<>();
+		Files.walkFileTree(workspaceRoot, EnumSet.noneOf(FileVisitOption.class), MAX_RESOURCE_DEPTH,
+				new SimpleFileVisitor<>() {
+					@Override
+					public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+						if (!dir.equals(workspaceRoot)) {
+							Path fileName = dir.getFileName();
+							if (fileName != null && IGNORED_DIRS.contains(fileName.toString())) {
+								return FileVisitResult.SKIP_SUBTREE;
+							}
+						}
+						return FileVisitResult.CONTINUE;
 					}
-				} catch (IOException ignored) {
-					continue;
-				}
-				String rel = workspaceRoot.relativize(f).toString().replace('\\', '/');
-				Map<String, Object> res = new LinkedHashMap<>();
-				res.put("uri", "dmn://workspace/" + rel);
-				res.put("name", rel);
-				res.put("mimeType", rel.endsWith(".decision") ? "text/x-dmn-decision" : "application/xml");
-				resources.add(res);
-			}
+
+					@Override
+					public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+						if (found.size() >= MAX_RESOURCE_ENTRIES) {
+							return FileVisitResult.TERMINATE;
+						}
+						if (!attrs.isRegularFile()) {
+							return FileVisitResult.CONTINUE;
+						}
+						String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+						if (name.endsWith(".decision") || name.endsWith(".dmn")) {
+							try {
+								Path real = file.toRealPath();
+								if (real.startsWith(workspaceRoot)) {
+									found.add(file);
+								}
+							} catch (IOException ignored) {
+								// Skip unreadable symlinks or transient files.
+							}
+						}
+						return FileVisitResult.CONTINUE;
+					}
+
+					@Override
+					public FileVisitResult visitFileFailed(Path file, IOException exc) {
+						return FileVisitResult.CONTINUE;
+					}
+				});
+		found.sort(Comparator.naturalOrder());
+		return found;
+	}
+
+	private List<Map<String, Object>> listWorkspaceResources() throws IOException {
+		List<Map<String, Object>> resources = new ArrayList<>();
+		Map<String, Object> workbenchRes = new LinkedHashMap<>();
+		workbenchRes.put("uri", WORKBENCH_UI_URI);
+		workbenchRes.put("name", "DMN Workbench UI");
+		workbenchRes.put("mimeType", MCP_APP_MIME_TYPE);
+		workbenchRes.put("_meta", Map.of("ui", Map.of("prefersBorder", false)));
+		resources.add(workbenchRes);
+
+		for (Path f : scanWorkspaceModelFiles()) {
+			String rel = workspaceRoot.relativize(f).toString().replace('\\', '/');
+			Map<String, Object> res = new LinkedHashMap<>();
+			res.put("uri", "dmn://workspace/" + rel);
+			res.put("name", rel);
+			res.put("mimeType", rel.endsWith(".decision") ? "text/x-dmn-decision" : "application/xml");
+			resources.add(res);
 		}
 		return resources;
 	}
 
+	private String loadWorkbenchHtml() throws IOException {
+		String overridePath = System.getenv("DMN_MCP_APP_HTML");
+		if (overridePath != null && !overridePath.isBlank()) {
+			Path p = Path.of(overridePath);
+			if (Files.isRegularFile(p)) {
+				return Files.readString(p, StandardCharsets.UTF_8);
+			}
+		}
+		try (InputStream is = DmnMcpServer.class.getResourceAsStream(WORKBENCH_RESOURCE_PATH)) {
+			if (is == null) {
+				throw new IOException("Embedded DMN Workbench HTML resource not found: " + WORKBENCH_RESOURCE_PATH);
+			}
+			return new String(is.readAllBytes(), StandardCharsets.UTF_8);
+		}
+	}
+
 	private void handleResourcesRead(Object id, Map<String, Object> params) throws IOException {
 		String uri = params == null ? null : stringArg(params, "uri");
+		if (WORKBENCH_UI_URI.equals(uri)) {
+			Map<String, Object> entry = new LinkedHashMap<>();
+			entry.put("uri", WORKBENCH_UI_URI);
+			entry.put("mimeType", MCP_APP_MIME_TYPE);
+			entry.put("text", loadWorkbenchHtml());
+			entry.put("_meta", Map.of("ui", Map.of("prefersBorder", false)));
+			sendResult(id, Map.of("contents", List.of(entry)));
+			return;
+		}
 		if (uri == null || !uri.startsWith("dmn://workspace/")) {
-			sendError(id, -32602, "Unsupported or missing resource URI (expected dmn://workspace/<relpath>)");
+			sendError(id, -32602,
+					"Unsupported or missing resource URI (expected ui://dmn/workbench.html or dmn://workspace/<relpath>)");
 			return;
 		}
 		String rel = uri.substring("dmn://workspace/".length());
@@ -706,9 +933,9 @@ public final class DmnMcpServer {
 										"Optional single decision name to evaluate (defaults to all decisions)")),
 						true, true),
 				toolSchema(TOOL_DRG_GRAPH,
-						"Return the read-only Decision Requirements Graph (JSON nodes/edges + Mermaid flowchart).",
-						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
-								prop("string", "Optional inline .decision source text")),
+						"Return the read-only Decision Requirements Graph (JSON nodes/edges + Mermaid flowchart) for a .decision or .dmn model.",
+						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
+								prop("string", "Optional inline .decision or .dmn source text")),
 						true, true),
 				toolSchema(TOOL_COMPILE_DMNIR,
 						"Compile a model to portable DMNIR v1.0 and return its canonical SHA-256 digest (optional workspace-sandboxed outPath when --allow-write is enabled).",
@@ -726,7 +953,32 @@ public final class DmnMcpServer {
 						"Synthesize minimal concrete input witnesses for decision-table rules and boundary conditions, verified via DmnRuntime, and emit runnable .decision test blocks.",
 						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
 								prop("string", "Optional inline .decision source text")),
-						true, true));
+						true, true),
+				toolSchema(TOOL_CONVERT_TO_DECISION,
+						"Convert a .dmn XML or .dmnir artifact into canonical .decision DSL source (returns DSL in-memory, or writes to workspace-sandboxed outPath when --allow-write is enabled).",
+						Map.of("path", prop("string", "Workspace-relative path to .dmn, .xml, or .dmnir file"),
+								"source", prop("string", "Optional inline DMN XML source text"), "outPath",
+								prop("string", "Optional workspace-relative output .decision file path")),
+						false, true),
+				toolSchema(TOOL_LIST_MODELS,
+						"List .decision and .dmn models in the workspace (skipping build/cache directories).", Map.of(),
+						true, true),
+				workbenchToolSchema());
+	}
+
+	private static Map<String, Object> workbenchToolSchema() {
+		Map<String, Object> tool = toolSchema(TOOL_WORKBENCH,
+				"Open the interactive DMN Workbench MCP App (DRG graph viewer, live evaluator, diagnostics, inline tests, and .dmn-to-.decision converter).",
+				Map.of("path", prop("string", "Optional workspace-relative path to a .decision or .dmn model")), true,
+				true);
+		tool.put("title", "DMN Workbench");
+		Map<String, Object> meta = new LinkedHashMap<>();
+		meta.put("ui", Map.of("resourceUri", WORKBENCH_UI_URI));
+		meta.put("com.google.antigravity/ui",
+				Map.of("entrypoints", List.of(Map.of("type", "aux_pane", "title", "DMN Workbench"),
+						Map.of("type", "global", "title", "DMN Workbench"))));
+		tool.put("_meta", meta);
+		return tool;
 	}
 
 	private static Map<String, Object> toolSchema(String name, String description, Map<String, Object> properties,

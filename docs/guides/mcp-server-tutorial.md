@@ -1,0 +1,145 @@
+# MCP Server & DMN Workbench App — Step-by-Step Tutorial
+
+The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context Protocol (MCP)** stdio server inside `dmn-lsp-*-server.jar` (`--mcp`), complete with 11 compiler-backed tools, workspace resources, authoring prompts, and an interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
+
+---
+
+## Prerequisites
+
+- **Java 25+**
+- Built `dmn-lsp-*-server.jar` (or build it from source):
+  ```bash
+  mvn -pl dmn-lsp -am package -DskipTests
+  ```
+  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.4.0-server.jar`.
+
+---
+
+## Step 1: Understand the Security & Sandboxing Model
+
+`DmnMcpServer` is designed to be safe by default when connected to AI agents:
+
+- **Workspace containment:** Every file read and write is canonicalized and strictly confined to `--workspace <dir>`. Path traversal (`..`) or symlinks escaping the workspace are rejected with `SANDBOX_VIOLATION`.
+- **Read-only by default:** Without `--allow-write`, tools like `dmn_compile_dmnir`, `dmn_export_dmn_xml`, and `dmn_convert_to_decision` run completely in-memory and refuse to write to disk.
+- **Opt-in writes:** Pass `--allow-write` only when you want the agent to write compiled `.dmnir`, exported `.dmn` XML, or converted `.decision` files inside `--workspace`.
+
+---
+
+## Step 2: Connect the MCP Server to Your AI Client
+
+### Option A: Antigravity (Plugin with Interactive DMN Workbench MCP App)
+
+Antigravity automatically discovers plugins placed under `~/.gemini/config/plugins/<name>/` and renders the embedded `ui://dmn/workbench.html` MCP App inline in chat, in the side pane (`+` menu -> **DMN Workbench**), and full-page in the sidebar.
+
+1. Copy the template directory `editors/mcp-app/plugin-template/` to `~/.gemini/config/plugins/dmn-workbench/`:
+   ```powershell
+   # Windows PowerShell
+   Copy-Item -Recurse editors\mcp-app\plugin-template "$env:USERPROFILE\.gemini\config\plugins\dmn-workbench"
+   ```
+   ```bash
+   # macOS / Linux
+   cp -r editors/mcp-app/plugin-template ~/.gemini/config/plugins/dmn-workbench
+   ```
+2. Edit `~/.gemini/config/plugins/dmn-workbench/mcp_config.json` with your absolute paths:
+   ```json
+   {
+     "mcpServers": {
+       "dmn": {
+         "command": "java",
+         "args": [
+           "-jar",
+           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.4.0-server.jar",
+           "--mcp",
+           "--workspace",
+           "C:/00-finmsg.io/dmn-compiler-toolkit"
+         ]
+       }
+     }
+   }
+   ```
+   *(Add `"--allow-write"` to `args` if you want tools to write output files into your workspace.)*
+3. Ask Antigravity to **"Open the DMN Workbench"** (calls `dmn_workbench`), or open **DMN Workbench** directly from the side pane `+` menu!
+
+### Option B: Claude Desktop / Cursor / VS Code MCP Settings
+
+Add the same stdio command to your client's `mcpServers` JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "dmn-compiler-toolkit": {
+      "command": "java",
+      "args": [
+        "-jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.4.0-server.jar",
+        "--mcp",
+        "--workspace",
+        "/ABSOLUTE/PATH/TO/YOUR/DMN/WORKSPACE"
+      ]
+    }
+  }
+}
+```
+
+---
+
+## Step 3: Explore All 11 MCP Tools
+
+Once connected, your AI agent (and the DMN Workbench MCP App) has access to:
+
+| Tool | Purpose | Works on |
+| --- | --- | --- |
+| `dmn_workbench` | Opens the interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`) | `.decision`, `.dmn` |
+| `dmn_list_models` | Lists workspace `.decision` and `.dmn` files (skipping `target/`, `node_modules/`, `site/`, `.git/`) | Workspace |
+| `dmn_check` | Validates syntax, cross-file imports, types, and embedded FEEL | `.decision`, `.dmn` |
+| `dmn_evaluate` | Evaluates a model against ad-hoc JSON inputs and returns decision outputs | `.decision`, `.dmn` |
+| `dmn_drg_graph` | Returns the Decision Requirements Graph (JSON nodes/edges + Mermaid diagram) | `.decision`, `.dmn` |
+| `dmn_format` | Formats a `.decision` file with the comment-preserving canonical formatter | `.decision` |
+| `dmn_test` | Executes inline `test "..." { given ... expect ... }` blocks | `.decision` |
+| `dmn_synthesize_scenarios` | Synthesizes concrete input witnesses for decision-table rules and emits runnable `test` blocks | `.decision` |
+| `dmn_convert_to_decision` | Converts `.dmn` XML or `.dmnir` into canonical `.decision` DSL | `.dmn`, `.xml`, `.dmnir` |
+| `dmn_compile_dmnir` | Compiles a model to portable DMNIR `v1.0` and returns its canonical SHA-256 digest | `.decision`, `.dmn` |
+| `dmn_export_dmn_xml` | Exports a model to standards-conforming DMN `1.6` / `1.5` / `1.3` XML | `.decision`, `.dmn` |
+
+### Example Prompts to Try With Your AI Agent
+
+- *"List the DMN models in this workspace and open the DMN Workbench on `examples/benchmark-models/big-ch11-loan-origination.dmn`."*
+- *"Evaluate `examples/benchmark-models/small-traffic-violation.dmn` with `Speed = 85` and `SpeedLimit = 50`."*
+- *"Convert `examples/benchmark-models/small-traffic-violation.dmn` into `.decision` DSL and synthesize boundary test scenarios."*
+- *"Check `examples/pattern-catalog/tiered-fee-schedule.decision` for diagnostics and run its inline tests."*
+
+---
+
+## Step 4: Verify the MCP Server Over Stdio (CLI Smoke Test)
+
+You can test the exact JSON-RPC 2.0 stdio protocol directly from your terminal using the included Node.js smoke harness:
+
+```bash
+node tools/test_mcp_stdio.mjs
+```
+
+It starts `dmn-lsp-1.4.0-server.jar --mcp`, verifies `initialize`, `tools/list` (all 11 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
+
+---
+
+## Step 5: Customizing the DMN Workbench MCP App UI
+
+The interactive UI is built with `@modelcontextprotocol/ext-apps` and bundled into a single CSP-safe HTML file using `esbuild`:
+
+```bash
+cd editors/mcp-app
+npm install
+npm run build
+```
+
+This writes `editors/mcp-app/dist/workbench.html` and copies it into `dmn-lsp/src/main/resources/io/finmsg/dmn/lsp/workbench.html`.
+
+**Fast iteration without rebuilding the JAR:** set the `DMN_MCP_APP_HTML` environment variable to `editors/mcp-app/dist/workbench.html` in your `mcp_config.json`; reopening the view immediately picks up your latest UI bundle.
+
+---
+
+## Related Documentation
+
+- [LSP, VS Code Extension & MCP Server Guide](lsp-and-vscode-guide.md)
+- [VS Code Plugin Tutorial](vscode-plugin-tutorial.md)
+- [ADR-0024 — Pure-Java LSP, VS Code Extension & Bounded MCP](../architecture/adr/adr-0024-lsp-and-bounded-mcp-integration.md)
