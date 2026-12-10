@@ -123,7 +123,7 @@ This produces `dmn-compiler/target/dmn-compiler-<version>-cli.jar` without modif
 ### CLI commands
 
 ```bash
-CLI="dmn-compiler/target/dmn-compiler-1.4.0-cli.jar"
+CLI="dmn-compiler/target/dmn-compiler-1.5.0-cli.jar"
 
 # 1. Parse, resolve imports, and compile
 java -jar "$CLI" check dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision

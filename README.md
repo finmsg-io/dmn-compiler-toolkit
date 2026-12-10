@@ -165,7 +165,7 @@ Example dependency:
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 

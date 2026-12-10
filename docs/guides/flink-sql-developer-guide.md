@@ -39,12 +39,12 @@ Key properties:
     <dependency>
         <groupId>io.finmsg.dmn</groupId>
         <artifactId>dmn-compiler</artifactId>
-        <version>1.4.0</version>
+        <version>1.5.0</version>
     </dependency>
     <dependency>
         <groupId>io.finmsg.dmn</groupId>
         <artifactId>dmn-generator-flinksql</artifactId>
-        <version>1.4.0</version>
+        <version>1.5.0</version>
     </dependency>
 
     <!-- Provided by your Flink 2.3.1 cluster at runtime; add planner/runtime/clients for local execution -->

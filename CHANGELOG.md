@@ -9,15 +9,31 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-10
+
 ### Added
 
-- **Self-Describing WebAssembly (`wasm32-unknown-unknown`) & Browser Playground:**
-  - Added `dmn_schema_json()` C-ABI export and `engine.schema()` host API in `dmn-generator-rust --target wasm`, alongside static `dmn_schema.json` and a zero-dependency interactive `index.html` runner.
-  - Added pre-compiled Small (`small-traffic-violation.wasm`), Medium (`medium-abigone.wasm`), and Big (`big-ch11-loan-origination.wasm`) benchmark showcase binaries built by `tools/build_wasm_playground.py`, powering both the standalone `examples/wasm-browser-playground/` app and the embedded MkDocs [Live WebAssembly Playground](docs/playground.md).
+- **WebAssembly Backend (`wasm32-unknown-unknown`) & Live Browser Playground (`R15-03`, `IDEA-010`):**
+  - Added `--target wasm` to `dmn-generator-rust` compiling portable DMNIR `v1.0` artifacts into standalone, zero-dependency `.wasm` binaries (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`, `dmn_schema_json`) with exact IEEE-754 `DECIMAL128` arithmetic, static `dmn_schema.json`, `dmn_wasm_host.mjs` (`loadDmnWasm` -> `{ instance, schema(), evaluate() }`), and an auto-generated `index.html` browser runner.
+  - Added pre-compiled Small (`small-traffic-violation.wasm`), Medium (`medium-abigone.wasm`), and Big (`big-ch11-loan-origination.wasm`) benchmark showcase binaries (`tools/build_wasm_playground.py`), powering both `examples/wasm-browser-playground/` and the embedded MkDocs [Live WebAssembly Playground](docs/playground.md).
   - Added Playwright Chromium E2E verification (`tools/wasm-browser-e2e/`) wired into `.github/workflows/rust-ci.yml` and a step-by-step [WebAssembly Browser Tutorial](docs/guides/wasm-browser-tutorial.md).
-- **Bounded MCP Server Upgrades & Interactive DMN Workbench MCP App:**
-  - Extended `DmnMcpServer` (`dmn-lsp --mcp`) to 11 tools with `.dmn` XML support in `dmn_drg_graph` and `dmn_synthesize_scenarios`, new `dmn_convert_to_decision`, `dmn_list_models`, and `dmn_workbench` tools, and pruned workspace resource scanning (~230x faster `resources/list`).
-  - Added the single-file **DMN Workbench MCP App** (`ui://dmn/workbench.html`, MIME `text/html;profile=mcp-app`) under `editors/mcp-app/` built with `@modelcontextprotocol/ext-apps` (interactive layered SVG DRG viewer, live evaluator, diagnostics/tests, and `.dmn` -> `.decision` converter), plus `tools/test_mcp_stdio.mjs` wired into `.github/workflows/ci.yml` and the [MCP Server & Workbench Tutorial](docs/guides/mcp-server-tutorial.md).
+- **Bounded MCP Server (`dmn-lsp --mcp`) & Interactive DMN Workbench MCP App (`R15-01`, `IDEA-014`):**
+  - Shipped pure-Java, zero-dependency, workspace-sandboxed MCP stdio server inside `dmn-lsp-1.5.0-server.jar` exposing 11 tools (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_workbench`), fast pruned `resources/list`, and authoring prompts.
+  - Added full `.dmn` XML support in `dmn_drg_graph` and `dmn_synthesize_scenarios`, plus the single-file **DMN Workbench MCP App** (`ui://dmn/workbench.html`, MIME `text/html;profile=mcp-app`) under `editors/mcp-app/` built with `@modelcontextprotocol/ext-apps` (interactive layered SVG DRG viewer, live evaluator, diagnostics/tests, and `.dmn` -> `.decision` converter).
+  - Added live stdio JSON-RPC harness (`tools/test_mcp_stdio.mjs`) wired into `.github/workflows/ci.yml` and the [MCP Server & Workbench Tutorial](docs/guides/mcp-server-tutorial.md).
+- **Apache Flink SQL Native Backend (`dmn-generator-flinksql`):**
+  - Added 100% native OMG DMN TCK Apache Flink SQL generator (`3,437 / 3,437`), pure-CTE 3-tier throughput & plan benchmarks (zero hash-shuffle `HashEx=0` via algebraic `FLATTEN` unwrapping), and the [Apache Flink SQL Developer Guide](docs/guides/flink-sql-developer-guide.md).
+- **Decision Scenario Synthesizer (`R15-02`, `IDEA-005`):**
+  - Added `DmnScenarioSynthesizer`, `dmnc synthesize` CLI subcommand, and `dmn_synthesize_scenarios` MCP tool generating concrete `DmnRuntime`-verified boundary test witnesses and runnable `.decision` test blocks.
+- **GraalVM Native Image gRPC Sidecar (`R15-04b`):**
+  - Added `dmn-grpc-native` GraalVM Native Image sidecar packaging and CI verification.
+- **VS Code Extension, `.dmn`/`.dmnir` -> `.decision` Converter & Pattern Catalog (`R15-05`):**
+  - Added `DmnDslEmitter` and `dmn.convertToDecision` command converting `.dmn` XML and `.dmnir` into canonical `.decision` DSL, multiline `test` expressions, hyphenated FEEL parameters, editor-title Run button, build/install scripts (`scripts/install-vscode-plugin.sh`, `scripts/install-vscode-plugin.ps1`), [VS Code Plugin Tutorial](docs/guides/vscode-plugin-tutorial.md), and automated `.vsix` GitHub Release upload in `.github/workflows/publish-release.yml`.
+  - Expanded composable `.decision` pattern catalog (`examples/pattern-catalog/`) and library usage examples (`examples/library-usage/`).
+
+### Changed
+
+- Release reactor, `dmn-generator-rust`, and `editors/vscode` version bumped to `1.5.0`.
 
 ## [1.4.0] — 2026-12-06
 

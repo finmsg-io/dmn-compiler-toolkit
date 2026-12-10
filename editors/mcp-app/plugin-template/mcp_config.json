@@ -4,7 +4,7 @@
       "command": "java",
       "args": [
         "-jar",
-        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.4.0-server.jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.0-server.jar",
         "--mcp",
         "--workspace",
         "/ABSOLUTE/PATH/TO/YOUR/WORKSPACE"

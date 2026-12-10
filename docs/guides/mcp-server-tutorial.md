@@ -11,7 +11,7 @@ The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context 
   ```bash
   mvn -pl dmn-lsp -am package -DskipTests
   ```
-  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.4.0-server.jar`.
+  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.5.0-server.jar`.
 
 ---
 
@@ -48,7 +48,7 @@ Antigravity automatically discovers plugins placed under `~/.gemini/config/plugi
          "command": "java",
          "args": [
            "-jar",
-           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.4.0-server.jar",
+           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.5.0-server.jar",
            "--mcp",
            "--workspace",
            "C:/00-finmsg.io/dmn-compiler-toolkit"
@@ -71,7 +71,7 @@ Add the same stdio command to your client's `mcpServers` JSON configuration:
       "command": "java",
       "args": [
         "-jar",
-        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.4.0-server.jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.0-server.jar",
         "--mcp",
         "--workspace",
         "/ABSOLUTE/PATH/TO/YOUR/DMN/WORKSPACE"
@@ -118,7 +118,7 @@ You can test the exact JSON-RPC 2.0 stdio protocol directly from your terminal u
 node tools/test_mcp_stdio.mjs
 ```
 
-It starts `dmn-lsp-1.4.0-server.jar --mcp`, verifies `initialize`, `tools/list` (all 11 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
+It starts `dmn-lsp-1.5.0-server.jar --mcp`, verifies `initialize`, `tools/list` (all 11 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
 
 ---
 

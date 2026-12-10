@@ -1,6 +1,6 @@
 [package]
 name = "dmn-generator-rust"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Standalone zero-JVM Rust code generator and canonical-wire SHA-256 verifier for portable DMNIR v1.0 artifacts"

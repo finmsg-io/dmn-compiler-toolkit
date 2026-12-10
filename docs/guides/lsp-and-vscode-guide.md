@@ -116,7 +116,7 @@ The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Con
       "args": [
         "-Xmx256m",
         "-jar",
-        "/path/to/dmn-lsp-1.4.0-server.jar",
+        "/path/to/dmn-lsp-1.5.0-server.jar",
         "--mcp",
         "--workspace",
         "/path/to/your/decision-repo"

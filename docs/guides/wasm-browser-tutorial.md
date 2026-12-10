@@ -22,7 +22,7 @@ This tutorial walks you end-to-end from a DMN model (`.decision` or `.dmn`) to a
 Pick any `.decision` or `.dmn` model — for example, the Small Traffic Violation benchmark model:
 
 ```bash
-java -jar dmn-compiler/target/dmn-compiler-1.4.0-cli.jar compile \
+java -jar dmn-compiler/target/dmn-compiler-1.5.0-cli.jar compile \
   examples/benchmark-models/small-traffic-violation.dmn \
   --out tmp/traffic-violation.dmnir
 ```

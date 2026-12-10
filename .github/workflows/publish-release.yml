@@ -186,6 +186,15 @@ jobs:
           echo "Central did not confirm PUBLISHED within the polling window" >&2
           exit 1
 
+      - name: Set up Node.js for VS Code VSIX packaging
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Package VS Code extension (.vsix)
+        shell: bash
+        run: bash scripts/install-vscode-plugin.sh --skip-maven-build --skip-install
+
       - name: Create or update GitHub Release
         shell: bash
         env:
@@ -198,7 +207,8 @@ jobs:
           ASSETS=("$RUNNER_TEMP/checksums.sha256")
           for candidate in \
             "dmn-compiler/target/dmn-compiler-${VERSION}-cli.jar" \
-            "dmn-lsp/target/dmn-lsp-${VERSION}-server.jar"; do
+            "dmn-lsp/target/dmn-lsp-${VERSION}-server.jar" \
+            "editors/vscode/dmn-decision-dsl-${VERSION}.vsix"; do
             if [ -f "$candidate" ]; then
               ASSETS+=("$candidate")
             fi

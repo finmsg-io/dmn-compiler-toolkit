@@ -29,7 +29,7 @@ rustup target add wasm32-unknown-unknown
 
 ```bash
 # Using the runnable CLI JAR (or native dmnc binary)
-java -jar dmn-compiler/target/dmn-compiler-1.4.0-cli.jar compile \
+java -jar dmn-compiler/target/dmn-compiler-1.5.0-cli.jar compile \
   examples/pattern-catalog/tiered-fee-schedule.decision \
   --out build/tiered-fee-schedule.dmnir
 ```
