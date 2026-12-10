@@ -10,6 +10,11 @@ on:
         description: Existing SemVer tag to retry after a pre-publication failure
         required: true
         type: string
+      skip_maven_deploy:
+        description: Skip Maven Central upload and only package & publish the GitHub Release (use when Central is already PUBLISHING/PUBLISHED)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -139,6 +144,7 @@ jobs:
         run: mvn --version
 
       - name: Import GPG key
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_maven_deploy }}
         uses: crazy-max/ghaction-import-gpg@v6
         with:
           gpg_private_key: ${{ secrets.MAVEN_GPG_KEY }}
@@ -152,6 +158,7 @@ jobs:
 
       - name: Publish immutable Maven artifacts to Central Portal
         id: upload
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_maven_deploy }}
         shell: bash
         run: |
           mvn --batch-mode -Prelease -Dgpg.skip=false -DskipTests deploy | tee "$RUNNER_TEMP/central-upload.log"
@@ -166,11 +173,17 @@ jobs:
               output.write("deployment_id=" + str(uuid.UUID(matches[0])) + "\n")
           PY
 
-      - name: Require completed Central publication
+      - name: Build release JARs for GitHub Release (when Maven Central deploy is skipped)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_maven_deploy }}
+        shell: bash
+        run: mvn --batch-mode -DskipTests package
+
+      - name: Require validated Central publication (PUBLISHING or PUBLISHED)
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_maven_deploy }}
         shell: bash
         env:
           CENTRAL_DEPLOYMENT_ID: ${{ steps.upload.outputs.deployment_id }}
-          CENTRAL_REQUIRE_PUBLISHED: "true"
+          CENTRAL_ACCEPT_PUBLISHING: "true"
           RELEASE_TOOLING_REVISION: ${{ github.workflow_sha }}
         run: |
           git show "$RELEASE_TOOLING_REVISION:tools/central_status.py" > "$RUNNER_TEMP/central_status.py"
@@ -183,7 +196,7 @@ jobs:
             if [ "$result" -ne 3 ]; then exit "$result"; fi
             sleep 30
           done
-          echo "Central did not confirm PUBLISHED within the polling window" >&2
+          echo "Central did not reach PUBLISHING or PUBLISHED within the polling window" >&2
           exit 1
 
       - name: Set up Node.js for VS Code VSIX packaging

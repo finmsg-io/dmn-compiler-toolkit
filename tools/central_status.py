@@ -72,9 +72,14 @@ def main():
     for value in [token, username, password]:
         output = output.replace(value, "<redacted>")
     print(output)
-    if data.get("deploymentState") == "FAILED":
+    state = data.get("deploymentState")
+    if state == "FAILED":
         return 1
-    if os.environ.get("CENTRAL_REQUIRE_PUBLISHED") == "true" and data.get("deploymentState") != "PUBLISHED":
+    if os.environ.get("CENTRAL_ACCEPT_PUBLISHING") == "true":
+        if state not in ("PUBLISHING", "PUBLISHED"):
+            return 3
+        return 0
+    if os.environ.get("CENTRAL_REQUIRE_PUBLISHED") == "true" and state != "PUBLISHED":
         return 3
     return 0
 
