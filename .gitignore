@@ -17,3 +17,9 @@ __pycache__/
 
 # Internal Ideation & Research
 docs/ideation/
+
+# Playwright E2E dependencies and reports
+tools/wasm-browser-e2e/node_modules/
+tools/wasm-browser-e2e/test-results/
+tools/wasm-browser-e2e/playwright-report/
+tools/wasm-browser-e2e/debug.log

@@ -1,11 +1,230 @@
 //! Zero-dependency WebAssembly (`wasm32-unknown-unknown` / WASI) ABI emitter
 //! for generated Rust DMN crates (`R15-03` / `IDEA-010`).
 
-use crate::proto::DmnIrArtifact;
+use crate::proto::{
+    DmnIrArtifact, DmnIrCollectionDefinition, DmnIrRecordDefinition, DmnIrScalarType,
+    DmnIrTypeReference, DmnIrVariable, dmn_ir_type_reference,
+};
+use std::collections::BTreeMap;
+
+fn push_json_str(out: &mut String, s: &str) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+fn scalar_kind_name(raw: i32) -> &'static str {
+    match DmnIrScalarType::try_from(raw).unwrap_or(DmnIrScalarType::ScalarTypeUnspecified) {
+        DmnIrScalarType::ScalarTypeBoolean => "boolean",
+        DmnIrScalarType::ScalarTypeNumber => "number",
+        DmnIrScalarType::ScalarTypeString => "string",
+        DmnIrScalarType::ScalarTypeDate => "date",
+        DmnIrScalarType::ScalarTypeTime => "time",
+        DmnIrScalarType::ScalarTypeDateTime => "dateTime",
+        DmnIrScalarType::ScalarTypeDuration => "duration",
+        DmnIrScalarType::ScalarTypeNull => "null",
+        DmnIrScalarType::ScalarTypeUnspecified => "any",
+    }
+}
+
+struct SchemaIndex<'a> {
+    records: BTreeMap<(&'a str, &'a str), &'a DmnIrRecordDefinition>,
+    collections: BTreeMap<(&'a str, &'a str), &'a DmnIrCollectionDefinition>,
+}
+
+impl<'a> SchemaIndex<'a> {
+    fn from_artifact(artifact: &'a DmnIrArtifact) -> Self {
+        let mut records = BTreeMap::new();
+        let mut collections = BTreeMap::new();
+        for model in &artifact.models {
+            let ns = model.namespace.as_str();
+            for rec in &model.record_definitions {
+                if let Some(id) = &rec.identity {
+                    records.insert((ns, id.id.as_str()), rec);
+                }
+            }
+            for col in &model.collection_definitions {
+                if let Some(id) = &col.identity {
+                    collections.insert((ns, id.id.as_str()), col);
+                }
+            }
+        }
+        Self {
+            records,
+            collections,
+        }
+    }
+
+    fn write_record(&self, out: &mut String, ns: &str, id: &str, depth: usize) {
+        if depth > 12 {
+            out.push_str("{\"kind\":\"record\",\"fields\":[]}");
+            return;
+        }
+        let Some(rec) = self.records.get(&(ns, id)) else {
+            out.push_str("{\"kind\":\"record\",\"fields\":[]}");
+            return;
+        };
+        out.push_str("{\"kind\":\"record\"");
+        if let Some(ident) = &rec.identity
+            && !ident.name.is_empty()
+        {
+            out.push_str(",\"name\":");
+            push_json_str(out, &ident.name);
+        }
+        out.push_str(",\"fields\":[");
+        for (i, field) in rec.fields.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"name\":");
+            push_json_str(out, &field.name);
+            out.push_str(",\"type\":");
+            self.write_type_ref(out, field.r#type.as_ref(), depth + 1);
+            out.push('}');
+        }
+        out.push_str("]}");
+    }
+
+    fn write_collection(&self, out: &mut String, ns: &str, id: &str, depth: usize) {
+        if depth > 12 {
+            out.push_str("{\"kind\":\"list\",\"elementType\":{\"kind\":\"any\"}}");
+            return;
+        }
+        let Some(col) = self.collections.get(&(ns, id)) else {
+            out.push_str("{\"kind\":\"list\",\"elementType\":{\"kind\":\"any\"}}");
+            return;
+        };
+        out.push_str("{\"kind\":\"list\"");
+        if let Some(ident) = &col.identity
+            && !ident.name.is_empty()
+        {
+            out.push_str(",\"name\":");
+            push_json_str(out, &ident.name);
+        }
+        out.push_str(",\"elementType\":");
+        if let Some(r) = &col.record_type {
+            self.write_record(out, &r.model_namespace, &r.element_id, depth + 1);
+        } else if let Some(c) = &col.collection_type {
+            self.write_collection(out, &c.model_namespace, &c.element_id, depth + 1);
+        } else {
+            out.push_str("{\"kind\":");
+            push_json_str(out, scalar_kind_name(col.element_type));
+            out.push('}');
+        }
+        out.push('}');
+    }
+
+    fn write_type_ref(&self, out: &mut String, tr: Option<&DmnIrTypeReference>, depth: usize) {
+        match tr.and_then(|t| t.kind.as_ref()) {
+            Some(dmn_ir_type_reference::Kind::ScalarType(s)) => {
+                out.push_str("{\"kind\":");
+                push_json_str(out, scalar_kind_name(*s));
+                out.push('}');
+            }
+            Some(dmn_ir_type_reference::Kind::RecordType(r)) => {
+                self.write_record(out, &r.model_namespace, &r.element_id, depth);
+            }
+            Some(dmn_ir_type_reference::Kind::CollectionType(c)) => {
+                self.write_collection(out, &c.model_namespace, &c.element_id, depth);
+            }
+            None => out.push_str("{\"kind\":\"any\"}"),
+        }
+    }
+
+    fn write_variable_type(&self, out: &mut String, var: Option<&DmnIrVariable>) {
+        let Some(var) = var else {
+            out.push_str("{\"kind\":\"any\"}");
+            return;
+        };
+        if let Some(r) = &var.record_type {
+            self.write_record(out, &r.model_namespace, &r.element_id, 0);
+        } else if let Some(c) = &var.collection_type {
+            self.write_collection(out, &c.model_namespace, &c.element_id, 0);
+        } else {
+            out.push_str("{\"kind\":");
+            push_json_str(out, scalar_kind_name(var.r#type));
+            out.push('}');
+        }
+    }
+}
+
+/// Builds a self-describing JSON schema for the root DMN model (inputs, types, decisions).
+pub fn build_schema_json(artifact: &DmnIrArtifact) -> String {
+    let idx = SchemaIndex::from_artifact(artifact);
+    let root_ns = &artifact.root_model_namespace;
+    let root = artifact.models.iter().find(|m| m.namespace == *root_ns);
+
+    let mut out = String::new();
+    out.push_str("{\"model\":{\"name\":");
+    let model_name = root
+        .and_then(|m| m.identity.as_ref())
+        .map(|i| i.name.as_str())
+        .unwrap_or("DMN Model");
+    let model_id = root
+        .and_then(|m| m.identity.as_ref())
+        .map(|i| i.id.as_str())
+        .unwrap_or("");
+    push_json_str(&mut out, model_name);
+    out.push_str(",\"id\":");
+    push_json_str(&mut out, model_id);
+    out.push_str(",\"namespace\":");
+    push_json_str(&mut out, root_ns);
+    out.push_str("},\"inputs\":[");
+
+    if let Some(model) = root {
+        let mut first = true;
+        for inp in &model.inputs {
+            if let Some(id) = &inp.identity {
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                out.push_str("{\"name\":");
+                push_json_str(&mut out, &id.name);
+                out.push_str(",\"id\":");
+                push_json_str(&mut out, &id.id);
+                out.push_str(",\"type\":");
+                idx.write_variable_type(&mut out, inp.variable.as_ref());
+                out.push('}');
+            }
+        }
+        out.push_str("],\"decisions\":[");
+        let mut first_dec = true;
+        for dec in &model.decisions {
+            if let Some(id) = &dec.identity {
+                if !first_dec {
+                    out.push(',');
+                }
+                first_dec = false;
+                out.push_str("{\"name\":");
+                push_json_str(&mut out, &id.name);
+                out.push_str(",\"id\":");
+                push_json_str(&mut out, &id.id);
+                out.push_str(",\"type\":");
+                idx.write_variable_type(&mut out, dec.variable.as_ref());
+                out.push('}');
+            }
+        }
+        out.push_str("]}");
+    } else {
+        out.push_str("],\"decisions\":[]}");
+    }
+    out
+}
 
 /// Emits a zero-dependency `pub mod wasm_abi` exposing linear-memory C-ABI
-/// functions (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`) that accept and
-/// return UTF-8 JSON without requiring `serde` or `wasm-bindgen`.
+/// functions (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`, `dmn_schema_json`)
+/// that accept and return UTF-8 JSON without requiring `serde` or `wasm-bindgen`.
 pub fn emit_wasm_abi_module(artifact: &DmnIrArtifact) -> String {
     let root_ns = &artifact.root_model_namespace;
     let mut input_entries = String::new();
@@ -33,6 +252,8 @@ pub fn emit_wasm_abi_module(artifact: &DmnIrArtifact) -> String {
         }
     }
 
+    let schema_json = build_schema_json(artifact);
+
     let mut out = String::new();
     out.push_str("\n#[allow(dead_code, unused_variables, clippy::all)]\npub mod wasm_abi {\n");
     out.push_str("    use super::{evaluate, Coeff, Value};\n");
@@ -43,6 +264,7 @@ pub fn emit_wasm_abi_module(artifact: &DmnIrArtifact) -> String {
     out.push_str("    const ROOT_DECISIONS: &[(&str, &str, &str)] = &[\n");
     out.push_str(&decision_entries);
     out.push_str("    ];\n\n");
+    out.push_str(&format!("    const SCHEMA_JSON: &str = {schema_json:?};\n\n"));
     out.push_str(WASM_ABI_RUNTIME);
     out.push_str("}\n");
     out
@@ -52,25 +274,49 @@ pub fn emit_wasm_abi_module(artifact: &DmnIrArtifact) -> String {
 pub const WASM_HOST_MJS: &str = r#"// Minimal zero-dependency ES module host for FinMsg DMN WebAssembly (`--target wasm`).
 // Works in Node.js 18+, Deno, Bun, Cloudflare Workers, and modern browsers.
 
-export async function loadDmnWasm(wasmBytes) {
-  const { instance } = await WebAssembly.instantiate(wasmBytes, {});
-  const { memory, dmn_alloc, dmn_dealloc, dmn_eval_json } = instance.exports;
+export async function loadDmnWasm(wasmBytesOrModule) {
+  const instantiated = await WebAssembly.instantiate(wasmBytesOrModule, {});
+  const instance = instantiated.instance ?? instantiated;
+  const { memory, dmn_alloc, dmn_dealloc, dmn_eval_json, dmn_schema_json } = instance.exports;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8");
+  let cachedSchema;
+
+  function readPackedString(packed) {
+    const outPtr = Number(packed >> 32n);
+    const outLen = Number(packed & 0xffffffffn);
+    try {
+      return decoder.decode(new Uint8Array(memory.buffer, outPtr, outLen));
+    } finally {
+      dmn_dealloc(outPtr, outLen);
+    }
+  }
 
   return {
+    instance,
+    schema() {
+      if (cachedSchema !== undefined) {
+        return cachedSchema;
+      }
+      if (typeof dmn_schema_json !== "function") {
+        cachedSchema = null;
+        return null;
+      }
+      cachedSchema = JSON.parse(readPackedString(dmn_schema_json()));
+      return cachedSchema;
+    },
     evaluate(inputsObj) {
       const inBytes = encoder.encode(JSON.stringify(inputsObj ?? {}));
       const inPtr = dmn_alloc(inBytes.length);
-      new Uint8Array(memory.buffer, inPtr, inBytes.length).set(inBytes);
-      const packed = dmn_eval_json(inPtr, inBytes.length);
-      dmn_dealloc(inPtr, inBytes.length);
+      let packed;
+      try {
+        new Uint8Array(memory.buffer, inPtr, inBytes.length).set(inBytes);
+        packed = dmn_eval_json(inPtr, inBytes.length);
+      } finally {
+        dmn_dealloc(inPtr, inBytes.length);
+      }
 
-      const outPtr = Number(packed >> 32n);
-      const outLen = Number(packed & 0xffffffffn);
-      const outJson = decoder.decode(new Uint8Array(memory.buffer, outPtr, outLen));
-      dmn_dealloc(outPtr, outLen);
-
+      const outJson = readPackedString(packed);
       const parsed = JSON.parse(outJson);
       if (!parsed.ok) {
         throw new Error(parsed.error || "DMN Wasm evaluation failed");
@@ -79,6 +325,268 @@ export async function loadDmnWasm(wasmBytes) {
     }
   };
 }
+"#;
+
+/// Zero-dependency interactive browser UI emitted alongside `--target wasm` crates.
+pub const WASM_BROWSER_HTML: &str = r#"<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DMN WebAssembly Runner</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --err: #f87171; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 1.5rem; }
+    .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 1rem; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    button, .file-btn { background: #0284c7; color: #fff; border: 0; border-radius: 6px; padding: 0.5rem 0.9rem; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    button.secondary { background: #334155; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .tabs { display: flex; gap: 0.4rem; }
+    .tabs button.active { background: var(--accent); color: #0f172a; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.6rem; }
+    .field label { font-size: 0.85rem; color: var(--muted); }
+    .field input, textarea { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.45rem 0.6rem; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.9rem; }
+    textarea { width: 100%; min-height: 220px; resize: vertical; }
+    fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem; margin: 0 0 0.75rem; }
+    legend { font-size: 0.85rem; color: var(--accent); padding: 0 0.35rem; }
+    pre { margin: 0; background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; overflow: auto; font-size: 0.88rem; }
+    .stats { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+    .pill { background: #0f172a; border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.65rem; }
+    .drop { border: 1px dashed var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 0.85rem; color: var(--muted); }
+    .err { color: var(--err); }
+    .ok { color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="modelTitle">DMN WebAssembly Runner</h1>
+        <div id="modelMeta" class="meta">Zero-dependency WebAssembly execution in your browser</div>
+      </div>
+      <div class="row">
+        <label class="file-btn">Load .wasm<input id="wasmFile" type="file" accept=".wasm" hidden /></label>
+      </div>
+    </header>
+    <div id="dropZone" class="drop">Tip: Serve this folder over HTTP to auto-load <code>generated_dmn.wasm</code>, or drop any compiled DMN <code>.wasm</code> file here.</div>
+    <div class="stats">
+      <span class="pill" id="statStatus">Status: Loading...</span>
+      <span class="pill" id="statSize">Size: —</span>
+      <span class="pill" id="statLatency">Last eval: —</span>
+      <span class="pill" id="statBench">1,000x: —</span>
+    </div>
+    <div class="grid">
+      <section class="card">
+        <div class="row" style="justify-content: space-between;">
+          <strong>Inputs</strong>
+          <div class="tabs">
+            <button id="tabForm" class="secondary active" type="button">Form</button>
+            <button id="tabJson" class="secondary" type="button">Raw JSON</button>
+          </div>
+        </div>
+        <div id="formContainer"></div>
+        <textarea id="jsonInput" hidden>{}</textarea>
+        <div class="row">
+          <button id="btnEval" type="button" disabled>Evaluate</button>
+          <button id="btnBench" class="secondary" type="button" disabled>Run 1,000x Benchmark</button>
+        </div>
+      </section>
+      <section class="card">
+        <strong>Outputs</strong>
+        <pre id="outputPre">Load a .wasm module to evaluate.</pre>
+      </section>
+    </div>
+  </div>
+  <script type="module">
+    import { loadDmnWasm } from "./dmn_wasm_host.mjs";
+
+    let engine = null;
+    let schema = null;
+    let mode = "form";
+
+    const $ = (id) => document.getElementById(id);
+    const defaultForType = (t) => {
+      if (!t) return null;
+      if (t.kind === "number") return 0;
+      if (t.kind === "boolean") return false;
+      if (t.kind === "string") return "";
+      if (t.kind === "date") return "2026-01-01";
+      if (t.kind === "list") return [];
+      if (t.kind === "record") {
+        const obj = {};
+        for (const f of (t.fields || [])) obj[f.name] = defaultForType(f.type);
+        return obj;
+      }
+      return null;
+    };
+
+    function buildDefaultPayload(s) {
+      const obj = {};
+      for (const inp of (s?.inputs || [])) obj[inp.name] = defaultForType(inp.type);
+      return obj;
+    }
+
+    function renderFields(container, items, values, pathPrefix) {
+      for (const item of items) {
+        const path = pathPrefix ? `${pathPrefix}.${item.name}` : item.name;
+        const t = item.type || { kind: "any" };
+        if (t.kind === "record" && Array.isArray(t.fields) && t.fields.length) {
+          const fs = document.createElement("fieldset");
+          const lg = document.createElement("legend");
+          lg.textContent = item.name;
+          fs.appendChild(lg);
+          renderFields(fs, t.fields, (values && values[item.name]) || {}, path);
+          container.appendChild(fs);
+        } else {
+          const div = document.createElement("div");
+          div.className = "field";
+          const lbl = document.createElement("label");
+          lbl.textContent = `${item.name} (${t.kind})`;
+          div.appendChild(lbl);
+          const cur = values ? values[item.name] : defaultForType(t);
+          if (t.kind === "boolean") {
+            const inp = document.createElement("input");
+            inp.type = "checkbox";
+            inp.checked = Boolean(cur);
+            inp.dataset.path = path;
+            inp.dataset.kind = "boolean";
+            div.appendChild(inp);
+          } else {
+            const inp = document.createElement("input");
+            inp.type = t.kind === "number" ? "number" : "text";
+            inp.step = "any";
+            inp.value = cur === null || cur === undefined ? "" : (typeof cur === "object" ? JSON.stringify(cur) : String(cur));
+            inp.dataset.path = path;
+            inp.dataset.kind = t.kind;
+            div.appendChild(inp);
+          }
+          container.appendChild(div);
+        }
+      }
+    }
+
+    function readFormPayload() {
+      const root = {};
+      for (const el of $("formContainer").querySelectorAll("[data-path]")) {
+        const parts = el.dataset.path.split(".");
+        let cursor = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+          cursor[parts[i]] = cursor[parts[i]] || {};
+          cursor = cursor[parts[i]];
+        }
+        const key = parts[parts.length - 1];
+        const kind = el.dataset.kind;
+        if (kind === "boolean") cursor[key] = el.checked;
+        else if (kind === "number") cursor[key] = el.value === "" ? null : Number(el.value);
+        else if (kind === "list" || kind === "any") {
+          try { cursor[key] = JSON.parse(el.value); } catch { cursor[key] = el.value; }
+        } else cursor[key] = el.value;
+      }
+      return root;
+    }
+
+    function getPayload() {
+      return mode === "json" ? JSON.parse($("jsonInput").value) : readFormPayload();
+    }
+
+    async function initBytes(bytes, label) {
+      engine = await loadDmnWasm(bytes);
+      schema = engine.schema();
+      $("statSize").textContent = `Size: ${(bytes.byteLength / 1024).toFixed(1)} KB`;
+      $("statStatus").textContent = `Status: Ready (${label})`;
+      $("statStatus").className = "pill ok";
+      $("modelTitle").textContent = schema?.model?.name || label;
+      $("modelMeta").textContent = schema?.model?.namespace || "Standalone DMN WebAssembly";
+      const defaults = buildDefaultPayload(schema);
+      $("jsonInput").value = JSON.stringify(defaults, null, 2);
+      $("formContainer").innerHTML = "";
+      renderFields($("formContainer"), schema?.inputs || [], defaults, "");
+      $("btnEval").disabled = false;
+      $("btnBench").disabled = false;
+      runEval();
+    }
+
+    function runEval() {
+      if (!engine) return;
+      try {
+        const payload = getPayload();
+        const t0 = performance.now();
+        const out = engine.evaluate(payload);
+        const ms = performance.now() - t0;
+        $("statLatency").textContent = `Last eval: ${(ms * 1000).toFixed(1)} µs`;
+        $("outputPre").textContent = JSON.stringify(out, null, 2);
+      } catch (err) {
+        $("outputPre").textContent = `Error: ${err.message}`;
+      }
+    }
+
+    $("btnEval").addEventListener("click", runEval);
+    $("btnBench").addEventListener("click", () => {
+      if (!engine) return;
+      const payload = getPayload();
+      for (let i = 0; i < 50; i++) engine.evaluate(payload);
+      const t0 = performance.now();
+      for (let i = 0; i < 1000; i++) engine.evaluate(payload);
+      const ms = performance.now() - t0;
+      const ops = Math.round(1000 / (ms / 1000));
+      $("statBench").textContent = `1,000x: ${ms.toFixed(2)} ms (${ops.toLocaleString()} evals/s)`;
+    });
+
+    $("tabForm").addEventListener("click", () => {
+      mode = "form";
+      $("tabForm").classList.add("active");
+      $("tabJson").classList.remove("active");
+      $("formContainer").hidden = false;
+      $("jsonInput").hidden = true;
+      try {
+        const parsed = JSON.parse($("jsonInput").value);
+        $("formContainer").innerHTML = "";
+        renderFields($("formContainer"), schema?.inputs || [], parsed, "");
+      } catch {}
+    });
+    $("tabJson").addEventListener("click", () => {
+      mode = "json";
+      $("tabJson").classList.add("active");
+      $("tabForm").classList.remove("active");
+      $("jsonInput").value = JSON.stringify(readFormPayload(), null, 2);
+      $("formContainer").hidden = true;
+      $("jsonInput").hidden = false;
+    });
+
+    $("wasmFile").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (f) await initBytes(await f.arrayBuffer(), f.name);
+    });
+    $("dropZone").addEventListener("dragover", (e) => e.preventDefault());
+    $("dropZone").addEventListener("drop", async (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer?.files?.[0];
+      if (f) await initBytes(await f.arrayBuffer(), f.name);
+    });
+
+    for (const candidate of ["./generated_dmn.wasm", "./target/wasm32-unknown-unknown/release/generated_dmn.wasm"]) {
+      try {
+        const res = await fetch(candidate);
+        if (res.ok) {
+          await initBytes(await res.arrayBuffer(), candidate);
+          break;
+        }
+      } catch {}
+    }
+    if (!engine) {
+      $("statStatus").textContent = "Status: Select or drop a .wasm file";
+    }
+  </script>
+</body>
+</html>
 "#;
 
 const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
@@ -96,6 +604,24 @@ const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
                 let _ = Vec::from_raw_parts(ptr, 0, len.max(1));
             }
         }
+    }
+
+    /// Returns a packed `u64` (`(out_ptr << 32) | out_len`) pointing to a UTF-8 JSON
+    /// schema describing the root model, its inputs (with types), and its decisions.
+    /// Caller frees the returned buffer via `dmn_dealloc(out_ptr, out_len)`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn dmn_schema_json() -> u64 {
+        let bytes = SCHEMA_JSON.as_bytes();
+        let len = bytes.len();
+        let out_ptr = dmn_alloc(len);
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, len);
+        }
+        ((out_ptr as u64) << 32) | (len as u64)
+    }
+
+    pub fn schema_json_str() -> &'static str {
+        SCHEMA_JSON
     }
 
     /// Evaluates a UTF-8 JSON object of input name -> value, returning a packed

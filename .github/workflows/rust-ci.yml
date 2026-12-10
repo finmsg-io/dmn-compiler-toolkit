@@ -7,6 +7,9 @@ on:
       - "dmn-generator-rust/**"
       - "dmn-ir-protobuf/src/main/proto/**"
       - "dmn-ir-codec/src/test/resources/golden-vectors/**"
+      - "examples/wasm-browser-playground/**"
+      - "docs/assets/wasm/**"
+      - "tools/wasm-browser-e2e/**"
   pull_request:
     branches:
       - main
@@ -15,6 +18,9 @@ on:
       - "dmn-generator-rust/**"
       - "dmn-ir-protobuf/src/main/proto/**"
       - "dmn-ir-codec/src/test/resources/golden-vectors/**"
+      - "examples/wasm-browser-playground/**"
+      - "docs/assets/wasm/**"
+      - "tools/wasm-browser-e2e/**"
 
 permissions:
   contents: read
@@ -56,3 +62,32 @@ jobs:
             exit 1
           fi
           cargo test --locked --offline
+
+  wasm-browser-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/wasm-browser-e2e
+    steps:
+      - name: Check out browser playground and E2E suite
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            examples/wasm-browser-playground
+            tools/wasm-browser-e2e
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser WASM E2E tests
+        run: npm test

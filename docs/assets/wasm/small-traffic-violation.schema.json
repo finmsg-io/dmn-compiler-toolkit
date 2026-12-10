@@ -1,0 +1,1 @@
+{"model":{"name":"Traffic Violation Conformance","id":"traffic-violation","namespace":"urn:finmsg:benchmark:traffic-violation"},"inputs":[{"name":"Speed","id":"input-driver-speed","type":{"kind":"number"}},{"name":"SpeedLimit","id":"input-speed-limit","type":{"kind":"number"}}],"decisions":[{"name":"Violation Points","id":"decision-violation-pts","type":{"kind":"number"}}]}

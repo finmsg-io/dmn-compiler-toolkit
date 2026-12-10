@@ -1,0 +1,538 @@
+// Zero-dependency interactive DMN WebAssembly Playground widget.
+// Resolves dmn_wasm_host.mjs, manifest.json, and .wasm binaries relative to import.meta.url.
+import { loadDmnWasm } from "./dmn_wasm_host.mjs";
+
+const STYLES = `
+.dmn-pg {
+  --pg-bg: var(--md-default-bg-color, #0f172a);
+  --pg-surface: var(--md-code-bg-color, #1e293b);
+  --pg-border: rgba(148, 163, 184, 0.28);
+  --pg-text: var(--md-default-fg-color, #f8fafc);
+  --pg-muted: var(--md-default-fg-color--light, #94a3b8);
+  --pg-accent: var(--md-accent-fg-color, #0284c7);
+  --pg-accent-text: #ffffff;
+  --pg-ok: #16a34a;
+  --pg-err: #dc2626;
+  font-family: var(--md-text-font-family, system-ui, -apple-system, sans-serif);
+  color: var(--pg-text);
+  display: grid;
+  gap: 0.9rem;
+}
+.dmn-pg * { box-sizing: border-box; }
+.dmn-pg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.dmn-pg-group { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+.dmn-pg-btn {
+  appearance: none;
+  border: 1px solid var(--pg-border);
+  background: var(--pg-surface);
+  color: var(--pg-text);
+  border-radius: 7px;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dmn-pg-btn:hover:not(:disabled) { border-color: var(--pg-accent); }
+.dmn-pg-btn.primary {
+  background: var(--pg-accent);
+  border-color: var(--pg-accent);
+  color: var(--pg-accent-text);
+}
+.dmn-pg-btn.active {
+  background: var(--pg-accent);
+  border-color: var(--pg-accent);
+  color: var(--pg-accent-text);
+}
+.dmn-pg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dmn-pg-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--pg-muted);
+}
+.dmn-pg-drop {
+  border: 1px dashed var(--pg-border);
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.82rem;
+  color: var(--pg-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dmn-pg-drop.dragover { border-color: var(--pg-accent); }
+.dmn-pg-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.dmn-pg-pill {
+  background: var(--pg-surface);
+  border: 1px solid var(--pg-border);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  color: var(--pg-muted);
+}
+.dmn-pg-pill.ok { color: var(--pg-ok); border-color: rgba(22, 163, 74, 0.45); }
+.dmn-pg-pill.err { color: var(--pg-err); border-color: rgba(220, 38, 38, 0.45); }
+.dmn-pg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 0.9rem;
+}
+@media (max-width: 860px) { .dmn-pg-grid { grid-template-columns: 1fr; } }
+.dmn-pg-card {
+  background: var(--pg-surface);
+  border: 1px solid var(--pg-border);
+  border-radius: 10px;
+  padding: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.dmn-pg-form {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 440px;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+.dmn-pg-field { display: grid; gap: 0.22rem; }
+.dmn-pg-field.bool { display: flex; align-items: center; gap: 0.5rem; }
+.dmn-pg-field label { font-size: 0.82rem; color: var(--pg-muted); }
+.dmn-pg-field input[type="text"],
+.dmn-pg-field input[type="number"],
+.dmn-pg-textarea {
+  width: 100%;
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  border: 1px solid var(--pg-border);
+  border-radius: 6px;
+  padding: 0.42rem 0.58rem;
+  font-family: var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.85rem;
+}
+.dmn-pg-textarea { min-height: 260px; resize: vertical; }
+.dmn-pg-fieldset {
+  border: 1px solid var(--pg-border);
+  border-radius: 8px;
+  padding: 0.65rem;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.dmn-pg-fieldset legend {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pg-accent);
+  padding: 0 0.35rem;
+}
+.dmn-pg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+.dmn-pg-table th, .dmn-pg-table td {
+  text-align: left;
+  padding: 0.38rem 0.5rem;
+  border-bottom: 1px solid var(--pg-border);
+  vertical-align: top;
+}
+.dmn-pg-table th { color: var(--pg-muted); font-weight: 600; }
+.dmn-pg-table td code { font-size: 0.82rem; word-break: break-word; }
+.dmn-pg-pre {
+  margin: 0;
+  background: var(--pg-bg);
+  border: 1px solid var(--pg-border);
+  border-radius: 6px;
+  padding: 0.7rem;
+  overflow: auto;
+  max-height: 300px;
+  font-family: var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.82rem;
+}
+`;
+
+function defaultForType(t) {
+  if (!t) return null;
+  if (t.kind === "number") return 0;
+  if (t.kind === "boolean") return false;
+  if (t.kind === "string") return "";
+  if (t.kind === "date") return "2026-01-01";
+  if (t.kind === "list") return [];
+  if (t.kind === "record") {
+    const obj = {};
+    for (const f of t.fields || []) obj[f.name] = defaultForType(f.type);
+    return obj;
+  }
+  return null;
+}
+
+function buildDefaultPayload(schema) {
+  const obj = {};
+  for (const inp of schema?.inputs || []) {
+    obj[inp.name] = defaultForType(inp.type);
+  }
+  return obj;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+export async function mountDmnPlayground(rootEl, options = {}) {
+  if (!rootEl) throw new Error("mountDmnPlayground requires a root element");
+
+  if (!document.getElementById("dmn-wasm-playground-styles")) {
+    const style = document.createElement("style");
+    style.id = "dmn-wasm-playground-styles";
+    style.textContent = STYLES;
+    document.head.appendChild(style);
+  }
+
+  rootEl.innerHTML = `
+    <div class="dmn-pg" data-testid="dmn-playground">
+      <div class="dmn-pg-bar">
+        <div class="dmn-pg-group" data-testid="model-switcher"></div>
+        <div class="dmn-pg-group">
+          <label class="dmn-pg-btn" style="display:inline-flex;align-items:center;gap:0.35rem;">
+            Load custom .wasm
+            <input type="file" accept=".wasm" hidden data-testid="wasm-file-input" />
+          </label>
+        </div>
+      </div>
+      <p class="dmn-pg-desc" data-testid="model-description">Loading benchmark models...</p>
+      <div class="dmn-pg-drop" data-testid="drop-zone">
+        <span>Drag &amp; drop any <code>dmn-generator-rust --target wasm</code> binary here (also works as a <code>file://</code> fallback).</span>
+        <span data-testid="model-namespace"></span>
+      </div>
+      <div class="dmn-pg-stats">
+        <span class="dmn-pg-pill" data-testid="stat-status">Status: Initializing...</span>
+        <span class="dmn-pg-pill" data-testid="stat-size">Size: —</span>
+        <span class="dmn-pg-pill" data-testid="stat-schema">Schema: —</span>
+        <span class="dmn-pg-pill" data-testid="stat-latency">Last eval: —</span>
+        <span class="dmn-pg-pill" data-testid="stat-bench">1,000x: —</span>
+      </div>
+      <div class="dmn-pg-group" data-testid="preset-bar"></div>
+      <div class="dmn-pg-grid">
+        <section class="dmn-pg-card">
+          <div class="dmn-pg-bar">
+            <strong>Inputs</strong>
+            <div class="dmn-pg-group">
+              <button type="button" class="dmn-pg-btn active" data-testid="tab-form">Form</button>
+              <button type="button" class="dmn-pg-btn" data-testid="tab-json">Raw JSON</button>
+            </div>
+          </div>
+          <div class="dmn-pg-form" data-testid="form-container"></div>
+          <textarea class="dmn-pg-textarea" data-testid="json-input" hidden>{}</textarea>
+          <div class="dmn-pg-group">
+            <button type="button" class="dmn-pg-btn primary" data-testid="btn-eval" disabled>Evaluate</button>
+            <button type="button" class="dmn-pg-btn" data-testid="btn-bench" disabled>Run 1,000x Benchmark</button>
+          </div>
+        </section>
+        <section class="dmn-pg-card">
+          <div class="dmn-pg-bar">
+            <strong>Decision Outputs</strong>
+            <span style="font-size:0.78rem;color:var(--pg-muted);">Exact IEEE-754 DECIMAL128</span>
+          </div>
+          <div style="overflow:auto;max-height:220px;">
+            <table class="dmn-pg-table" data-testid="output-table">
+              <thead><tr><th>Decision</th><th>Value</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <pre class="dmn-pg-pre" data-testid="output-json">Load a .wasm module to evaluate.</pre>
+        </section>
+      </div>
+    </div>
+  `;
+
+  const q = (testId) => rootEl.querySelector(`[data-testid="${testId}"]`);
+  const switcherEl = q("model-switcher");
+  const descEl = q("model-description");
+  const nsEl = q("model-namespace");
+  const dropEl = q("drop-zone");
+  const fileEl = q("wasm-file-input");
+  const statusEl = q("stat-status");
+  const sizeEl = q("stat-size");
+  const schemaEl = q("stat-schema");
+  const latencyEl = q("stat-latency");
+  const benchEl = q("stat-bench");
+  const presetBarEl = q("preset-bar");
+  const formEl = q("form-container");
+  const jsonEl = q("json-input");
+  const tabFormEl = q("tab-form");
+  const tabJsonEl = q("tab-json");
+  const btnEvalEl = q("btn-eval");
+  const btnBenchEl = q("btn-bench");
+  const tableBodyEl = q("output-table").querySelector("tbody");
+  const outputJsonEl = q("output-json");
+
+  let manifest = { models: [] };
+  let activeModelId = null;
+  let engine = null;
+  let schema = null;
+  let mode = "form";
+
+  function renderFields(container, items, values, pathPrefix) {
+    for (const item of items) {
+      const path = pathPrefix ? `${pathPrefix}.${item.name}` : item.name;
+      const t = item.type || { kind: "any" };
+      if (t.kind === "record" && Array.isArray(t.fields) && t.fields.length) {
+        const fs = document.createElement("fieldset");
+        fs.className = "dmn-pg-fieldset";
+        const lg = document.createElement("legend");
+        lg.textContent = item.name;
+        fs.appendChild(lg);
+        renderFields(fs, t.fields, (values && values[item.name]) || {}, path);
+        container.appendChild(fs);
+      } else {
+        const div = document.createElement("div");
+        div.className = t.kind === "boolean" ? "dmn-pg-field bool" : "dmn-pg-field";
+        const cur = values && item.name in values ? values[item.name] : defaultForType(t);
+        if (t.kind === "boolean") {
+          const inp = document.createElement("input");
+          inp.type = "checkbox";
+          inp.checked = Boolean(cur);
+          inp.dataset.path = path;
+          inp.dataset.kind = "boolean";
+          const lbl = document.createElement("label");
+          lbl.textContent = `${item.name} (boolean)`;
+          div.appendChild(inp);
+          div.appendChild(lbl);
+        } else {
+          const lbl = document.createElement("label");
+          lbl.textContent = `${item.name} (${t.kind})`;
+          const inp = document.createElement("input");
+          inp.type = t.kind === "number" ? "number" : "text";
+          inp.step = "any";
+          inp.value =
+            cur === null || cur === undefined
+              ? ""
+              : typeof cur === "object"
+                ? JSON.stringify(cur)
+                : String(cur);
+          inp.dataset.path = path;
+          inp.dataset.kind = t.kind;
+          div.appendChild(lbl);
+          div.appendChild(inp);
+        }
+        container.appendChild(div);
+      }
+    }
+  }
+
+  function setPayload(payload) {
+    jsonEl.value = JSON.stringify(payload, null, 2);
+    formEl.innerHTML = "";
+    renderFields(formEl, schema?.inputs || [], payload, "");
+  }
+
+  function readFormPayload() {
+    const root = {};
+    for (const el of formEl.querySelectorAll("[data-path]")) {
+      const parts = el.dataset.path.split(".");
+      let cursor = root;
+      for (let i = 0; i < parts.length - 1; i++) {
+        cursor[parts[i]] = cursor[parts[i]] || {};
+        cursor = cursor[parts[i]];
+      }
+      const key = parts[parts.length - 1];
+      const kind = el.dataset.kind;
+      if (kind === "boolean") cursor[key] = el.checked;
+      else if (kind === "number") cursor[key] = el.value === "" ? null : Number(el.value);
+      else if (kind === "list" || kind === "any") {
+        try {
+          cursor[key] = JSON.parse(el.value);
+        } catch {
+          cursor[key] = el.value;
+        }
+      } else {
+        cursor[key] = el.value;
+      }
+    }
+    return root;
+  }
+
+  function getPayload() {
+    return mode === "json" ? JSON.parse(jsonEl.value) : readFormPayload();
+  }
+
+  function renderOutputs(outputs) {
+    tableBodyEl.innerHTML = "";
+    for (const [k, v] of Object.entries(outputs || {})) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${escapeHtml(k)}</td><td><code>${escapeHtml(JSON.stringify(v))}</code></td>`;
+      tableBodyEl.appendChild(tr);
+    }
+    outputJsonEl.textContent = JSON.stringify(outputs, null, 2);
+  }
+
+  function evaluateNow() {
+    if (!engine) return;
+    try {
+      const payload = getPayload();
+      const t0 = performance.now();
+      const outputs = engine.evaluate(payload);
+      const ms = performance.now() - t0;
+      latencyEl.textContent = `Last eval: ${(ms * 1000).toFixed(1)} µs`;
+      statusEl.textContent = `Status: Ready`;
+      statusEl.className = "dmn-pg-pill ok";
+      renderOutputs(outputs);
+    } catch (err) {
+      statusEl.textContent = `Status: Error`;
+      statusEl.className = "dmn-pg-pill err";
+      outputJsonEl.textContent = `Error: ${err.message}`;
+    }
+  }
+
+  async function loadWasmBytes(bytes, meta = {}) {
+    statusEl.textContent = "Status: Instantiating WASM...";
+    statusEl.className = "dmn-pg-pill";
+    engine = await loadDmnWasm(bytes);
+    schema = engine.schema();
+    sizeEl.textContent = `Size: ${(bytes.byteLength / 1024).toFixed(1)} KB (${bytes.byteLength.toLocaleString()} B)`;
+    const inCount = schema?.inputs?.length ?? 0;
+    const decCount = schema?.decisions?.length ?? 0;
+    schemaEl.textContent = `Schema: ${inCount} inputs · ${decCount} decisions`;
+    nsEl.textContent = schema?.model?.namespace || "";
+    descEl.textContent =
+      meta.description ||
+      `Loaded custom WebAssembly module (${schema?.model?.name || meta.title || "custom.wasm"}).`;
+    benchEl.textContent = "1,000x: —";
+    btnEvalEl.disabled = false;
+    btnBenchEl.disabled = false;
+
+    presetBarEl.innerHTML = "";
+    const presets = meta.presets || [];
+    if (presets.length) {
+      const label = document.createElement("span");
+      label.style.fontSize = "0.82rem";
+      label.style.color = "var(--pg-muted)";
+      label.textContent = "Presets:";
+      presetBarEl.appendChild(label);
+      presets.forEach((p, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dmn-pg-btn";
+        b.textContent = p.name;
+        b.dataset.testid = `preset-${idx}`;
+        b.addEventListener("click", () => {
+          setPayload(p.inputs);
+          evaluateNow();
+        });
+        presetBarEl.appendChild(b);
+      });
+      setPayload(presets[0].inputs);
+    } else {
+      setPayload(buildDefaultPayload(schema));
+    }
+    evaluateNow();
+  }
+
+  async function selectManifestModel(modelId) {
+    const model = manifest.models.find((m) => m.id === modelId);
+    if (!model) return;
+    activeModelId = modelId;
+    for (const btn of switcherEl.querySelectorAll("button[data-model-id]")) {
+      btn.classList.toggle("active", btn.dataset.modelId === modelId);
+    }
+    const wasmUrl = new URL(`./${model.wasmFile}`, import.meta.url);
+    const res = await fetch(wasmUrl);
+    if (!res.ok) throw new Error(`Failed to fetch ${model.wasmFile} (${res.status})`);
+    await loadWasmBytes(await res.arrayBuffer(), model);
+  }
+
+  btnEvalEl.addEventListener("click", evaluateNow);
+  btnBenchEl.addEventListener("click", () => {
+    if (!engine) return;
+    const payload = getPayload();
+    for (let i = 0; i < 50; i++) engine.evaluate(payload);
+    const t0 = performance.now();
+    for (let i = 0; i < 1000; i++) engine.evaluate(payload);
+    const ms = Math.max(performance.now() - t0, 0.001);
+    const ops = Math.round(1000 / (ms / 1000));
+    const avgUs = (ms * 1000) / 1000;
+    benchEl.textContent = `1,000x: ${ms.toFixed(2)} ms (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`;
+  });
+
+  tabFormEl.addEventListener("click", () => {
+    mode = "form";
+    tabFormEl.classList.add("active");
+    tabJsonEl.classList.remove("active");
+    formEl.hidden = false;
+    jsonEl.hidden = true;
+    try {
+      const parsed = JSON.parse(jsonEl.value);
+      formEl.innerHTML = "";
+      renderFields(formEl, schema?.inputs || [], parsed, "");
+    } catch {}
+  });
+  tabJsonEl.addEventListener("click", () => {
+    mode = "json";
+    tabJsonEl.classList.add("active");
+    tabFormEl.classList.remove("active");
+    jsonEl.value = JSON.stringify(readFormPayload(), null, 2);
+    formEl.hidden = true;
+    jsonEl.hidden = false;
+  });
+
+  async function handleCustomFile(file) {
+    if (!file) return;
+    activeModelId = null;
+    for (const btn of switcherEl.querySelectorAll("button[data-model-id]")) {
+      btn.classList.remove("active");
+    }
+    await loadWasmBytes(await file.arrayBuffer(), { title: file.name });
+  }
+
+  fileEl.addEventListener("change", (e) => handleCustomFile(e.target.files?.[0]));
+  dropEl.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropEl.classList.add("dragover");
+  });
+  dropEl.addEventListener("dragleave", () => dropEl.classList.remove("dragover"));
+  dropEl.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropEl.classList.remove("dragover");
+    handleCustomFile(e.dataTransfer?.files?.[0]);
+  });
+
+  try {
+    const manifestUrl = options.manifestUrl || new URL("./manifest.json", import.meta.url);
+    const res = await fetch(manifestUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    manifest = await res.json();
+    for (const m of manifest.models || []) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dmn-pg-btn";
+      b.dataset.modelId = m.id;
+      b.dataset.testid = `model-${m.id}`;
+      b.textContent = `${m.tier}: ${m.title}`;
+      b.addEventListener("click", () => selectManifestModel(m.id));
+      switcherEl.appendChild(b);
+    }
+    if (manifest.models?.length) {
+      await selectManifestModel(options.initialModelId || manifest.models[0].id);
+    }
+  } catch (err) {
+    statusEl.textContent = "Status: Load a .wasm file (HTTP fetch unavailable)";
+    descEl.textContent =
+      "Serve this directory over HTTP to auto-load Small/Medium/Big benchmark models, or use 'Load custom .wasm' above.";
+  }
+
+  return { selectManifestModel, evaluateNow };
+}

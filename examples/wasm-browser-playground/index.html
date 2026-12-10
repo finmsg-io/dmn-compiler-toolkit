@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DMN Compiler Toolkit — WebAssembly Browser Playground</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .shell {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: grid;
+      gap: 1.1rem;
+    }
+    .shell-header {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+      padding-bottom: 0.9rem;
+    }
+    .shell-header h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.45rem;
+    }
+    .shell-header p {
+      margin: 0;
+      color: #94a3b8;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="shell-header">
+      <h1>DMN Compiler Toolkit — WebAssembly Browser Playground</h1>
+      <p>Zero-dependency <code>wasm32-unknown-unknown</code> DMN execution running 100% locally in your browser with exact IEEE-754 <code>DECIMAL128</code> math.</p>
+    </header>
+    <div id="dmn-wasm-playground"></div>
+  </main>
+  <script type="module">
+    import { mountDmnPlayground } from "./wasm/playground.mjs";
+    mountDmnPlayground(document.getElementById("dmn-wasm-playground"));
+  </script>
+</body>
+</html>

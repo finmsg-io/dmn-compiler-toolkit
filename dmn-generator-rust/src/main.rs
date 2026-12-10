@@ -1,6 +1,6 @@
 use dmn_generator_rust::{
-    verify_and_generate_from_bytes, verify_and_generate_wasm_from_bytes, verify_and_sha256, wasm,
-    wire,
+    verify_and_generate_from_bytes, verify_and_generate_wasm_bundle_from_bytes, verify_and_sha256,
+    wasm, wire,
 };
 use std::error::Error;
 use std::fs::{self, File};
@@ -41,10 +41,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
 
     let bytes = read_bounded(Path::new(artifact))?;
-    let source = if wasm_target {
-        verify_and_generate_wasm_from_bytes(&bytes)?
+    let (source, schema_json) = if wasm_target {
+        let (src, schema) = verify_and_generate_wasm_bundle_from_bytes(&bytes)?;
+        (src, Some(schema))
     } else {
-        verify_and_generate_from_bytes(&bytes)?
+        (verify_and_generate_from_bytes(&bytes)?, None)
     };
 
     let output = Path::new(output);
@@ -56,6 +57,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             "[package]\nname = \"generated-dmn\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[lib]\npath = \"lib.rs\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[profile.release]\nopt-level = \"z\"\nlto = \"thin\"\ncodegen-units = 1\npanic = \"abort\"\nstrip = true\n",
         )?;
         fs::write(output.join("dmn_wasm_host.mjs"), wasm::WASM_HOST_MJS)?;
+        if let Some(schema) = schema_json {
+            fs::write(output.join("dmn_schema.json"), schema)?;
+        }
+        fs::write(output.join("index.html"), wasm::WASM_BROWSER_HTML)?;
     } else {
         fs::write(
             output.join("Cargo.toml"),

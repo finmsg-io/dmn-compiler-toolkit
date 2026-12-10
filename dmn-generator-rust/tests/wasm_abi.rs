@@ -49,10 +49,20 @@ fn cli_target_wasm_compiles_and_executes_in_nodejs_webassembly() {
     let lib_rs = fs::read_to_string(out_dir.join("lib.rs")).expect("read generated lib.rs");
     assert!(lib_rs.contains("pub mod wasm_abi"));
     assert!(lib_rs.contains("pub unsafe extern \"C\" fn dmn_eval_json"));
+    assert!(lib_rs.contains("pub extern \"C\" fn dmn_schema_json"));
     let cargo_toml =
         fs::read_to_string(out_dir.join("Cargo.toml")).expect("read generated Cargo.toml");
     assert!(cargo_toml.contains("cdylib"));
     assert!(out_dir.join("dmn_wasm_host.mjs").is_file());
+    assert!(out_dir.join("dmn_schema.json").is_file());
+    assert!(out_dir.join("index.html").is_file());
+    let schema_file =
+        fs::read_to_string(out_dir.join("dmn_schema.json")).expect("read generated dmn_schema.json");
+    assert!(schema_file.contains("\"Full Name\""), "schema={schema_file}");
+    assert!(
+        schema_file.contains("\"Greeting Message\""),
+        "schema={schema_file}"
+    );
 
     // Always verify native Rust compilation of wasm_abi::eval_json_str
     let check = Command::new("cargo")
@@ -98,9 +108,24 @@ import { loadDmnWasm } from "./dmn_wasm_host.mjs";
 
 const bytes = fs.readFileSync("./target/wasm32-unknown-unknown/release/generated_dmn.wasm");
 const dmn = await loadDmnWasm(bytes);
+const schema = dmn.schema();
+const sidecar = JSON.parse(fs.readFileSync("./dmn_schema.json", "utf8"));
+if (!schema || JSON.stringify(schema) !== JSON.stringify(sidecar)) {
+  throw new Error("Schema mismatch: " + JSON.stringify({ schema, sidecar }));
+}
+if (!schema.inputs.some((i) => i.name === "Full Name")) {
+  throw new Error("Missing Full Name input in schema: " + JSON.stringify(schema));
+}
 const out = dmn.evaluate({ "Full Name": "John Doe" });
 if (out["Greeting Message"] !== "Hello John Doe") {
   throw new Error("Unexpected Wasm output: " + JSON.stringify(out));
+}
+// Verify pre-compiled WebAssembly.Module instantiation path as well
+const mod = new WebAssembly.Module(bytes);
+const dmnFromMod = await loadDmnWasm(mod);
+const out2 = dmnFromMod.evaluate({ "Full Name": "Jane" });
+if (out2["Greeting Message"] !== "Hello Jane") {
+  throw new Error("Unexpected Module Wasm output: " + JSON.stringify(out2));
 }
 console.log("WASM_NODE_PARITY_OK", JSON.stringify(out));
 "#,

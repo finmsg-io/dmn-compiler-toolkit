@@ -28,13 +28,22 @@ pub fn verify_and_generate_from_bytes(bytes: &[u8]) -> Result<String, Box<dyn Er
 
 /// Strictly verifies `bytes` and generates standalone zero-dependency Rust
 /// source code including the `pub mod wasm_abi` linear-memory JSON C-ABI
-/// (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`) for `wasm32-unknown-unknown`.
+/// (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`, `dmn_schema_json`) for `wasm32-unknown-unknown`.
 pub fn verify_and_generate_wasm_from_bytes(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
+    let (source, _) = verify_and_generate_wasm_bundle_from_bytes(bytes)?;
+    Ok(source)
+}
+
+/// Strictly verifies `bytes` and returns `(rust_source, schema_json)` for `--target wasm`.
+pub fn verify_and_generate_wasm_bundle_from_bytes(
+    bytes: &[u8],
+) -> Result<(String, String), Box<dyn Error>> {
     wire::verify(bytes)?;
     let artifact = proto::DmnIrArtifact::decode(bytes)?;
     let mut source = model::verify_and_generate(&artifact)?;
+    let schema_json = wasm::build_schema_json(&artifact);
     source.push_str(&wasm::emit_wasm_abi_module(&artifact));
-    Ok(source)
+    Ok((source, schema_json))
 }
 
 /// Strictly verifies `bytes` and returns its ADR-0027 canonical Protobuf wire bytes.

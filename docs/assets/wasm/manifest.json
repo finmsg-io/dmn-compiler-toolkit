@@ -1,0 +1,193 @@
+{
+  "models": [
+    {
+      "id": "small-traffic-violation",
+      "tier": "Small",
+      "title": "Traffic Violation",
+      "description": "Compact DMN 1.3 decision table mapping driver speed and speed limit to violation points.",
+      "source": "examples/benchmark-models/small-traffic-violation.dmn",
+      "presets": [
+        {
+          "name": "Within limit (50 in 50 zone)",
+          "inputs": {
+            "Speed": 50,
+            "SpeedLimit": 50
+          }
+        },
+        {
+          "name": "Moderate speeding (72 in 50 zone)",
+          "inputs": {
+            "Speed": 72,
+            "SpeedLimit": 50
+          }
+        },
+        {
+          "name": "Severe speeding (115 in 65 zone)",
+          "inputs": {
+            "Speed": 115,
+            "SpeedLimit": 65
+          }
+        }
+      ],
+      "wasmFile": "small-traffic-violation.wasm",
+      "schemaFile": "small-traffic-violation.schema.json",
+      "wasmBytes": 99992,
+      "inputCount": 2,
+      "decisionCount": 1
+    },
+    {
+      "id": "medium-abigone",
+      "tier": "Medium",
+      "title": "Abigone (Apache KIE)",
+      "description": "Medium-tier DMN 1.3 model with 10 boolean inputs and multi-layered decision tables.",
+      "source": "examples/benchmark-models/medium-abigone.dmn",
+      "presets": [
+        {
+          "name": "All false",
+          "inputs": {
+            "input_1": false,
+            "input_2": false,
+            "input_3": false,
+            "input_4": false,
+            "input_5": false,
+            "input_6": false,
+            "input_7": false,
+            "input_8": false,
+            "input_9": false,
+            "input_10": false
+          }
+        },
+        {
+          "name": "Alternating flags",
+          "inputs": {
+            "input_1": true,
+            "input_2": false,
+            "input_3": true,
+            "input_4": false,
+            "input_5": true,
+            "input_6": false,
+            "input_7": true,
+            "input_8": false,
+            "input_9": true,
+            "input_10": false
+          }
+        },
+        {
+          "name": "All true",
+          "inputs": {
+            "input_1": true,
+            "input_2": true,
+            "input_3": true,
+            "input_4": true,
+            "input_5": true,
+            "input_6": true,
+            "input_7": true,
+            "input_8": true,
+            "input_9": true,
+            "input_10": true
+          }
+        }
+      ],
+      "wasmFile": "medium-abigone.wasm",
+      "schemaFile": "medium-abigone.schema.json",
+      "wasmBytes": 110235,
+      "inputCount": 10,
+      "decisionCount": 21
+    },
+    {
+      "id": "big-ch11-loan-origination",
+      "tier": "Big",
+      "title": "OMG Ch. 11 Loan Origination",
+      "description": "Full OMG DMN Chapter 11 loan origination graph with nested records, BKMs, and exact DECIMAL128 math.",
+      "source": "examples/benchmark-models/big-ch11-loan-origination.dmn",
+      "presets": [
+        {
+          "name": "Strong applicant (Approve / Accept)",
+          "inputs": {
+            "Applicant data": {
+              "Age": 35,
+              "MartitalStatus": "M",
+              "EmploymentStatus": "EMPLOYED",
+              "ExistingCustomer": true,
+              "Monthly": {
+                "Income": 10000,
+                "Repayments": 1000,
+                "Expenses": 2000
+              }
+            },
+            "Bureau data": {
+              "Bankrupt": false,
+              "CreditScore": 740
+            },
+            "Requested product": {
+              "ProductType": "STANDARD LOAN",
+              "Rate": 0.045,
+              "Term": 36,
+              "Amount": 50000
+            },
+            "Supporting documents": "YES"
+          }
+        },
+        {
+          "name": "Borderline applicant (Refer)",
+          "inputs": {
+            "Applicant data": {
+              "Age": 28,
+              "MartitalStatus": "S",
+              "EmploymentStatus": "EMPLOYED",
+              "ExistingCustomer": false,
+              "Monthly": {
+                "Income": 5000,
+                "Repayments": 1200,
+                "Expenses": 2000
+              }
+            },
+            "Bureau data": {
+              "Bankrupt": false,
+              "CreditScore": 610
+            },
+            "Requested product": {
+              "ProductType": "STANDARD LOAN",
+              "Rate": 0.055,
+              "Term": 48,
+              "Amount": 120000
+            },
+            "Supporting documents": "YES"
+          }
+        },
+        {
+          "name": "Bankrupt applicant (Decline)",
+          "inputs": {
+            "Applicant data": {
+              "Age": 42,
+              "MartitalStatus": "S",
+              "EmploymentStatus": "EMPLOYED",
+              "ExistingCustomer": false,
+              "Monthly": {
+                "Income": 4500,
+                "Repayments": 1500,
+                "Expenses": 2200
+              }
+            },
+            "Bureau data": {
+              "Bankrupt": true,
+              "CreditScore": 520
+            },
+            "Requested product": {
+              "ProductType": "STANDARD LOAN",
+              "Rate": 0.045,
+              "Term": 36,
+              "Amount": 90000
+            },
+            "Supporting documents": "NO"
+          }
+        }
+      ],
+      "wasmFile": "big-ch11-loan-origination.wasm",
+      "schemaFile": "big-ch11-loan-origination.schema.json",
+      "wasmBytes": 250575,
+      "inputCount": 4,
+      "decisionCount": 11
+    }
+  ]
+}

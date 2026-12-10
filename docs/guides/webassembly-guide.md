@@ -45,13 +45,15 @@ cargo run --release --offline -- \
   --target wasm
 ```
 
-This generates three files under `build/wasm-crate/`:
+This generates five files under `build/wasm-crate/`:
 
 | File | Purpose |
 | --- | --- |
 | `Cargo.toml` | Zero-dependency `cdylib` crate configured with `opt-level = "z"`, `lto = "thin"`, `panic = "abort"`, and `strip = true` |
-| `src/lib.rs` | Generated DMN model + exact FEEL runtime + `pub mod wasm_abi` C-ABI exports |
-| `dmn_wasm_host.mjs` | Zero-dependency ES module host wrapper (`loadDmnWasm`) for Node.js, browsers, and edge runtimes |
+| `lib.rs` | Generated DMN model + exact FEEL runtime + `pub mod wasm_abi` C-ABI exports (`dmn_alloc`, `dmn_dealloc`, `dmn_eval_json`, `dmn_schema_json`) |
+| `dmn_wasm_host.mjs` | Zero-dependency ES module host wrapper (`loadDmnWasm`) with `schema()` and `evaluate()` for Node.js, browsers, and edge runtimes |
+| `dmn_schema.json` | Static JSON schema of the root model, its inputs (including nested records/lists), and its decisions |
+| `index.html` | Self-contained zero-dependency browser UI that auto-generates an input form from `dmn_schema_json()` and supports drag-and-drop `.wasm` loading |
 
 ### Step 3: Build the Release `.wasm` Binary
 
@@ -90,20 +92,21 @@ const result = engine.evaluate({
 console.log(result);
 ```
 
-`loadDmnWasm(bytesOrModule)` accepts an `ArrayBuffer`, `Uint8Array`, `Buffer`, or pre-compiled `WebAssembly.Module`, and returns `{ instance, evaluate(inputObj) }`.
+`loadDmnWasm(bytesOrModule)` accepts an `ArrayBuffer`, `Uint8Array`, `Buffer`, or pre-compiled `WebAssembly.Module`, and returns `{ instance, schema(), evaluate(inputObj) }`.
 
-### 3.2 Browser (ES Module + `fetch`)
+### 3.2 Browser (ES Module + `fetch` or Live Playground)
 
-Serve both `dmn_wasm_host.mjs` and `tiered_fee_wasm.wasm` as static assets (no bundler required):
+Try the pre-compiled **Small**, **Medium**, and **Big** benchmark `.wasm` models directly in your browser on the [Live WebAssembly Playground](../playground.md), or serve `index.html`, `dmn_wasm_host.mjs`, and `generated_dmn.wasm` as static assets (no bundler required):
 
 ```html
 <script type="module">
   import { loadDmnWasm } from "./dmn_wasm_host.mjs";
 
-  const response = await fetch("./tiered_fee_wasm.wasm");
+  const response = await fetch("./generated_dmn.wasm");
   const wasmBytes = await response.arrayBuffer();
   const engine = await loadDmnWasm(wasmBytes);
 
+  console.log("DMN schema:", engine.schema());
   const output = engine.evaluate({ "Full Name": "John Doe" });
   console.log("DMN output:", output);
 </script>
@@ -131,23 +134,24 @@ export default {
 
 ### 3.4 Raw Linear-Memory ABI (Polyglot Hosts: Wasmtime, Go, Python, .NET)
 
-Any WebAssembly runtime can call the three exported C-ABI functions directly without JavaScript:
+Any WebAssembly runtime can call the exported C-ABI functions directly without JavaScript:
 
 | Export | Signature | Contract |
 | --- | --- | --- |
 | `memory` | Linear memory | Shared UTF-8 byte buffer between host and guest |
 | `dmn_alloc` | `(len: usize) -> *mut u8` | Allocates `len` bytes in guest linear memory |
-| `dmn_dealloc` | `(ptr: *mut u8, len: usize)` | Frees a buffer previously allocated by `dmn_alloc` or returned by `dmn_eval_json` |
-| `dmn_eval_json` | `(in_ptr: *const u8, in_len: usize, out_len_ptr: *mut usize) -> *mut u8` | Reads UTF-8 JSON object from `[in_ptr..in_ptr+in_len]`, writes output byte length to `*out_len_ptr`, and returns a newly allocated UTF-8 JSON result pointer |
+| `dmn_dealloc` | `(ptr: *mut u8, len: usize)` | Frees a buffer previously allocated by `dmn_alloc` or returned by `dmn_eval_json` / `dmn_schema_json` |
+| `dmn_schema_json` | `() -> u64` | Returns packed `(out_ptr << 32) \| out_len` pointing to a newly allocated UTF-8 JSON schema (`model`, `inputs`, `decisions`) |
+| `dmn_eval_json` | `(in_ptr: *const u8, in_len: usize) -> u64` | Reads UTF-8 JSON object from `[in_ptr..in_ptr+in_len]` and returns packed `(out_ptr << 32) \| out_len` pointing to `{"ok":true,"outputs":{...}}` or `{"ok":false,"error":"..."}` |
 
 **Call lifecycle for polyglot hosts:**
 1. Encode the input JSON object as UTF-8 (`inBytes`).
-2. Allocate `inPtr = dmn_alloc(inBytes.length)` and `outLenPtr = dmn_alloc(4)` (4 bytes for `wasm32` `usize`).
+2. Allocate `inPtr = dmn_alloc(inBytes.length)`.
 3. Copy `inBytes` into `memory` at `inPtr`.
-4. Call `outPtr = dmn_eval_json(inPtr, inBytes.length, outLenPtr)`.
-5. Read `outLen` (unsigned 32-bit little-endian integer) from `memory` at `outLenPtr`.
-6. Decode `memory[outPtr .. outPtr + outLen]` as UTF-8 JSON.
-7. Free all three buffers: `dmn_dealloc(outPtr, outLen)`, `dmn_dealloc(inPtr, inBytes.length)`, and `dmn_dealloc(outLenPtr, 4)`.
+4. Call `packed = dmn_eval_json(inPtr, inBytes.length)` and free `dmn_dealloc(inPtr, inBytes.length)`.
+5. Unpack `outPtr = packed >> 32` and `outLen = packed & 0xffffffff`.
+6. Decode `memory[outPtr .. outPtr + outLen]` as UTF-8 JSON (`{"ok":true,"outputs":{...}}`).
+7. Free the output buffer: `dmn_dealloc(outPtr, outLen)`.
 
 ---
 
