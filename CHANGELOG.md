@@ -9,6 +9,16 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Self-Describing WebAssembly (`wasm32-unknown-unknown`) & Browser Playground:**
+  - Added `dmn_schema_json()` C-ABI export and `engine.schema()` host API in `dmn-generator-rust --target wasm`, alongside static `dmn_schema.json` and a zero-dependency interactive `index.html` runner.
+  - Added pre-compiled Small (`small-traffic-violation.wasm`), Medium (`medium-abigone.wasm`), and Big (`big-ch11-loan-origination.wasm`) benchmark showcase binaries built by `tools/build_wasm_playground.py`, powering both the standalone `examples/wasm-browser-playground/` app and the embedded MkDocs [Live WebAssembly Playground](docs/playground.md).
+  - Added Playwright Chromium E2E verification (`tools/wasm-browser-e2e/`) wired into `.github/workflows/rust-ci.yml` and a step-by-step [WebAssembly Browser Tutorial](docs/guides/wasm-browser-tutorial.md).
+- **Bounded MCP Server Upgrades & Interactive DMN Workbench MCP App:**
+  - Extended `DmnMcpServer` (`dmn-lsp --mcp`) to 11 tools with `.dmn` XML support in `dmn_drg_graph` and `dmn_synthesize_scenarios`, new `dmn_convert_to_decision`, `dmn_list_models`, and `dmn_workbench` tools, and pruned workspace resource scanning (~230x faster `resources/list`).
+  - Added the single-file **DMN Workbench MCP App** (`ui://dmn/workbench.html`, MIME `text/html;profile=mcp-app`) under `editors/mcp-app/` built with `@modelcontextprotocol/ext-apps` (interactive layered SVG DRG viewer, live evaluator, diagnostics/tests, and `.dmn` -> `.decision` converter), plus `tools/test_mcp_stdio.mjs` wired into `.github/workflows/ci.yml` and the [MCP Server & Workbench Tutorial](docs/guides/mcp-server-tutorial.md).
+
 ## [1.4.0] — 2026-12-06
 
 ### Added

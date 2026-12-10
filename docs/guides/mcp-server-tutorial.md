@@ -96,7 +96,7 @@ Once connected, your AI agent (and the DMN Workbench MCP App) has access to:
 | `dmn_drg_graph` | Returns the Decision Requirements Graph (JSON nodes/edges + Mermaid diagram) | `.decision`, `.dmn` |
 | `dmn_format` | Formats a `.decision` file with the comment-preserving canonical formatter | `.decision` |
 | `dmn_test` | Executes inline `test "..." { given ... expect ... }` blocks | `.decision` |
-| `dmn_synthesize_scenarios` | Synthesizes concrete input witnesses for decision-table rules and emits runnable `test` blocks | `.decision` |
+| `dmn_synthesize_scenarios` | Synthesizes concrete input witnesses for decision-table rules and emits runnable `test` blocks | `.decision`, `.dmn` |
 | `dmn_convert_to_decision` | Converts `.dmn` XML or `.dmnir` into canonical `.decision` DSL | `.dmn`, `.xml`, `.dmnir` |
 | `dmn_compile_dmnir` | Compiles a model to portable DMNIR `v1.0` and returns its canonical SHA-256 digest | `.decision`, `.dmn` |
 | `dmn_export_dmn_xml` | Exports a model to standards-conforming DMN `1.6` / `1.5` / `1.3` XML | `.decision`, `.dmn` |

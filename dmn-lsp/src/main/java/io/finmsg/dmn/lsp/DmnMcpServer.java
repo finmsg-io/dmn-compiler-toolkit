@@ -483,8 +483,14 @@ public final class DmnMcpServer {
 
 	private Map<String, Object> runSynthesizeScenarios(Map<String, Object> args) throws IOException {
 		LoadedInput input = loadInput(args);
-		DmnScenarioSynthesizer.SynthesisReport report = scenarioSynthesizer.synthesize(input.source(),
-				input.resolver());
+		DmnSource source = input.source();
+		if (looksLikeDmnXml(input.uri(), input.text())) {
+			Definitions defs = new DmnXmlReader().read(input.text().getBytes(StandardCharsets.UTF_8));
+			String dslText = DmnDslEmitter.emit(defs, DmnMcpServer::rewriteDmnExtToDecision);
+			String dslUri = rewriteDmnExtToDecision(input.uri());
+			source = new DmnSource(DmnSourceId.of(dslUri), dslText.getBytes(StandardCharsets.UTF_8));
+		}
+		DmnScenarioSynthesizer.SynthesisReport report = scenarioSynthesizer.synthesize(source, input.resolver());
 		List<Map<String, Object>> scenarios = new ArrayList<>();
 		for (var s : report.scenarios()) {
 			Map<String, Object> sm = new LinkedHashMap<>();
@@ -951,8 +957,8 @@ public final class DmnMcpServer {
 						false, true),
 				toolSchema(TOOL_SYNTHESIZE_SCENARIOS,
 						"Synthesize minimal concrete input witnesses for decision-table rules and boundary conditions, verified via DmnRuntime, and emit runnable .decision test blocks.",
-						Map.of("path", prop("string", "Workspace-relative path to .decision file"), "source",
-								prop("string", "Optional inline .decision source text")),
+						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
+								prop("string", "Optional inline .decision or .dmn source text")),
 						true, true),
 				toolSchema(TOOL_CONVERT_TO_DECISION,
 						"Convert a .dmn XML or .dmnir artifact into canonical .decision DSL source (returns DSL in-memory, or writes to workspace-sandboxed outPath when --allow-write is enabled).",

@@ -77,6 +77,8 @@ jobs:
         run: python tools/verify_documentation.py
 
       - name: Build documentation strictly
+        env:
+          NO_MKDOCS_2_WARNING: "1"
         run: mkdocs build --strict
 
       - name: Clean release and complete optimized TCK verification once

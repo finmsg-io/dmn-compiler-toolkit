@@ -123,6 +123,14 @@ try {
   assert(convData.ok === true && convData.dsl.includes("decision"), "dmn_convert_to_decision failed");
   console.log(`OK dmn_convert_to_decision small-traffic-violation.dmn (${conv.ms.toFixed(1)} ms) -> ${convData.dsl.length} chars DSL`);
 
+  const synth = await rpc("tools/call", {
+    name: "dmn_synthesize_scenarios",
+    arguments: { path: "examples/benchmark-models/small-traffic-violation.dmn" },
+  });
+  const synthData = synth.msg.result.structuredContent;
+  assert(synthData.ok === true && synthData.scenarioCount > 0, `dmn_synthesize_scenarios failed on .dmn XML: ${JSON.stringify(synthData)}`);
+  console.log(`OK dmn_synthesize_scenarios small-traffic-violation.dmn (${synth.ms.toFixed(1)} ms) -> ${synthData.scenarioCount} scenarios`);
+
   const wb = await rpc("tools/call", {
     name: "dmn_workbench",
     arguments: { path: "examples/benchmark-models/small-traffic-violation.dmn" },
