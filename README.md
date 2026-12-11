@@ -1,6 +1,8 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=blue)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
+[![Docs](https://img.shields.io/badge/Docs-MkDocs-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
+[![Live WASM Playground](https://img.shields.io/badge/Playground-WASM_Live-teal.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%201.5%20TCK-100%25-brightgreen.svg)](docs/tck-conformance.md)
 
@@ -8,6 +10,8 @@
 High-performance compiler infrastructure for Decision Model and Notation (DMN).
 
 The project compiles DMN models into an internal semantic representation that can later be validated, optimized, and translated into efficient runtime code.
+
+**Documentation:** [https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/) · **Live WebAssembly Playground:** [https://finmsg-io.github.io/dmn-compiler-toolkit/playground/](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
 
 <a id="contents-section-1"></a>
 ## Status
@@ -220,7 +224,7 @@ Feature branch versions use a branch-specific suffix, for example:
 <a id="contents-section-11"></a>
 ## Documentation
 
-The documentation site is located in the `docs` directory and is built with MkDocs.
+The published MkDocs documentation site is available at **[https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/)** (including the **[Live WebAssembly Playground](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)**). Sources live in the `docs` directory.
 
 Key references are the [architecture overview](docs/architecture.md), the normative
 [architecture specification](docs/architecture/architecture-spec.md), the
