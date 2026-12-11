@@ -13,6 +13,7 @@ Baseline: `v1.5.0` (`6332e7de` + CI/release follow-ups `bec6f72a`, `a71d5605`).
 | `R16-02` | Medium | Done | Expanded `dmn-generator-rust/tests/wasm_abi.rs` across `0001` (strings, nulls, error envelope), `0087` (nested records, booleans, exact `DECIMAL128`, null output), and `0014` (decimals, list of records); fail when `CI=true` and `node` is missing; installed Node.js in `.github/workflows/rust-ci.yml`; documented exact Rust TCK vs. `wasm_abi` parity scope |
 | `R16-03` | Medium | Done | Added early `editors/vscode` compile and `.vsix` packaging validation inside `verify-release` (before Maven Central upload) in `.github/workflows/publish-release.yml` and added VS Code TypeScript compile check to `.github/workflows/ci.yml` |
 | `R16-04` | Low | Done | Updated `docs/architecture/backend-parity-matrix.md` (added `dmn-generator-flinksql` and exact `wasm_abi` boundary) and `docs/todos/dmn-lsp.md` (reflected all 11 shipped MCP tools, DMN Workbench MCP App, `.dmn` XML support, and `v1.5.0` deliverables) |
+| `R16-05` | Medium | Done | Committed `editors/vscode/package-lock.json` so `npm ci` + `npm run compile` passes deterministically in `ci.yml`, and updated `tools/generate_checksums.py` (+ `test_generate_checksums.py`) to include `editors/vscode/*.vsix` in `checksums.sha256` |
 
 ---
 

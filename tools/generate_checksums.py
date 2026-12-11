@@ -21,12 +21,14 @@ def compute_hash(file_path: Path, algorithm: str = "sha256") -> str:
 
 def find_release_artifacts(root_dir: Path) -> list[Path]:
     artifacts: list[Path] = []
-    # Collect all release jars and poms from target directories
+    # Collect all release jars, poms, and packaged VS Code extensions (.vsix)
     for path in sorted(root_dir.glob("**/target/*.jar")):
         if not path.name.endswith("-tests.jar"):
             artifacts.append(path)
     for pom in sorted(root_dir.glob("**/pom.xml")):
         artifacts.append(pom)
+    for vsix in sorted(root_dir.glob("editors/vscode/*.vsix")):
+        artifacts.append(vsix)
     return sorted(set(artifacts))
 
 
