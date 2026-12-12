@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "docs/**"
+      - "docs-site/**"
       - "mkdocs.yml"
       - "requirements-docs.txt"
       - "tools/verify_documentation.py"
@@ -46,10 +47,20 @@ jobs:
       - name: Verify repository tooling
         run: python -m unittest discover -s tools/tests -p "test_*.py"
 
-      - name: Build documentation strictly
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install Astro Starlight dependencies
+        run: npm --prefix docs-site ci
+
+      - name: Build Astro Starlight documentation
         env:
-          NO_MKDOCS_2_WARNING: "1"
-        run: mkdocs build --strict
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: npm --prefix docs-site run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -57,7 +68,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: docs-site/dist
 
   deploy:
     needs: build
