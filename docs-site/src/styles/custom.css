@@ -48,3 +48,49 @@
   max-width: 16rem;
   border-radius: 0.75rem;
 }
+
+/* Isolate Live WASM Playground widget from Starlight markdown typography rules */
+#dmn-wasm-playground {
+  margin: 1.5rem 0;
+}
+
+#dmn-wasm-playground .dmn-pg-bar,
+#dmn-wasm-playground .dmn-pg-group,
+#dmn-wasm-playground .dmn-pg-status,
+#dmn-wasm-playground .dmn-pg-presets,
+#dmn-wasm-playground .dmn-pg-actions,
+#dmn-wasm-playground .dmn-pg-grid {
+  align-items: center;
+}
+
+#dmn-wasm-playground .dmn-pg-btn,
+#dmn-wasm-playground .dmn-pg-pill,
+#dmn-wasm-playground .dmn-pg-panel,
+#dmn-wasm-playground .dmn-pg-field,
+#dmn-wasm-playground .dmn-pg-grid > * {
+  margin-top: 0;
+}
+
+#dmn-wasm-playground .dmn-pg-grid {
+  align-items: stretch;
+}
+
+#dmn-wasm-playground .dmn-pg-panel code,
+#dmn-wasm-playground .dmn-pg-table code {
+  background: #0b1120;
+  color: #e2e8f0;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+#dmn-wasm-playground .dmn-pg-drop code {
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
+:root[data-theme='dark'] #dmn-wasm-playground .dmn-pg-drop code {
+  background: rgba(148, 163, 184, 0.16);
+}

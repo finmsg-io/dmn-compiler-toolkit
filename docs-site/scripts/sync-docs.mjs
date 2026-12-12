@@ -175,8 +175,13 @@ function main() {
     body = stripGeneratedToc(body);
     body = rewriteLinks(body, f.rel, fileMap);
 
-    // Ensure Live WASM Playground imports from BASE_PATH/assets/wasm/playground.mjs
+    // Ensure Live WASM Playground isolates itself from Starlight markdown CSS (.not-content)
+    // and imports from BASE_PATH/assets/wasm/playground.mjs
     if (f.rel === 'playground.md') {
+      body = body.replace(
+        /<div id="dmn-wasm-playground"><\/div>/g,
+        '<div id="dmn-wasm-playground" class="not-content"></div>'
+      );
       body = body.replace(
         /from\s+["']\.\.\/assets\/wasm\/playground\.mjs["']/g,
         `from "${BASE_PATH}/assets/wasm/playground.mjs"`
