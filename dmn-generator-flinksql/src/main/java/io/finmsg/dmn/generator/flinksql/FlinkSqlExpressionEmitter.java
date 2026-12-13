@@ -327,8 +327,34 @@ final class FlinkSqlExpressionEmitter {
 			case DIVIDE -> "(CASE WHEN (" + r + ") = 0 THEN CAST(NULL AS DOUBLE) ELSE (CAST(" + l
 					+ " AS DOUBLE) / CAST(" + r + " AS DOUBLE)) END)";
 			case POWER -> "POWER(CAST(" + l + " AS DOUBLE), CAST(" + r + " AS DOUBLE))";
-			case EQUAL -> "((" + l + ") = (" + r + "))";
-			case NOT_EQUAL -> "((" + l + ") <> (" + r + "))";
+			case EQUAL -> {
+				boolean leftNull = bin.left() instanceof RuntimeConstant lc && lc.kind() == RuntimeConstantKind.NULL;
+				boolean rightNull = bin.right() instanceof RuntimeConstant rc && rc.kind() == RuntimeConstantKind.NULL;
+				if (leftNull && rightNull) {
+					yield "TRUE";
+				}
+				if (leftNull) {
+					yield "((" + r + ") IS NULL)";
+				}
+				if (rightNull) {
+					yield "((" + l + ") IS NULL)";
+				}
+				yield "((" + l + ") = (" + r + "))";
+			}
+			case NOT_EQUAL -> {
+				boolean leftNull = bin.left() instanceof RuntimeConstant lc && lc.kind() == RuntimeConstantKind.NULL;
+				boolean rightNull = bin.right() instanceof RuntimeConstant rc && rc.kind() == RuntimeConstantKind.NULL;
+				if (leftNull && rightNull) {
+					yield "FALSE";
+				}
+				if (leftNull) {
+					yield "((" + r + ") IS NOT NULL)";
+				}
+				if (rightNull) {
+					yield "((" + l + ") IS NOT NULL)";
+				}
+				yield "((" + l + ") <> (" + r + "))";
+			}
 			case LESS -> "((" + l + ") < (" + r + "))";
 			case LESS_EQUAL -> "((" + l + ") <= (" + r + "))";
 			case GREATER -> "((" + l + ") > (" + r + "))";

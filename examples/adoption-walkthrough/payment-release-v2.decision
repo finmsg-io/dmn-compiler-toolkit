@@ -1,0 +1,57 @@
+model "Payment Release Policy v2"
+namespace "urn:finmsg:examples:adoption:payment-release:v2"
+
+type PaymentRecord {
+  Amount: number
+  Currency: string
+  Channel: string
+  CountryRisk: string
+  Sanctioned: boolean
+}
+
+input Payment: PaymentRecord
+
+bkm IsSupportedCurrency(currency: string): boolean
+  = currency = "EUR" or currency = "USD" or currency = "CHF"
+
+decision RiskTier: string
+  requires Payment
+  table FIRST {
+    when Payment.Amount: number | Payment.Channel: string | Payment.CountryRisk: string => RiskTier: string
+    | >= 100000 | -         | "HIGH" => "CRITICAL"
+    | >= 40000  | -         | -      => "HIGH"
+    | >= 10000  | "INSTANT" | -      => "MEDIUM"
+    | -         | -         | -      => "LOW"
+  }
+
+decision ComplianceEligible: boolean
+  requires Payment
+  uses IsSupportedCurrency
+  = IsSupportedCurrency(Payment.Currency) and not(Payment.Sanctioned)
+
+decision ReleaseAction: string
+  requires ComplianceEligible, RiskTier, Payment
+  table FIRST {
+    when ComplianceEligible: boolean | RiskTier: string | Payment.Amount: number => ReleaseAction: string
+    | false | -          | -        => "REJECT"
+    | true  | "CRITICAL" | -        => "BLOCK_AND_ESCALATE"
+    | true  | "HIGH"     | -        => "MANUAL_REVIEW"
+    | true  | "MEDIUM"   | < 20000  => "AUTO_RELEASE"
+    | true  | "MEDIUM"   | >= 20000 => "MANUAL_REVIEW"
+    | true  | "LOW"      | < 5000   => "AUTO_RELEASE"
+    | true  | "LOW"      | -        => "AUTO_RELEASE"
+  }
+
+test "small SEPA payment auto-releases via micro-payment fast-track in v2" {
+  given Payment = { Amount: 1000, Currency: "EUR", Channel: "SEPA", CountryRisk: "LOW", Sanctioned: false }
+  expect RiskTier = "LOW"
+  expect ComplianceEligible = true
+  expect ReleaseAction = "AUTO_RELEASE"
+}
+
+test "45k SEPA payment moves to manual review in v2" {
+  given Payment = { Amount: 45000, Currency: "EUR", Channel: "SEPA", CountryRisk: "LOW", Sanctioned: false }
+  expect RiskTier = "HIGH"
+  expect ComplianceEligible = true
+  expect ReleaseAction = "MANUAL_REVIEW"
+}

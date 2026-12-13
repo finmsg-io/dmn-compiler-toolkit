@@ -27,11 +27,13 @@ Both modules ship standard GraalVM reachability descriptors directly inside thei
 Install **GraalVM Community Edition JDK 25** (with `native-image`):
 
 - **Linux / macOS (SDKMAN):**
+
   ```bash
   sdk install java 25-graalce
   sdk use java 25-graalce
   native-image --version
   ```
+
 - **Windows:**
   1. Download GraalVM CE JDK 25 for Windows `x64` from the GraalVM releases page and set `JAVA_HOME` + `%JAVA_HOME%\bin` on `PATH`.
   2. Install **Visual Studio Build Tools** with the *Desktop development with C++* workload and run `native-image` / Maven from the **x64 Native Tools Command Prompt**.

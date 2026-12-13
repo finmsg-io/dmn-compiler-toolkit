@@ -195,10 +195,12 @@ Instead of relying solely on row-by-row JVM `UDF1` bridges or plain Java interpr
 
 ### 2. Spark SQL Higher-Order Functions & Lambda Expressions
 - **Mechanism:** Built-in SQL functions accepting inline lambda expressions (`transform()`, `filter()`, `aggregate()`, `exists()`, `forall()`, `zip_with()`).
+
   ```sql
   SELECT transform(items, x -> x * 2);
   SELECT filter(orders, o -> o.amount > 100);
   ```
+
 - **DMN Application:** Directly compiles FEEL collection operations (`some x in list satisfies ...`, `every x in list ...`, list filtering `list[item > 5]`) into native Spark SQL without JVM boundary transitions.
 
 ### 3. Spark & Databricks SQL UDFs (`CREATE FUNCTION ... RETURN ...`)

@@ -162,6 +162,55 @@
   flex-shrink: 0;
 }
 
+/* Fancy framed window styling for all Expressive Code blocks */
+.expressive-code {
+  margin: 1.25rem 0;
+}
+
+.expressive-code .frame {
+  border-radius: 0.7rem;
+  overflow: hidden;
+  border: 1px solid var(--sl-color-hairline-light);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.expressive-code .frame:not(.is-terminal):not(.has-title) pre[data-language] {
+  position: relative;
+  padding-top: 2.35rem;
+}
+
+/* Fancy window header bar with three macOS-style dots + language badge */
+.expressive-code .frame:not(.is-terminal):not(.has-title) pre[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 3.2rem 0 4.5rem;
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+  background:
+    radial-gradient(circle at 1.05rem 50%, #ff5f56 0 4.5px, transparent 5px),
+    radial-gradient(circle at 2.05rem 50%, #ffbd2e 0 4.5px, transparent 5px),
+    radial-gradient(circle at 3.05rem 50%, #27c93f 0 4.5px, transparent 5px),
+    var(--sl-color-bg-nav);
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+  pointer-events: none;
+}
+
+.expressive-code .frame:not(.is-terminal):not(.has-title) .copy {
+  top: 0.25rem;
+  right: 0.45rem;
+}
+
 /* Overview badge strip */
 .dmn-badge-strip {
   display: flex;

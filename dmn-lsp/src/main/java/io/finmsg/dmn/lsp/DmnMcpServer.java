@@ -3,6 +3,7 @@ package io.finmsg.dmn.lsp;
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
 import io.finmsg.dmn.compiler.cli.DmnScenarioSynthesizer;
+import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
@@ -55,6 +56,7 @@ public final class DmnMcpServer {
 	public static final String TOOL_FORMAT = "dmn_format";
 	public static final String TOOL_TEST = "dmn_test";
 	public static final String TOOL_EVALUATE = "dmn_evaluate";
+	public static final String TOOL_DIFF_POLICY = "dmn_diff_policy";
 	public static final String TOOL_DRG_GRAPH = "dmn_drg_graph";
 	public static final String TOOL_COMPILE_DMNIR = "dmn_compile_dmnir";
 	public static final String TOOL_EXPORT_DMN_XML = "dmn_export_dmn_xml";
@@ -158,6 +160,7 @@ public final class DmnMcpServer {
 				case TOOL_FORMAT -> runFormat(args);
 				case TOOL_TEST -> runTest(args);
 				case TOOL_EVALUATE -> runEvaluate(args);
+				case TOOL_DIFF_POLICY -> runDiffPolicy(args);
 				case TOOL_DRG_GRAPH -> runDrgGraph(args);
 				case TOOL_COMPILE_DMNIR -> runCompileDmnIr(args);
 				case TOOL_EXPORT_DMN_XML -> runExportDmnXml(args);
@@ -293,8 +296,35 @@ public final class DmnMcpServer {
 			feelInputs.put(e.getKey(), toFeelValue(e.getValue()));
 		}
 		String decisionName = stringArg(args, "decision");
+		boolean includeTrace = Boolean.TRUE.equals(args.get("trace"));
 		Map<String, Object> results = new LinkedHashMap<>();
-		if (decisionName != null && !decisionName.isBlank()) {
+		List<Map<String, Object>> traceList = null;
+		if (includeTrace) {
+			DmnNamedTracedResult traced = model.evaluateWithTrace(feelInputs);
+			if (decisionName != null && !decisionName.isBlank()) {
+				if (!model.decisionSlots().containsKey(decisionName)) {
+					throw new IllegalArgumentException(
+							"Unknown decision '" + decisionName + "'. Available: " + model.decisionSlots().keySet());
+				}
+				results.put(decisionName, toJsonValue(traced.outputs().get(decisionName)));
+			} else {
+				traced.outputs().forEach((name, val) -> results.put(name, toJsonValue(val)));
+			}
+			traceList = new ArrayList<>();
+			for (DmnNamedDecisionTrace dt : traced.decisions()) {
+				Map<String, Object> entry = new LinkedHashMap<>();
+				entry.put("decision", dt.decisionName());
+				entry.put("decisionId", dt.decisionId());
+				entry.put("overridden", dt.overridden());
+				entry.put("result", toJsonValue(dt.result()));
+				entry.put("evaluatedDependencies", dt.evaluatedDependencies());
+				dt.hitPolicy().ifPresent(hp -> entry.put("hitPolicy", hp.name()));
+				entry.put("matchedRuleIds", dt.matchedRuleIds());
+				entry.put("selectedRuleIds", dt.selectedRuleIds());
+				entry.put("usedDefaultOutput", dt.usedDefaultOutput());
+				traceList.add(entry);
+			}
+		} else if (decisionName != null && !decisionName.isBlank()) {
 			if (!model.decisionSlots().containsKey(decisionName)) {
 				throw new IllegalArgumentException(
 						"Unknown decision '" + decisionName + "'. Available: " + model.decisionSlots().keySet());
@@ -309,6 +339,105 @@ public final class DmnMcpServer {
 		out.put("ok", true);
 		out.put("modelName", model.modelName());
 		out.put("results", results);
+		if (traceList != null) {
+			out.put("trace", traceList);
+		}
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> runDiffPolicy(Map<String, Object> args) throws IOException {
+		String baselinePath = stringArg(args, "baselinePath");
+		String candidatePath = stringArg(args, "candidatePath");
+		if (baselinePath == null || baselinePath.isBlank() || candidatePath == null || candidatePath.isBlank()) {
+			throw new IllegalArgumentException("dmn_diff_policy requires both 'baselinePath' and 'candidatePath'");
+		}
+		LoadedInput baseInput = loadInput(Map.of("path", baselinePath));
+		LoadedInput candInput = loadInput(Map.of("path", candidatePath));
+		DmnCompilationResult baseCompiled = compiler.compile(baseInput.source(), baseInput.resolver(),
+				DmnCompilerOptions.optimized());
+		if (!baseCompiled.isSuccess()) {
+			throw new IllegalArgumentException("Baseline model failed to compile: " + baseCompiled.diagnostics());
+		}
+		DmnCompilationResult candCompiled = compiler.compile(candInput.source(), candInput.resolver(),
+				DmnCompilerOptions.optimized());
+		if (!candCompiled.isSuccess()) {
+			throw new IllegalArgumentException("Candidate model failed to compile: " + candCompiled.diagnostics());
+		}
+
+		List<?> rawDataset;
+		if (args.get("dataset") instanceof List<?> list) {
+			rawDataset = list;
+		} else {
+			String datasetPath = stringArg(args, "datasetPath");
+			if (datasetPath == null || datasetPath.isBlank()) {
+				throw new IllegalArgumentException("dmn_diff_policy requires either 'dataset' or 'datasetPath'");
+			}
+			Path resolved = workspaceRoot.resolve(datasetPath).normalize();
+			if (!resolved.startsWith(workspaceRoot)) {
+				throw new SecurityException("Path escapes workspace root: " + datasetPath);
+			}
+			assertRealPathWithinWorkspace(resolved, datasetPath);
+			Object parsed = JsonCodec.parse(Files.readString(resolved, StandardCharsets.UTF_8));
+			if (!(parsed instanceof List<?> list)) {
+				throw new IllegalArgumentException("Dataset JSON must be an array of {id, inputs} objects");
+			}
+			rawDataset = list;
+		}
+
+		List<DmnPolicyDiff.ReplayCase> cases = new ArrayList<>(rawDataset.size());
+		for (int i = 0; i < rawDataset.size(); i++) {
+			if (!(rawDataset.get(i) instanceof Map<?, ?> item)) {
+				throw new IllegalArgumentException("Dataset entry " + i + " must be a JSON object");
+			}
+			String caseId = item.get("id") instanceof String s && !s.isBlank() ? s : "case-" + (i + 1);
+			Map<String, Object> rawInputs = item.get("inputs") instanceof Map<?, ?> m
+					? (Map<String, Object>) m
+					: Map.of();
+			Map<String, Object> feelInputs = new LinkedHashMap<>();
+			for (var e : rawInputs.entrySet()) {
+				feelInputs.put(e.getKey(), toFeelValue(e.getValue()));
+			}
+			cases.add(new DmnPolicyDiff.ReplayCase(caseId, feelInputs));
+		}
+
+		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseCompiled.compiledModel().orElseThrow(),
+				candCompiled.compiledModel().orElseThrow(), cases);
+
+		List<Map<String, Object>> caseOut = new ArrayList<>(report.cases().size());
+		for (DmnPolicyDiff.CaseResult cr : report.cases()) {
+			Map<String, Object> c = new LinkedHashMap<>();
+			c.put("caseId", cr.caseId());
+			c.put("status", cr.status().name());
+			cr.baselineError().ifPresent(err -> c.put("baselineError", err));
+			cr.candidateError().ifPresent(err -> c.put("candidateError", err));
+			List<Map<String, Object>> deltas = new ArrayList<>(cr.decisionDeltas().size());
+			for (DmnPolicyDiff.DecisionDelta d : cr.decisionDeltas()) {
+				Map<String, Object> dm = new LinkedHashMap<>();
+				dm.put("decision", d.decisionName());
+				dm.put("baselineValue", toJsonValue(d.baselineValue()));
+				dm.put("candidateValue", toJsonValue(d.candidateValue()));
+				dm.put("outputChanged", d.outputChanged());
+				dm.put("traceChanged", d.traceChanged());
+				dm.put("baselineMatchedRules", d.baselineMatchedRules());
+				dm.put("candidateMatchedRules", d.candidateMatchedRules());
+				dm.put("baselineSelectedRules", d.baselineSelectedRules());
+				dm.put("candidateSelectedRules", d.candidateSelectedRules());
+				deltas.add(dm);
+			}
+			c.put("deltas", deltas);
+			caseOut.add(c);
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("totalCases", report.totalCases());
+		out.put("unchangedCases", report.unchangedCases());
+		out.put("outputChangedCases", report.outputChangedCases());
+		out.put("traceChangedOnlyCases", report.traceChangedOnlyCases());
+		out.put("errorCases", report.errorCases());
+		out.put("scopeDisclaimer", report.scopeDisclaimer());
+		out.put("cases", caseOut);
 		return out;
 	}
 
@@ -931,12 +1060,22 @@ public final class DmnMcpServer {
 								prop("string", "Optional inline .decision source text")),
 						true, true),
 				toolSchema(TOOL_EVALUATE,
-						"Evaluate a .decision or .dmn model against ad-hoc JSON input values and return decision outputs.",
+						"Evaluate a .decision or .dmn model against ad-hoc JSON input values and return decision outputs (and optional execution trace).",
 						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
 								prop("string", "Optional inline .decision or .dmn source text"), "inputs",
 								prop("object", "JSON object mapping input names to values"), "decision",
-								prop("string",
-										"Optional single decision name to evaluate (defaults to all decisions)")),
+								prop("string", "Optional single decision name to evaluate (defaults to all decisions)"),
+								"trace",
+								prop("boolean",
+										"Optional: when true, include per-decision matched/selected rule IDs and evaluated dependencies")),
+						true, true),
+				toolSchema(TOOL_DIFF_POLICY,
+						"Compare two DMN/.decision policy versions (baseline vs. candidate) over a bounded dataset using FEEL-aware equality, reporting output changes, errors, and trace-only differences separately.",
+						Map.of("baselinePath", prop("string", "Workspace-relative path to baseline (v1) model"),
+								"candidatePath", prop("string", "Workspace-relative path to candidate (v2) model"),
+								"datasetPath",
+								prop("string", "Optional workspace-relative path to JSON array of {id, inputs} cases"),
+								"dataset", prop("array", "Optional inline JSON array of {id, inputs} cases")),
 						true, true),
 				toolSchema(TOOL_DRG_GRAPH,
 						"Return the read-only Decision Requirements Graph (JSON nodes/edges + Mermaid flowchart) for a .decision or .dmn model.",

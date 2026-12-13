@@ -215,6 +215,7 @@ CREATE TABLE borrowers (
 ### 5.1 Production & Local Cluster Settings
 
 - **Use a persistent Flink cluster (or shared `MiniCluster` in tests):** Calling `TableEnvironment.create(...)` with no remote target spins up an ephemeral `MiniCluster` per `executeSql().await()` (~4 s/job). Connect to a running Session Cluster (or shared `MiniCluster`) via:
+
   ```java
   Configuration cfg = new Configuration();
   cfg.setString("execution.target", "remote");
@@ -223,6 +224,7 @@ CREATE TABLE borrowers (
   cfg.setString("table.exec.resource.default-parallelism", "4");
   cfg.setString("pipeline.object-reuse", "true");
   ```
+
 - **Verify zero hash shuffles in the physical plan:** Call `env.explainSql(insertSql)` in CI to confirm `Exchange(distribution=[hash` does not appear for per-row decision workloads.
 - **Unthrottle `datagen` in synthetic benchmarks:** Flink's `datagen` connector defaults to `'rows-per-second' = '10000'` even in batch mode; set `'rows-per-second' = '100000000'` when measuring throughput.
 
@@ -259,6 +261,7 @@ mvn -Ptck -Ptck-flink -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest test
 - **Decimal overflow (`DECIMAL(38, 10)`):** If a model requires more than 28 integer digits or more than 10 fractional digits, pass custom `decimalPrecision` / `decimalScale` in `DmnFlinkSqlGeneratorOptions`.
 - **External Java BKMs:** Denied by default (`ExternalJavaPolicy.denyAll()`). To allowlist specific static methods, pass an explicit `ExternalJavaPolicy` to `DmnFlinkSqlGeneratorOptions` and ensure the target classes are on the Flink TaskManager classpath.
 - **Function values as top-level outputs:** DMN decisions returning first-class function values cannot be emitted as Flink SQL table columns; evaluate the consuming decision instead.
+- **Runnable append-only streaming example (`examples/flink-streaming-enrichment/`):** Demonstrates deterministic streaming enrichment, null-safe input handling, malformed input quarantining, and an explicit `model_version` pass-through boundary (`FlinkStreamingEnrichmentExampleTest`).
 - **See also:**
   - [Java Developer Guide](developer-guide.md)
   - [Performance & Benchmarks Guide](performance-and-benchmarks.md)

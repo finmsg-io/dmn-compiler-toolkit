@@ -10,9 +10,11 @@ This tutorial walks you end-to-end from a DMN model (`.decision` or `.dmn`) to a
 
 - **Java 25+** and `dmn-compiler-*-cli.jar` (built via `mvn -pl dmn-compiler -am package -DskipTests`)
 - **Rust toolchain** with the WebAssembly target installed:
+
   ```bash
   rustup target add wasm32-unknown-unknown
   ```
+
 - **Python 3** or **Node.js 18+** (to serve static files locally over HTTP)
 
 ---

@@ -1,6 +1,8 @@
 package io.finmsg.dmn.compiler.cli;
 
 import io.finmsg.dmn.compiler.*;
+import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
+import io.finmsg.dmn.compiler.diff.SimpleJsonParser;
 import io.finmsg.dmn.compiler.dmnir.DmnIrProductionException;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
@@ -130,6 +132,8 @@ public final class DmnDslCli {
 				case "test" -> runTest(cleanArgs, json, importPath);
 				case "synthesize" -> runSynthesize(cleanArgs, json);
 				case "inspect" -> runInspect(cleanArgs, json, importPath);
+				case "eval" -> runEval(cleanArgs, json, importPath);
+				case "diff" -> runDiff(cleanArgs, json, importPath);
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
 				default -> {
@@ -683,27 +687,284 @@ public final class DmnDslCli {
 		return sb.toString();
 	}
 
+	@SuppressWarnings("unchecked")
+	private int runEval(String[] args, boolean json, Path importPath) throws Exception {
+		if (args.length < 2) {
+			return usageError("eval", json, "Usage: dmnc eval <file> --input <json|@file> [--trace]");
+		}
+		Path file = null;
+		String inputSpec = null;
+		boolean trace = false;
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--trace")) {
+				trace = true;
+			} else if (a.equals("--input")) {
+				if (i + 1 >= args.length) {
+					return usageError("eval", json, "Missing value after --input");
+				}
+				inputSpec = args[++i];
+			} else if (a.startsWith("--input=")) {
+				inputSpec = a.substring("--input=".length());
+			} else if (file == null) {
+				file = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("eval", json, "Unexpected argument: " + a);
+			}
+		}
+		if (file == null) {
+			return usageError("eval", json, "Usage: dmnc eval <file> --input <json|@file> [--trace]");
+		}
+		String rawJson = "{}";
+		if (inputSpec != null) {
+			rawJson = inputSpec.startsWith("@")
+					? Files.readString(Path.of(inputSpec.substring(1)), StandardCharsets.UTF_8)
+					: inputSpec;
+		}
+		Object parsed = SimpleJsonParser.parse(rawJson);
+		if (!(parsed instanceof Map<?, ?> rawMap)) {
+			return usageError("eval", json, "--input must be a JSON object");
+		}
+		Map<String, Object> inputs = new LinkedHashMap<>();
+		rawMap.forEach((k, v) -> inputs.put(String.valueOf(k), v));
+
+		Path baseDir = importPath != null ? importPath : file.getParent();
+		DmnCompilationResult compiled = new DmnCompiler().compile(readSource(file),
+				new FilesystemDmnModelResolver(baseDir), DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			if (json) {
+				out.println(formatCompilerDiagnosticsJson("eval", file, compiled.diagnostics()));
+			} else {
+				compiled.diagnostics().forEach(d -> err.println(d.message()));
+			}
+			return EXIT_FAILURE;
+		}
+		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
+		DmnNamedTracedResult traced = trace ? model.evaluateWithTrace(inputs) : null;
+		Map<String, Object> outputs = new LinkedHashMap<>();
+		if (traced != null) {
+			outputs.putAll(traced.outputs());
+		} else {
+			for (String name : model.decisionSlots().keySet()) {
+				outputs.put(name, model.evaluateDecision(name, inputs));
+			}
+		}
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"eval\",\"ok\":true,\"exitCode\":0,\"results\":");
+			appendJsonValue(sb, outputs);
+			if (traced != null) {
+				sb.append(",\"trace\":[");
+				for (int i = 0; i < traced.decisions().size(); i++) {
+					if (i > 0)
+						sb.append(',');
+					DmnNamedDecisionTrace dt = traced.decisions().get(i);
+					sb.append("{\"decision\":").append(jsonStr(dt.decisionName())).append(",\"decisionId\":")
+							.append(dt.decisionId()).append(",\"overridden\":").append(dt.overridden())
+							.append(",\"result\":");
+					appendJsonValue(sb, dt.result());
+					sb.append(",\"evaluatedDependencies\":");
+					appendJsonValue(sb, dt.evaluatedDependencies());
+					dt.hitPolicy().ifPresent(hp -> sb.append(",\"hitPolicy\":").append(jsonStr(hp.name())));
+					sb.append(",\"matchedRuleIds\":").append(dt.matchedRuleIds()).append(",\"selectedRuleIds\":")
+							.append(dt.selectedRuleIds()).append(",\"usedDefaultOutput\":")
+							.append(dt.usedDefaultOutput()).append('}');
+				}
+				sb.append(']');
+			}
+			sb.append('}');
+			out.println(sb);
+		} else {
+			outputs.forEach((k, v) -> out.println(k + " = " + v));
+			if (traced != null) {
+				out.println("--- Trace ---");
+				for (DmnNamedDecisionTrace dt : traced.decisions()) {
+					out.println("  " + dt.decisionName() + " (id=" + dt.decisionId() + "): result=" + dt.result()
+							+ ", deps=" + dt.evaluatedDependencies() + ", matched=" + dt.matchedRuleIds()
+							+ ", selected=" + dt.selectedRuleIds());
+				}
+			}
+		}
+		return EXIT_OK;
+	}
+
+	@SuppressWarnings("unchecked")
+	private int runDiff(String[] args, boolean json, Path importPath) throws Exception {
+		Path baselineFile = null;
+		Path candidateFile = null;
+		Path datasetFile = null;
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--dataset")) {
+				if (i + 1 >= args.length) {
+					return usageError("diff", json, "Missing path after --dataset");
+				}
+				datasetFile = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--dataset=")) {
+				datasetFile = Path.of(a.substring("--dataset=".length())).toAbsolutePath().normalize();
+			} else if (baselineFile == null) {
+				baselineFile = Path.of(a).toAbsolutePath().normalize();
+			} else if (candidateFile == null) {
+				candidateFile = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("diff", json, "Unexpected argument: " + a);
+			}
+		}
+		if (baselineFile == null || candidateFile == null || datasetFile == null) {
+			return usageError("diff", json, "Usage: dmnc diff <baseline> <candidate> --dataset <dataset.json>");
+		}
+		DmnCompiler compiler = new DmnCompiler();
+		DmnCompilationResult baseComp = compiler.compile(readSource(baselineFile),
+				new FilesystemDmnModelResolver(importPath != null ? importPath : baselineFile.getParent()),
+				DmnCompilerOptions.optimized());
+		if (!baseComp.isSuccess()) {
+			if (json) {
+				out.println(formatCompilerDiagnosticsJson("diff", baselineFile, baseComp.diagnostics()));
+			} else {
+				err.println("Baseline compilation failed:");
+				baseComp.diagnostics().forEach(d -> err.println("  " + d.message()));
+			}
+			return EXIT_FAILURE;
+		}
+		DmnCompilationResult candComp = compiler.compile(readSource(candidateFile),
+				new FilesystemDmnModelResolver(importPath != null ? importPath : candidateFile.getParent()),
+				DmnCompilerOptions.optimized());
+		if (!candComp.isSuccess()) {
+			if (json) {
+				out.println(formatCompilerDiagnosticsJson("diff", candidateFile, candComp.diagnostics()));
+			} else {
+				err.println("Candidate compilation failed:");
+				candComp.diagnostics().forEach(d -> err.println("  " + d.message()));
+			}
+			return EXIT_FAILURE;
+		}
+
+		Object parsed = SimpleJsonParser.parse(Files.readString(datasetFile, StandardCharsets.UTF_8));
+		if (!(parsed instanceof List<?> rawList)) {
+			return usageError("diff", json, "Dataset file must contain a JSON array of {id, inputs} entries");
+		}
+		List<DmnPolicyDiff.ReplayCase> cases = new ArrayList<>(rawList.size());
+		for (int i = 0; i < rawList.size(); i++) {
+			if (!(rawList.get(i) instanceof Map<?, ?> entry)) {
+				return usageError("diff", json, "Dataset entry " + i + " must be a JSON object");
+			}
+			String id = entry.get("id") instanceof String s && !s.isBlank() ? s : "case-" + (i + 1);
+			Map<String, Object> inMap = new LinkedHashMap<>();
+			if (entry.get("inputs") instanceof Map<?, ?> m) {
+				m.forEach((k, v) -> inMap.put(String.valueOf(k), v));
+			}
+			cases.add(new DmnPolicyDiff.ReplayCase(id, inMap));
+		}
+
+		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseComp.compiledModel().orElseThrow(),
+				candComp.compiledModel().orElseThrow(), cases);
+
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"diff\",\"ok\":true,\"exitCode\":0,\"totalCases\":").append(report.totalCases())
+					.append(",\"unchangedCases\":").append(report.unchangedCases()).append(",\"outputChangedCases\":")
+					.append(report.outputChangedCases()).append(",\"traceChangedOnlyCases\":")
+					.append(report.traceChangedOnlyCases()).append(",\"errorCases\":").append(report.errorCases())
+					.append(",\"scopeDisclaimer\":").append(jsonStr(report.scopeDisclaimer())).append(",\"cases\":[");
+			for (int i = 0; i < report.cases().size(); i++) {
+				if (i > 0)
+					sb.append(',');
+				DmnPolicyDiff.CaseResult cr = report.cases().get(i);
+				sb.append("{\"caseId\":").append(jsonStr(cr.caseId())).append(",\"status\":")
+						.append(jsonStr(cr.status().name()));
+				cr.baselineError().ifPresent(e -> sb.append(",\"baselineError\":").append(jsonStr(e)));
+				cr.candidateError().ifPresent(e -> sb.append(",\"candidateError\":").append(jsonStr(e)));
+				sb.append(",\"deltas\":[");
+				for (int j = 0; j < cr.decisionDeltas().size(); j++) {
+					if (j > 0)
+						sb.append(',');
+					DmnPolicyDiff.DecisionDelta d = cr.decisionDeltas().get(j);
+					sb.append("{\"decision\":").append(jsonStr(d.decisionName())).append(",\"baselineValue\":");
+					appendJsonValue(sb, d.baselineValue());
+					sb.append(",\"candidateValue\":");
+					appendJsonValue(sb, d.candidateValue());
+					sb.append(",\"outputChanged\":").append(d.outputChanged()).append(",\"traceChanged\":")
+							.append(d.traceChanged()).append(",\"baselineMatchedRules\":")
+							.append(d.baselineMatchedRules()).append(",\"candidateMatchedRules\":")
+							.append(d.candidateMatchedRules()).append(",\"baselineSelectedRules\":")
+							.append(d.baselineSelectedRules()).append(",\"candidateSelectedRules\":")
+							.append(d.candidateSelectedRules()).append('}');
+				}
+				sb.append("]}");
+			}
+			sb.append("]}");
+			out.println(sb);
+		} else {
+			out.println("Policy Replay Diff: total=" + report.totalCases() + ", unchanged=" + report.unchangedCases()
+					+ ", outputChanged=" + report.outputChangedCases() + ", traceChangedOnly="
+					+ report.traceChangedOnlyCases() + ", errors=" + report.errorCases());
+			out.println("Scope: " + report.scopeDisclaimer());
+			for (DmnPolicyDiff.CaseResult cr : report.cases()) {
+				out.println("  [" + cr.status() + "] " + cr.caseId());
+				for (DmnPolicyDiff.DecisionDelta d : cr.decisionDeltas()) {
+					out.println("    - " + d.decisionName() + ": " + d.baselineValue() + " -> " + d.candidateValue()
+							+ " (selected " + d.baselineSelectedRules() + " -> " + d.candidateSelectedRules() + ")");
+				}
+			}
+		}
+		return report.errorCases() > 0 ? EXIT_FAILURE : EXIT_OK;
+	}
+
+	private static void appendJsonValue(StringBuilder sb, Object value) {
+		if (value == null) {
+			sb.append("null");
+		} else if (value instanceof Boolean || value instanceof Number) {
+			sb.append(value);
+		} else if (value instanceof String s) {
+			sb.append(jsonStr(s));
+		} else if (value instanceof List<?> list) {
+			sb.append('[');
+			for (int i = 0; i < list.size(); i++) {
+				if (i > 0)
+					sb.append(',');
+				appendJsonValue(sb, list.get(i));
+			}
+			sb.append(']');
+		} else if (value instanceof Map<?, ?> map) {
+			sb.append('{');
+			boolean first = true;
+			for (var e : map.entrySet()) {
+				if (!first)
+					sb.append(',');
+				first = false;
+				sb.append(jsonStr(String.valueOf(e.getKey()))).append(':');
+				appendJsonValue(sb, e.getValue());
+			}
+			sb.append('}');
+		} else {
+			sb.append(jsonStr(value.toString()));
+		}
+	}
+
 	private static DmnSource readSource(Path file) throws Exception {
 		return new DmnSource(DmnSourceId.of(file.toUri().toString()), Files.readAllBytes(file));
 	}
 
 	private void printUsage() {
-		out.println("""
-				Usage: dmnc <command> [options] [--format text|json]
-				Commands:
-				  check      <file> [--strict]                            Parse and compile model + imports
-				  format     <file.decision> [--write|--check]            Format .decision canonically (or verify)
-				  test       <file.decision>                              Run inline test blocks
-				  synthesize <file.decision>                              Synthesize minimal witness test scenarios
-				  inspect    <file.decision|file.dmn|file.dmnir>          Inspect model schema or DMNIR metadata/SHA-256
-				  compile    <file> --out <model.dmnir>                   Compile to portable .dmnir artifact
-				  export     <file.dmnir|file.decision> --out <dir> [--dmn-version 1.6|1.5|1.3]
-				                                                          Export conforming DMN XML (default 1.6)
-				Options:
-				  --format text|json                                      Output format (default: text)
-				  -I, --import-path <dir>                                 Override base directory for model imports
-				  -V, --version                                           Print CLI version
-				  -h, --help                                              Show this help
-				""");
+		out.println(
+				"""
+						Usage: dmnc <command> [options] [--format text|json]
+						Commands:
+						  check      <file> [--strict]                            Parse and compile model + imports
+						  format     <file.decision> [--write|--check]            Format .decision canonically (or verify)
+						  test       <file.decision>                              Run inline test blocks
+						  synthesize <file.decision>                              Synthesize minimal witness test scenarios
+						  inspect    <file.decision|file.dmn|file.dmnir>          Inspect model schema or DMNIR metadata/SHA-256
+						  eval       <file> --input <json|@file> [--trace]        Evaluate model (with optional rule/dependency trace)
+						  diff       <v1> <v2> --dataset <dataset.json>           Bounded policy replay diff between two model versions
+						  compile    <file> --out <model.dmnir>                   Compile to portable .dmnir artifact
+						  export     <file.dmnir|file.decision> --out <dir> [--dmn-version 1.6|1.5|1.3]
+						                                                          Export conforming DMN XML (default 1.6)
+						Options:
+						  --format text|json                                      Output format (default: text)
+						  -I, --import-path <dir>                                 Override base directory for model imports
+						  -V, --version                                           Print CLI version
+						  -h, --help                                              Show this help
+						""");
 	}
 }

@@ -72,10 +72,12 @@ DecisionModel model =
         Path.of("traffic.dmn")
     );
 ```
+
 ------------------------------------------------------------------------
 ### 9.2.2 API-002 --- Hide Compiler Internals
 
 Application code should never directly access:
+
 ```java
 XmlReader
 FeelParser
@@ -83,11 +85,14 @@ SemanticAnalyzer
 Optimizer
 RuntimeBuilder
 ```
+
 ------------------------------------------------------------------------
 Instead:
+
 ```java
 Compiler
 ```
+
 is the facade.
 ------------------------------------------------------------------------
 ### 9.2.3 API-003 --- Stable Contracts
@@ -95,37 +100,48 @@ is the facade.
 Public interfaces evolve slowly.
 
 Internal modules may change:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     current["VTD-XML"] --> replacement["Different XML parser"]
 ```
+
 without affecting users.
 ------------------------------------------------------------------------
 <a id="contents-section-3"></a>
 ## 9.3 Public API Modules
 
 Recommended module:
+
 ```text
 dmn-api
 ```
+
 Dependencies:
+
 ```text
 dmn-runtime-api
 dmn-model-api
 ```
+
 The API module must NOT depend on:
+
 ```text
 antlr
 vtd-xml
 compiler passes
 ```
+
 ------------------------------------------------------------------------
 Package:
+
 ```text
 io.finmsg.dmn.api
 ```
+
 Structure:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -138,12 +154,14 @@ flowchart TD
     API --> C7["Backend"]
     API --> C8["Version"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-4"></a>
 ## 9.4 Compiler API
 
 Main entry point:
+
 ```java
 public interface Compiler {
     CompilationResult compile(
@@ -151,8 +169,10 @@ public interface Compiler {
     );
 }
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```java
 CompilationResult result =
     compiler.compile(
@@ -161,6 +181,7 @@ CompilationResult result =
         )
     );
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-5"></a>
@@ -168,6 +189,7 @@ CompilationResult result =
 
 Configuration is explicit.
 Example:
+
 ```java
 Compiler compiler =
     Compiler.builder()
@@ -179,8 +201,10 @@ Compiler compiler =
         )
         .build();
 ```
+
 ------------------------------------------------------------------------
 Possible options:
+
 ```text
 backend
 optimization level
@@ -189,6 +213,7 @@ cache
 security limits
 source mapping
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-6"></a>
@@ -197,6 +222,7 @@ source mapping
 Compilation returns a structured result.
 
 Example:
+
 ```java
 public interface CompilationResult {
     boolean successful();
@@ -204,14 +230,17 @@ public interface CompilationResult {
     List<Diagnostic> diagnostics();
 }
 ```
+
 ------------------------------------------------------------------------
 Usage:
+
 ```java
 if(result.successful()) {
     DecisionModel model =
         result.model();
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-7"></a>
@@ -220,6 +249,7 @@ if(result.successful()) {
 Compiler errors are first-class objects.
 
 Example:
+
 ```java
 public record Diagnostic(
     Severity severity,
@@ -228,8 +258,10 @@ public record Diagnostic(
     SourceLocation location
 ){}
 ```
+
 ------------------------------------------------------------------------
 Example result:
+
 ```text
 ERROR DMN-2004
 Unknown variable:
@@ -237,6 +269,7 @@ speedLimit
 traffic.dmn
 line 25
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-8"></a>
@@ -245,27 +278,32 @@ line 25
 The compiled decision model represents executable output.
 
 Example:
+
 ```java
 public interface DecisionModel {
     String name();
     DecisionExecutor executor();
 }
 ```
+
 ------------------------------------------------------------------------
 
 The application does not know whether the model came from:
+
 ```text
 Java generation
 Bytecode
 Interpreter
 Native backend
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-9"></a>
 ## 9.9 Decision Execution API
 
 Runtime API:
+
 ```java
 public interface DecisionExecutor {
     DecisionResult execute(
@@ -273,14 +311,17 @@ public interface DecisionExecutor {
     );
 }
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```java
 DecisionResult result =
     executor.execute(
         input
     );
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-10"></a>
@@ -291,6 +332,7 @@ Two supported modes.
 ### 9.10.1 Generic Input
 
 Flexible:
+
 ```java
 DecisionInput input =
     DecisionInput.builder()
@@ -300,34 +342,41 @@ DecisionInput input =
         )
         .build();
 ```
+
 ------------------------------------------------------------------------
 ### 9.10.2 Generated Input
 
 High-performance:
+
 ```java
 TrafficInput input =
     new TrafficInput(
         120
     );
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-11"></a>
 ## 9.11 Result API
 
 Example:
+
 ```java
 public interface DecisionResult {
     Object value();
     Map<String,Object> outputs();
 }
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```java
 Penalty penalty =
     result.value();
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-12"></a>
@@ -336,6 +385,7 @@ Penalty penalty =
 The API supports multiple targets.
 
 Example:
+
 ```java
 Compiler compiler =
     Compiler.builder()
@@ -344,8 +394,10 @@ Compiler compiler =
         )
         .build();
 ```
+
 ------------------------------------------------------------------------
 Available:
+
 ```text
 JAVA
 RUST
@@ -353,6 +405,7 @@ GO
 SPARK_SQL
 WASM
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-13"></a>
@@ -361,6 +414,7 @@ WASM
 Advanced users may access pipeline stages.
 
 Example:
+
 ```java
 CompilerPipeline pipeline =
     PipelineBuilder.create()
@@ -370,6 +424,7 @@ CompilerPipeline pipeline =
         .runtimeBuilder()
         .build();
 ```
+
 ------------------------------------------------------------------------
 
 This API is considered advanced.
@@ -381,11 +436,13 @@ This API is considered advanced.
 
 For large environments:
 Example:
+
 ```java
 compiler.compile(
     InputStream stream
 );
 ```
+
 ------------------------------------------------------------------------
 Benefits:
 -   lower memory
@@ -398,6 +455,7 @@ Benefits:
 Large repositories require incremental builds.
 
 Example:
+
 ```java
 CompilationCache cache =
     new CompilationCache();
@@ -407,6 +465,7 @@ compiler.compileIncremental(
     cache
 );
 ```
+
 ------------------------------------------------------------------------
 
 Only changed artifacts are rebuilt.
@@ -419,6 +478,7 @@ Only changed artifacts are rebuilt.
 The compiler integrates into builds.
 
 Example:
+
 ```xml
 <plugin>
     <groupId>
@@ -429,17 +489,22 @@ Example:
     </artifactId>
 </plugin>
 ```
+
 ------------------------------------------------------------------------
 Build:
+
 ```bash
 mvn compile
 ```
+
 Pipeline:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     Files["DMN Files"] --> Comp["Compiler"] --> Java["Generated Java"] --> Javac["javac"] --> App["Application"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-17"></a>
@@ -447,23 +512,30 @@ flowchart TD
 
 Command-line access:
 Example:
+
 ```bash
 dmn compile traffic.dmn
 ```
+
 ------------------------------------------------------------------------
 Options:
+
 ```bash
 --backend java
 --optimize max
 --output target/generated
 --diagnostics verbose
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```bash
 dmn inspect traffic.dmn
 ```
+
 shows:
+
 ```text
 Decisions:
 Penalty
@@ -472,6 +544,7 @@ SpeedCheck -> Penalty
 Runtime IR size:
 3.2 KB
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-18"></a>
@@ -483,11 +556,13 @@ Future support:
 -   Language Server Protocol
 
 The API enables:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     Editor["Editor"] --> DiagAPI["Compiler Diagnostics API"] --> Comp["Compiler"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-19"></a>
@@ -496,10 +571,13 @@ flowchart TD
 Public API follows semantic versioning.
 
 Example:
+
 ```text
 1.0.0
 ```
+
 Meaning:
+
 ```text
 Major
 breaking changes
@@ -508,30 +586,36 @@ new features
 Patch
 bug fixes
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-20"></a>
 ## 9.20 API Compatibility Rules
 
 Allowed:
+
 ```text
 Add new methods
 Add new backends
 Add new diagnostics
 ```
+
 ------------------------------------------------------------------------
 Breaking:
+
 ```text
 Remove interfaces
 Change method signatures
 Change result semantics
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-21"></a>
 ## 9.21 Example Complete Application
 
 Application code:
+
 ```java
 public class Application {
 public static void main(
@@ -561,6 +645,7 @@ System.out.println(
 }
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-22"></a>
@@ -578,6 +663,7 @@ The public API provides:
 -   future IDE integration
 
 The user sees:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD

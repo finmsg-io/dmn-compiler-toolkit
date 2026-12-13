@@ -1,20 +1,20 @@
 # Release 1.6.0 work package — Adoption Workflow, Explainability & Policy Replay
 
-Date: 2026-12-13. Status: **planned** — follows `v1.5.1` (all `v1.5.0` assessment hardening, Astro Starlight migration, and Pass 1 documentation cleanup were moved to `prompts/details/release-1.5.1-work-package.md`).
-Baseline: `v1.5.1` (`feature/prep-v1.5.1`).
+Date: 2026-12-13. Status: **active (`feature/prep-v1.6.0`)** — follows `v1.5.1` (all `v1.5.0` assessment hardening, Astro Starlight migration, and Pass 1 documentation cleanup were shipped in `v1.5.1`).
+Baseline: `v1.5.1` (`main` `34e1afb0`).
 
 ---
 
-## Execution progress (`v1.6.0`)
+## Execution progress (`feature/prep-v1.6.0`)
 
 | Slice | Priority | Status | Key verified evidence |
 | --- | --- | --- | --- |
-| `R16-06` | High | Planned | Define the single end-to-end adoption acceptance scenario & expected results (one realistic model, one default packaging target, explicit inputs/outputs/policy-change cases) before implementing tracing and replay |
-| `R16-07` | High | Planned | Cross-cutting interpreter tracing & explainability (`dmn-runtime` / `dmn-compiler`, consumed by CLI, MCP, Workbench, and `IDEA-009`): optional tracing with result-preservation proof, `matchedRuleIds` vs. `selectedRuleIds`, dynamically evaluated dependencies, and intermediate values |
-| `R16-08` | High | Planned | Policy replay & comparison (`dmnc diff` / `dmn_diff_policy`): explicit dataset replay using FEEL-aware equality, reporting output changes, runtime/compilation errors, and trace differences separately, explicitly bounded to the supplied dataset |
-| `R16-09` | Medium | Planned | Realistic Apache Flink append-only streaming enrichment example (`examples/`): deterministic inputs and asserted outputs, malformed input handling, null handling, and explicit model-version boundary |
-| `R16-10` | Medium | Planned | Executable end-to-end adoption walkthrough (CI-tested): import -> edit -> synthesize -> explain -> replay diff -> package for the default target, with secondary deployment targets as optional extensions |
-| `R16-11` | Medium | Planned | **Pre-release documentation rerun (Pass 2):** Re-run the `R151-07` documentation refinement, refactoring, and actualization pass after `R16-06`..`R16-10` land so all `v1.6.0` capabilities (tracing, policy diff, Flink streaming example, E2E walkthrough) are documented concisely in Astro Starlight with zero outdated noise, persona alignment, humble asset-focused tone, and green `verify_documentation.py` + Starlight build |
+| `R16-06` | High | Done | Defined canonical v1 -> v2 Payment Release Policy acceptance scenario (`examples/adoption-walkthrough/payment-release-v1.decision`, `payment-release-v2.decision`, 6-case `dataset.json`, `acceptance-spec.md`) with default packaging target (`DMNIR v1.0` + Generated Java) |
+| `R16-07` | High | Done | Implemented cross-cutting interpreter tracing (`DmnDecisionTrace`, `DmnExecutionTrace`, `DmnTracedEvaluationResult`, `DmnRuntime.evaluateWithTrace`) with zero overhead when disabled, `DmnCompiledModel.evaluateWithTrace`, `dmnc eval --trace`, and MCP `dmn_evaluate` `trace: true` (`DmnRuntimeTracingTest`, `DmnTracingAndPolicyDiffTest`, `DmnMcpServerTest`) |
+| `R16-08` | High | Done | Implemented bounded policy replay diff (`DmnPolicyDiff`, `SimpleJsonParser`, `dmnc diff --dataset`, MCP `dmn_diff_policy` tool #12) using FEEL-aware equality (`DmnRuntime.equal`), reporting `OUTPUT_CHANGED`, `TRACE_CHANGED_ONLY`, `ERROR`, and `UNCHANGED` separately with explicit bounded-dataset scope disclaimer |
+| `R16-09` | Medium | Done | Added realistic Apache Flink 2.3.1 append-only streaming enrichment example (`examples/flink-streaming-enrichment/payment-enrichment-v1.decision`, `README.md`) and CI-verified `FlinkStreamingEnrichmentExampleTest` covering valid rows, null handling, malformed inputs, and explicit `model_version` boundary |
+| `R16-10` | Medium | Done | Added executable CI-tested end-to-end adoption walkthrough (`examples/adoption-walkthrough/README.md`, `AdoptionWalkthroughEndToEndTest`) proving `check -> test -> synthesize -> eval --trace -> diff -> compile (.dmnir) + DmnJavaGenerator` |
+| `R16-11` | Medium | Done | **Pre-release documentation rerun (Pass 2):** Normalized fenced code block spacing across 13 maintained docs, unified Expressive Code framing in `docs-site/src/styles/custom.css`, documented `dmnc eval --trace`, `dmnc diff`, `dmn_diff_policy` (12 MCP tools), Flink streaming example, and E2E walkthrough across Starlight guides; `verify_documentation.py` and `npm --prefix docs-site run build` (`93` pages) passed |
 
 ---
 

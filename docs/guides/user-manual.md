@@ -28,7 +28,7 @@ You can author models in either:
 
 A reusable Business Knowledge Model (BKM) library (`dq-library.decision`):
 
-```text
+```decision
 // Reusable Data Quality BKM Library
 model DataQualityLibrary
 namespace "urn:finmsg:examples:dq-library"
@@ -80,7 +80,7 @@ For live diagnostics, comment-preserving format-on-save, dot-completion, and VS 
 
 ## 3. Using the Standalone CLI (`dmn-compiler-*-cli.jar`)
 
-The standalone CLI (`dmnc` / `dmn-compiler-*-cli.jar`) exposes `check`, `format`, `test`, `synthesize`, `inspect`, `compile`, and `export` subcommands with both human-readable (`--format text`, default) and machine-readable (`--format json`) output.
+The standalone CLI (`dmnc` / `dmn-compiler-*-cli.jar`) exposes `check`, `format`, `test`, `synthesize`, `inspect`, `eval`, `diff`, `compile`, and `export` subcommands with both human-readable (`--format text`, default) and machine-readable (`--format json`) output.
 
 ### Exit codes
 
@@ -107,12 +107,20 @@ java -jar dmn-compiler-cli.jar synthesize payment-quality-check.decision
 # 4. Inspect a model schema or portable .dmnir artifact metadata & canonical SHA-256
 java -jar dmn-compiler-cli.jar --format json inspect payment-quality-check.decision
 
-# 5. Compile to portable DMNIR v1.0 and print the canonical-wire SHA-256 digest
+# 5. Evaluate a model with optional interpreter tracing (matched vs. selected rules & dynamic dependencies)
+java -jar dmn-compiler-cli.jar --format json eval payment-release-v1.decision --input @input.json --trace
+
+# 6. Bounded policy replay diff between v1 and v2 over an explicit dataset (FEEL-aware equality)
+java -jar dmn-compiler-cli.jar --format json diff payment-release-v1.decision payment-release-v2.decision --dataset dataset.json
+
+# 7. Compile to portable DMNIR v1.0 and print the canonical-wire SHA-256 digest
 java -jar dmn-compiler-cli.jar --format json compile payment-quality-check.decision --out payment-quality-check.dmnir
 
-# 6. Export conforming DMN 1.6 (or 1.5 / 1.3) XML
+# 8. Export conforming DMN 1.6 (or 1.5 / 1.3) XML
 java -jar dmn-compiler-cli.jar export payment-quality-check.decision --dmn-version 1.6 --out ./exported-xml
 ```
+
+For a complete CI-tested adoption walkthrough (`check -> test -> synthesize -> eval --trace -> diff -> package`), see `examples/adoption-walkthrough/README.md`.
 
 ---
 
@@ -136,9 +144,10 @@ Every backend is verified at **3,437 / 3,437 (100.00%)** on the pinned official 
 | --- | --- | --- |
 | **Java Interpreter** | `dmn-runtime` | Dynamic deployment, hot-reloading models without `javac` |
 | **Generated Java** | `dmn-generator-java` | Low-latency, zero-reflection JVM services (2.2x–6.0x faster than interpreter) |
-| **Standalone Rust** | `dmn-generator-rust` | Zero-JVM native binaries, sidecars, edge/embedded deployments ([Rust Guide](rust-generator-guide.md)) |
-| **Spark SQL** | `dmn-generator-sparksql` | Batch & lakehouse decision evaluation in Apache Spark / Databricks (100% native TCK, 0 fallback) |
-| **gRPC Services** | `dmn-grpc` | Generic or strongly-typed HTTP/2 Protobuf decision microservices |
+| **Standalone Rust & WebAssembly** | `dmn-generator-rust` | Zero-JVM native binaries, Arrow FFI, and browser/edge `.wasm` ([Rust Guide](rust-generator-guide.md), [WASM Guide](webassembly-guide.md)) |
+| **Apache Spark SQL** | `dmn-generator-sparksql` | Batch & lakehouse decision evaluation in Apache Spark / Databricks (100% native TCK, 0 fallback) |
+| **Apache Flink SQL** | `dmn-generator-flinksql` | Pure-CTE batch & append-only streaming enrichment in Apache Flink 2.3.1 (100% native TCK, 0 fallback; [Flink Guide](flink-sql-developer-guide.md)) |
+| **gRPC Services** | `dmn-grpc` | Generic or strongly-typed HTTP/2 Protobuf decision microservices & GraalVM native sidecar |
 
 ---
 

@@ -76,6 +76,7 @@ flowchart TD
     pn --> ir
     ir --> codegen["Code Generator"]
 ```
+
 The **Pass Manager** orchestrates the complete compilation process.
 
 ------------------------------------------------------------------------
@@ -84,6 +85,7 @@ The **Pass Manager** orchestrates the complete compilation process.
 ## 17.3 Compiler Context
 
 Compilation state is maintained in a single immutable context.
+
 ```java
 public interface CompilerContext {
     SemanticModel semanticModel();
@@ -93,6 +95,7 @@ public interface CompilerContext {
     CompilerConfiguration configuration();
 }
 ```
+
 The context is passed to compiler passes.
 
 Compiler passes must never access global state.
@@ -101,6 +104,7 @@ Compiler passes must never access global state.
 ### 17.3.1 Why a Compiler Context?
 
 Without a context:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -108,13 +112,16 @@ flowchart TD
     gv --> st["Singletons"]
     st --> hd["Hidden Dependencies"]
 ```
+
 With a context:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     ctx["CompilerContext"] --> ed["Explicit Dependencies"]
     ed --> de["Deterministic Execution"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-4"></a>
@@ -123,6 +130,7 @@ flowchart TD
 The compiler executes a sequence of passes.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -136,6 +144,7 @@ flowchart TD
     inline --> rt["Runtime Builder"]
     rt --> gen["Java Generator"]
 ```
+
 Each stage has exactly one responsibility.
 
 ------------------------------------------------------------------------
@@ -144,6 +153,7 @@ Each stage has exactly one responsibility.
 ## 17.5 Compiler Pass
 
 Every compiler pass implements a common interface.
+
 ```java
 public interface CompilerPass {
     String name();
@@ -154,6 +164,7 @@ public interface CompilerPass {
     );
 }
 ```
+
 Characteristics:
 -   stateless
 -   deterministic
@@ -195,6 +206,7 @@ Examples:
 ## 17.7 Pass Manager
 
 The Pass Manager coordinates execution.
+
 ```java
 public interface PassManager {
     void register(
@@ -206,6 +218,7 @@ public interface PassManager {
     );
 }
 ```
+
 Responsibilities:
 -   ordering
 -   diagnostics
@@ -219,18 +232,22 @@ Responsibilities:
 Passes execute in dependency order.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     rt["Resolve Types"] --> cf["Constant Folding"]
     cf --> inl["Inlining"]
 ```
+
 Invalid ordering:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     inl["Inlining"] --> rt["Resolve Types"]
 ```
+
 because type information is required first.
 
 The Pass Manager validates scheduling rules.
@@ -243,17 +260,21 @@ The Pass Manager validates scheduling rules.
 Each pass declares its prerequisites.
 
 Example:
+
 ```java
 public interface CompilerPass {
     Set<Class<?>> requires();
 }
 ```
+
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     inl["Inlining"] -- requires --> cf["Constant Folding"]
 ```
+
 The Pass Manager constructs a dependency graph.
 
 ------------------------------------------------------------------------
@@ -262,6 +283,7 @@ The Pass Manager constructs a dependency graph.
 ## 17.10 Compiler Phases
 
 The compiler groups passes into phases.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -271,6 +293,7 @@ flowchart TD
     opt --> low["Lowering"]
     low --> gen["Generation"]
 ```
+
 Phases simplify diagnostics and tooling.
 
 ------------------------------------------------------------------------
@@ -279,12 +302,14 @@ Phases simplify diagnostics and tooling.
 ## 17.11 Intermediate Representations
 
 The compiler operates on three primary representations.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     sm["Semantic Model"] --> feel["FEEL AST"]
     feel --> ir["Runtime IR"]
 ```
+
 Each representation is immutable.
 
 Compiler passes replace representations rather than mutating them.
@@ -295,12 +320,14 @@ Compiler passes replace representations rather than mutating them.
 ## 17.12 Diagnostics Propagation
 
 Compiler passes report diagnostics through the context.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     p["Compiler Pass"] --> dc["Diagnostic Collector"]
     dc --> cr["Compilation Result"]
 ```
+
 Passes never print directly to the console.
 
 ------------------------------------------------------------------------
@@ -311,19 +338,23 @@ Passes never print directly to the console.
 Large repositories benefit from incremental builds.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     dmn["Traffic.dmn"] -- changed --> comp["Compile"]
     comp --> ir["Runtime IR"]
 ```
+
 Unchanged models reuse cached artifacts.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     dmn["Customer.dmn"] -- unchanged --> cache["Cache"]
     cache --> reuse["Reuse (Artifacts)"]
 ```
+
 The Pass Manager determines which passes must be rerun.
 
 ------------------------------------------------------------------------
@@ -332,6 +363,7 @@ The Pass Manager determines which passes must be rerun.
 ## 17.14 Parallel Compilation
 
 Independent models can compile simultaneously.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -339,6 +371,7 @@ flowchart TD
     mb["Model B"] --> t2["Thread 2"]
     mc["Model C"] --> t3["Thread 3"]
 ```
+
 Compiler passes remain thread-safe by avoiding mutable shared state.
 
 ------------------------------------------------------------------------
@@ -349,6 +382,7 @@ Compiler passes remain thread-safe by avoiding mutable shared state.
 Each pass records execution statistics.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -357,6 +391,7 @@ flowchart TD
     pass --> m2["Diagnostics: 0"]
     pass --> m3["Objects Allocated: 2,300"]
 ```
+
 Metrics help identify performance bottlenecks.
 
 ------------------------------------------------------------------------
@@ -365,6 +400,7 @@ Metrics help identify performance bottlenecks.
 ## 17.16 Pipeline Visualization
 
 The compiler can expose its execution graph.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -374,6 +410,7 @@ flowchart TD
     opt --> rt["Runtime Builder"]
     rt --> gen["Java Generator"]
 ```
+
 Useful for:
 -   debugging
 -   documentation
@@ -385,12 +422,14 @@ Useful for:
 New compiler passes can be added without modifying existing code.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     ep["Existing Pipeline"] --> inp["Insert New Pass (Extension)"]
     inp --> cp["Continue Pipeline"]
 ```
+
 Typical extensions:
 -   custom optimization
 -   static analysis
@@ -401,12 +440,14 @@ Typical extensions:
 ## 17.18 Failure Handling
 
 Compilation stops when a phase produces fatal diagnostics.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     rt["Resolve Types"] --> err["Fatal Diagnostic (ERROR)"]
     err --> stop["Compilation Stops"]
 ```
+
 Warnings and informational diagnostics do not stop compilation.
 
 ------------------------------------------------------------------------
@@ -417,6 +458,7 @@ Warnings and informational diagnostics do not stop compilation.
 The compiler emits structured events during execution.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -424,6 +466,7 @@ flowchart TD
     pf --> oa["OptimizationApplied"]
     oa --> cf["CompilationFinished"]
 ```
+
 These events can feed logging, profiling, or IDE integrations without
 coupling the compiler to a specific logging framework.
 
@@ -433,6 +476,7 @@ coupling the compiler to a specific logging framework.
 ## 17.20 Reference Pipeline
 
 The default pipeline for Version 1.0 is:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -450,6 +494,7 @@ flowchart TD
     di --> rir["Runtime IR Generation"]
     rir --> bg["Backend Generation"]
 ```
+
 Future releases may add passes, but existing pass contracts should
 remain stable.
 ------------------------------------------------------------------------
@@ -458,6 +503,7 @@ remain stable.
 ## 17.21 Internal Package Layout
 
 A recommended package organization is:
+
 ```text
 io.finmsg.dmn.compiler
     Compiler
