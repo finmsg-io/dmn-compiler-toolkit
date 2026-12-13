@@ -27,8 +27,7 @@
 - [17.22 Summary](#contents-section-22)
 <!-- generated-toc:end -->
 
-!!! note "Implementation & Evolution Baseline"
-    The core multi-pass pipeline (XML parsing, FEEL AST construction, whole-model semantic analysis, Runtime IR lowering, and Java code generation) is fully implemented across the 10 reactor modules orchestrated by `dmn-compiler`. Advanced infrastructure features (dynamic external plugin passes, parallel multi-file dispatch, and distributed compilation caches) evolve under the extension roadmap.
+> **Implementation & Evolution Baseline:** The multi-pass pipeline (DMN XML & `.decision` DSL frontends, FEEL AST construction, whole-model semantic analysis, Runtime IR lowering, static optimization, portable `DMNIR v1.0`, interpreter tracing, policy diff, and Java/Spark SQL/Flink SQL/gRPC/LSP backends) is implemented across the **17 default Maven reactor modules** orchestrated by `dmn-compiler`, plus the standalone Rust/WebAssembly crate `dmn-generator-rust`. Advanced infrastructure features (dynamic external plugin passes and distributed compilation caches) remain future extensions.
 
 
 <a id="contents-section-1"></a>

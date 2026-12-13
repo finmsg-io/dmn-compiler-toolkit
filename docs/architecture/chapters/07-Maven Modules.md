@@ -23,28 +23,46 @@
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
-flowchart TD
-    Root["dmn-compiler-toolkit"] --> Pom["pom.xml (Parent POM)"]
-    Root --> Proto["dmn-protobuf"]
-    Root --> Portable["dmn-ir-protobuf<br/>Experimental portable wire schema"]
-    Root --> Codec["dmn-ir-codec<br/>Bounded portable artifact validation"]
-    Codec --> Portable
-    Root --> Front["dmn-frontend-xml"]
-    Root --> Feel["dmn-feel-parser"]
-    Root --> Sem["dmn-semantic-analysis"]
-    Root --> IR["dmn-runtime-ir"]
-    Root --> Runtime["dmn-runtime"]
-    Root --> Comp["dmn-compiler"]
-    Root --> JavaGen["dmn-generator-java"]
-    Root --> SparkGen["dmn-generator-sparksql"]
-    Root --> TCK["dmn-tck-runner"]
+flowchart LR
+    Root["dmn-compiler-toolkit (17 reactor modules)"] --> Core
+    Root --> Backends
+    Root --> Tooling
+
+    subgraph Core["Core Pipeline & IR"]
+        Proto["dmn-protobuf"]
+        Portable["dmn-ir-protobuf (DMNIR v1.0)"]
+        Codec["dmn-ir-codec (SHA-256 & verification)"]
+        FrontXml["dmn-frontend-xml"]
+        FrontDsl["dmn-frontend-dsl"]
+        Feel["dmn-feel-parser"]
+        Sem["dmn-semantic-analysis"]
+        IR["dmn-runtime-ir"]
+        Runtime["dmn-runtime"]
+        Opt["dmn-optimizer"]
+        Comp["dmn-compiler"]
+    end
+
+    subgraph Backends["Execution Backends"]
+        JavaGen["dmn-generator-java"]
+        SparkGen["dmn-generator-sparksql"]
+        FlinkGen["dmn-generator-flinksql"]
+        Grpc["dmn-grpc"]
+        RustGen["dmn-generator-rust (standalone Rust crate)"]
+    end
+
+    subgraph Tooling["IDE, MCP & Verification"]
+        Lsp["dmn-lsp (LSP + 12-tool MCP)"]
+        Smoke["dmn-smoke-test"]
+        TCK["dmn-tck / dmn-tck-runner (opt-in)"]
+        Bench["dmn-benchmarks / dmn-models (opt-in)"]
+    end
 ```
 
-All modules use:
+All Maven modules use:
 
 ```text
 groupId: io.finmsg.dmn
-version: 1.0.0-SNAPSHOT
+version: 1.5.1 (released) / 1.6.0 (active)
 Java:    25
 ```
 
@@ -70,21 +88,12 @@ The text schema does not depend on the parsed schema. `feel.proto` composes both
 <a id="portable-dmnir"></a>
 ## 7.2a `dmn-ir-protobuf`
 
-Separate experimental Protobuf schema for the authoritative structured portable DMNIR selected
-in [ADR-0026](../adr/adr-0026-structured-portable-dmnir.md). Production depends only on
-`protobuf-java`; tests use JUnit. No existing runtime or frontend depends on this module.
-The experimental profiles 0.0 through 0.8 cover scalars, structured scalar expressions, named
-records, boxed contexts, local bindings, civil dates, typed decision tables, scalar field constraints, named scalar collections and boolean filters. Generated bindings do not establish
-artifact validity; the separate codec validates each exact profile. The compiler layer adapts
-verified artifacts into Runtime IR and exports the admitted graph to DMN 1.6.
+Frozen portable **`DMNIR v1.0`** Protobuf schema ([ADR-0026](../adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](../adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)) with retained backward-compatible decoding for `v0` (`0.0`–`0.11`) artifacts. Production depends only on `protobuf-java`. Covers full DMN 1.3/1.5/1.6 semantics across all 3,437 pinned official TCK cases. Generated bindings do not establish artifact validity; `dmn-ir-codec` validates wire bounds, capability gates, and semantic invariants.
 
 <a id="portable-dmnir-codec"></a>
 ## 7.2b `dmn-ir-codec`
 
-Owns allocation-bounded wire decoding, scalar/record graph validation and lexical-scope validation. Production dependencies are
-`dmn-ir-protobuf` and `protobuf-java`; no compiler, semantic model or runtime dependencies are
-introduced. The reader returns a wrapper constructible only after successful validation.
-See the [reader guide](../../dmnir.md) for policy and API details.
+Owns allocation-bounded wire decoding, canonical-wire SHA-256 digesting (`DmnIrCanonicalizer`), fail-closed capability negotiation, and semantic graph validation. Production dependencies are `dmn-ir-protobuf` and `protobuf-java`; no compiler, semantic model, or runtime dependencies are introduced. See the [DMNIR guide](../../dmnir.md) for policy and API details.
 
 <a id="contents-section-3"></a>
 ## 7.3 `dmn-frontend-xml`
@@ -196,51 +205,15 @@ functions require a future host-binding boundary.
 <a id="contents-section-8"></a>
 ## 7.8 `dmn-compiler`
 
-The experimental portable adapter in `io.finmsg.dmn.compiler.dmnir` depends on
-`dmn-ir-codec` and `dmn-ir-protobuf`. It derives local slots and Runtime IR, preserves source
-identities in bindings, and delegates evaluation to the existing runtime. Dependency direction
-remains downward: neither the execution runtime nor Runtime IR depends on the portable contracts.
-The same package contains `DmnIrScalarProducer`, which reuses source semantics and unoptimized
-lowering for scalar artifacts and retains analyzed named declarations for record artifacts.
-`DmnIrScalarDmnExporter` synthesizes DMN 1.6 XML bundles from the admitted scalar/record profiles.
-See the [DMNIR API guide](../../dmnir.md).
-
-The compiler module owns orchestration and resolver-independent model-source contracts.
-Its source layer includes root-confined filesystem, classpath, and in-memory resolvers. The
-transitive loader uses the XML frontend to parse location-addressable imports, caches loaded
-models by stable source identity, enforces graph bounds, and produces an immutable graph with
-deterministically ordered models and import edges. Missing, ambiguous, conflicting-identity,
-duplicate-model-identity, and cyclic structures are retained as stable ordered diagnostics;
-the result exposes its validity while preserving the safely loaded partial graph. Shared compiler
-diagnostics carry type-safe severity and phase, stable string codes, source and optional model
-identity, optional import context, related source identities, and canonical cycle paths. An
-explicit comparator makes ordering reproducible, and only error severity invalidates a result.
-Later facade slices will adapt lower-stage diagnostics and add explicit dependencies on semantic
-analysis and Runtime IR as orchestration expands; lower-level modules do not depend on compiler
-diagnostic types.
-
-The whole-model-set semantic boundary depends on the FEEL parser and semantic-analysis modules in
-that direction only. It first parses every loaded source, stops the set before semantics if FEEL
-errors exist, and otherwise analyzes every model against the same complete repository. Its
-immutable result is ordered by source identity and retains model identity, per-model compilation
-order, bindings, import edges, and normalized compiler diagnostics. The final compiler facade and
-Runtime IR orchestration remain later slices.
-
-The public `DmnCompiler` facade now composes source loading, whole-set semantics, Runtime IR
-lowering, and optimization. `DmnCompilerOptions` initially carries deterministic graph bounds.
-`DmnCompilationResult` retains immutable loaded and semantic stage results, authoritative ordered
-diagnostics, and optional optimized Runtime IR. Error diagnostics prevent later phases; expected
-lowering failures are adapted at the compiler boundary. This completes the P1 orchestration layer
-without introducing reverse dependencies from any lower-level module.
+Owns public compiler orchestration (`DmnCompiler`, `DmnCompiledModel`), resolver-independent model-source loading (`FilesystemDmnModelResolver`, `ClasspathDmnModelResolver`, `InMemoryDmnModelResolver`), whole-model-set semantic analysis, inline `test` execution (`DmnDslTestRunner`), Decision Scenario Synthesis (`DmnScenarioSynthesizer`), bounded policy replay diff (`DmnPolicyDiff`), the standalone `dmnc` CLI (JVM and GraalVM Native Image), and the `DMNIR v1.0` compiler bridge (`DmnIrScalarProducer`, `DmnIrRuntimeAdapter`, `DmnIrScalarDmnExporter`). Dependency direction remains downward: neither `dmn-runtime` nor `dmn-runtime-ir` depends on portable DMNIR or compiler contracts.
 
 <a id="contents-section-9"></a>
-## 7.9 Target modules
+## 7.9 Additional reactor & standalone modules
 
-```text
-dmn-optimizer
-dmn-codegen-java
-dmn-benchmarks
-```
+- **Reactor generators & tooling:** `dmn-frontend-dsl` (`.decision` DSL), `dmn-optimizer`, `dmn-generator-java`, `dmn-generator-sparksql`, `dmn-generator-flinksql`, `dmn-grpc` (+ `dmn-grpc-native`), `dmn-lsp` (LSP 3.17 + 12-tool MCP server), and `dmn-smoke-test`.
+- **Opt-in profiles:** `dmn-tck`, `dmn-tck-runner`, `dmn-benchmarks`, `dmn-models`.
+- **Standalone non-JVM crate:** `dmn-generator-rust` (native Rust, `pub mod typed`, Apache Arrow C Data Interface, and `--target wasm`).
+- See the [authoritative module catalog](../../modules.md) for full details.
 
 <a id="contents-section-10"></a>
 ## 7.10 Module rules

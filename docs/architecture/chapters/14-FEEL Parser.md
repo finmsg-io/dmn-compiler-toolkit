@@ -104,9 +104,7 @@ The module contains:
 - Traffic Violation XML-to-parsed-model integration test
 
 <a id="contents-section-7"></a>
-## 14.7 Remaining work
+## 14.7 Conformance & ongoing work
 
-- broader official FEEL conformance coverage
-- precise XML-derived source locations
-- recovery behavior for multiple errors inside one individual FEEL source
-- grammar/AST coverage for any remaining DMN 1.5 edge cases
+- All **3,437 pinned official OMG DMN TCK CL2/CL3 cases** parse and execute cleanly (`100.00%`), backed by continuous grammar fuzzing (`FeelContinuousFuzzTest` / `feel-fuzz.yml`).
+- Ongoing focus: richer multi-error recovery inside a single FEEL expression and finer XML-derived source locations.

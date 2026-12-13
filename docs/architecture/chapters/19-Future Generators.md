@@ -25,8 +25,7 @@
 - [19.20 Summary](#contents-section-20)
 <!-- generated-toc:end -->
 
-!!! note "Backend Status Baseline"
-    The primary production Java generator (`dmn-generator-java`) is fully implemented in the main reactor. The distributed Spark SQL generator (`dmn-generator-sparksql`) and gRPC adapter (`dmn-grpc`) are implemented in the incubating profile (`-Pincubator`). The remaining language backends (Rust, Go, LLVM, WebAssembly, and Python) are planned extensions following the decoupled Generator SPI.
+> **Backend Status Baseline (`v1.5.1` / `v1.6.0`):** Java (`dmn-generator-java`), Apache Spark SQL (`dmn-generator-sparksql`), Apache Flink SQL (`dmn-generator-flinksql`), generic & typed gRPC (`dmn-grpc` + `dmn-grpc-native`), and standalone Rust / Arrow FFI / WebAssembly (`dmn-generator-rust`, `--target wasm`) are all **implemented and verified** (`3,437 / 3,437` official OMG DMN TCK across all 8 execution backends). The remaining sections in this `[FUTURE]` chapter document exploratory/deferred language targets (Go, C++, LLVM, Python) per [ADR-0028](../adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 <a id="contents-section-1"></a>
 ## 19.1 Purpose

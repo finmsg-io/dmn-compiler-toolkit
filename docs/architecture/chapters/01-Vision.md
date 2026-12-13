@@ -25,7 +25,7 @@ The objective is to provide a modern compiler infrastructure capable of generati
 - **High-Performance DMN Compiler**: Native-speed compilation and sub-microsecond evaluation latency.
 - **Modern Compiler Architecture**: Multi-pass lowering, SSA-style Runtime IR, and dead-code elimination.
 - **XML-Independent Runtime**: Zero XML parsers, DOM trees, or schema dependencies at runtime.
-- **Multi-Language Code Generation**: Pluggable backend code generators (Pure Java, Spark SQL, LLVM, WASM).
+- **Multi-Language Code Generation**: Pluggable backend code generators (Pure Java, Spark SQL, Flink SQL, gRPC, Rust, WebAssembly).
 - **Deterministic Compilation**: Byte-identical output for identical inputs and configuration.
 - **Small Memory Footprint**: Compact, primitive-slot-based in-memory representations.
 - **Clear Separation of Concerns**: Decoupled frontend, semantic analysis, optimizer, and generators.
@@ -38,5 +38,5 @@ The objective is to provide a modern compiler infrastructure capable of generati
 - **BPMN / Workflow Engine**: Execution is strictly focused on stateless DMN decision logic.
 - **DOM / JAXB Object Model**: In-memory XML representations are strictly excluded from runtime.
 - **Reflection-Based Dynamic Execution**: No runtime reflection, bytecode weaving, or dynamic proxy invocation.
-- **Vendor-Specific Extensions**: Adherence to standard OMG DMN 1.5 without proprietary lock-in.
+- **Vendor-Specific Extensions**: Adherence to standard OMG DMN 1.3 / 1.5 / 1.6 without proprietary lock-in.
 

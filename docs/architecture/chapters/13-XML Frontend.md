@@ -92,7 +92,7 @@ The current protobuf-supported subset is compiler-grade complete:
 
 - QName namespaces, unsupported-content diagnostics, version/namespace conformance, and hostile
   input controls are covered;
-- the complete six-module Maven reactor passes;
+- the complete 17-module Maven reactor passes;
 - this chapter and the completeness audit define the supported-subset/model-extension boundary.
 
 Future XML work is driven by explicit protobuf model extensions, not unfinished reader/writer glue.

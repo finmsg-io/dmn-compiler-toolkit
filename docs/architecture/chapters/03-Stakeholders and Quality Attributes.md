@@ -86,7 +86,7 @@ flowchart TD
         SEC["Security & Fuzzing Suite<br/>(OWASP / Input Limits)"]
         ENF["Maven Enforcer & ArchUnit<br/>(Module Boundary Rules)"]
         SCH["Protobuf Compatibility Check<br/>(Schema Validator)"]
-        COV["JaCoCo & Exhaustiveness<br/>(10 Reactor Modules)"]
+        COV["JaCoCo & Exhaustiveness<br/>(17 Reactor Modules)"]
     end
     QA1 --> TCK
     QA2 --> DIFF

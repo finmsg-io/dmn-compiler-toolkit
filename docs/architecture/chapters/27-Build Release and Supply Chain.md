@@ -19,7 +19,7 @@ This chapter defines the multi-module build system, continuous integration (CI) 
 - **JDK Target**: Java 25 (`<maven.compiler.release>25</maven.compiler.release>`)
 - **Code Formatter**: Spotless (`spotless-maven-plugin:2.46.1`) with Palantir Java Format (`2.50.0`)
 - **Dependency Guard**: Maven Enforcer (`maven-enforcer-plugin:3.5.0`) with strict dependency convergence
-- **Test & Coverage**: JUnit 5 (`5.13.4`), AssertJ (`3.27.6`), JaCoCo (`0.8.14`)
+- **Test & Coverage**: JUnit 5 (`5.13.4`), AssertJ (`3.27.7`), JaCoCo (`0.8.14`) + calibrated coverage floors (`tools/verify_coverage_floors.py`)
 - **Vulnerability Scanner**: OWASP Dependency Check (`12.1.3`)
 
 <a id="contents-section-2"></a>
@@ -38,7 +38,7 @@ flowchart TD
     subgraph BuildCompile["2. Compile & Code Generation Gate"]
         PROTO_GEN["Protobuf Code Generation<br/>(dmn-protobuf)"]
         ANTLR_GEN["ANTLR4 Lexer/Parser Gen<br/>(dmn-feel-parser)"]
-        REACTOR["10 Reactor Modules Compilation"]
+        REACTOR["17 Reactor Modules Compilation"]
     end
 
     subgraph Verification["3. Automated Verification Gate"]
@@ -50,7 +50,7 @@ flowchart TD
     end
 
     subgraph Release["4. Release & Publishing"]
-        GHPKG["GitHub Packages Deployment<br/>(io.finmsg.dmn:1.0.0-SNAPSHOT)"]
+        CENTRAL["Maven Central Portal & GitHub Releases<br/>(io.finmsg.dmn + CLI/LSP/Rust/VSIX + checksums.sha256)"]
     end
     SPOTLESS --> PROTO_GEN
     ENFORCE --> PROTO_GEN
@@ -61,7 +61,7 @@ flowchart TD
     UNIT --> TCK_SUITE
     UNIT --> JMH_SUITE
     UNIT --> OWASP
-    JACOCO --> GHPKG
+    JACOCO --> CENTRAL
 ```
 
 <a id="contents-section-3"></a>
@@ -77,7 +77,7 @@ To safeguard supply chain integrity:
 ## 27.4 Release Governance and Distribution
 
 - **Artifact Group ID**: `io.finmsg.dmn`
-- **Distribution Repository**: Published to GitHub Packages (`https://maven.pkg.github.com/finmsg-io/dmn-compiler-toolkit`).
-- **Release Profile (`-Prelease`)**: Attaches source JARs (`maven-source-plugin`) and Javadoc JARs (`maven-javadoc-plugin`) for enterprise consumers.
-- **Fast Reactor vs Incubator Profiles**: Default reactor builds focus on core stable modules (10 modules); experimental backends (`dmn-grpc`, `dmn-generator-sparksql`) are partitioned into the `-Pincubator` profile.
+- **Distribution Repositories**: Published to **Maven Central** (via Central Portal plugin in `.github/workflows/publish-release.yml`) and **GitHub Releases** (fat CLI/LSP JARs, GraalVM native binaries, standalone Rust tarball, VS Code `.vsix`, and verified `checksums.sha256`). Documentation is built with **Astro Starlight** (`docs-site/`) and deployed via `.github/workflows/deploy-docs.yml`.
+- **Release Profile (`-Prelease`)**: Attaches source JARs (`maven-source-plugin`) and Javadoc JARs (`maven-javadoc-plugin` with `--no-fonts`) and signs artifacts with GPG.
+- **Default Reactor vs. Opt-In Verification Profiles**: The default reactor compiles and tests all **17 production/smoke modules** (including `dmn-generator-sparksql`, `dmn-generator-flinksql`, `dmn-grpc`, and `dmn-lsp`); heavy conformance and benchmark suites (`dmn-tck`, `dmn-tck-runner`, `dmn-benchmarks`, `dmn-models`) are isolated behind `-Ptck`, `-Ptck-flink`, and `-Pbenchmarks`, and gated in `publish-release.yml` before Maven Central publication.
 
