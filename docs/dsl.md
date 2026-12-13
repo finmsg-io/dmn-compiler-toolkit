@@ -17,7 +17,7 @@ A multi-file model consists of a reusable library (`rates.decision`) and a polic
 
 ### `rates.decision`
 
-```text
+```decision
 model "Rates Library"
 namespace "urn:example:dsl:rates"
 id "rates-lib"
@@ -28,7 +28,7 @@ bkm MonthlyRate id "bkm_MonthlyRate"(annualRate: number): number
 
 ### `loan-underwriting.decision`
 
-```text
+```decision
 model "Loan Underwriting"
 namespace "urn:example:dsl:policy"
 id "loan-underwriting"

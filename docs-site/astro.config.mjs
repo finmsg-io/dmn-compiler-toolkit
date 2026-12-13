@@ -1,5 +1,12 @@
+import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+
+const decisionGrammar = JSON.parse(
+  fs.readFileSync(new URL('../editors/vscode/syntaxes/decision.tmLanguage.json', import.meta.url), 'utf8')
+);
+decisionGrammar.name = 'decision';
+decisionGrammar.aliases = ['feel'];
 
 export default defineConfig({
   site: 'https://finmsg-io.github.io',
@@ -19,6 +26,11 @@ export default defineConfig({
         baseUrl: 'https://github.com/finmsg-io/dmn-compiler-toolkit/edit/main/docs/',
       },
       customCss: ['./src/styles/custom.css'],
+      expressiveCode: {
+        shiki: {
+          langs: [decisionGrammar],
+        },
+      },
       head: [
         {
           tag: 'script',

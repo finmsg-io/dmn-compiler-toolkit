@@ -42,7 +42,7 @@ bkm IsValidIsoCurrency(code: string): boolean
 
 A decision model importing the library (`payment-quality-check.decision`):
 
-```text
+```decision
 model PaymentQualityCheck
 namespace "urn:finmsg:examples:payment-quality"
 

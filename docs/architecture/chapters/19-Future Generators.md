@@ -382,7 +382,7 @@ LOAD 100
 COMPARE_GT
 ```
 LLVM IR:
-```llvm
+```text
 define i32 @evaluate_penalty(i32 %speed) {
 entry:
   %cmp = icmp sgt i32 %speed, 100

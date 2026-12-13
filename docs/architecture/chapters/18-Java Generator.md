@@ -451,7 +451,7 @@ The compiler can expose:
 ```
 ------------------------------------------------------------------------
 Build:
-```text
+```bash
 mvn compile
 ```
 executes:
