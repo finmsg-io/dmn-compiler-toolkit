@@ -436,5 +436,46 @@ class DmnMcpServerTest {
 		assertEquals(2L, ((Number) diffPayload.get("traceChangedOnlyCases")).longValue());
 		assertEquals(0L, ((Number) diffPayload.get("unchangedCases")).longValue());
 		assertEquals(0L, ((Number) diffPayload.get("errorCases")).longValue());
+		List<Map<String, Object>> cases = (List<Map<String, Object>>) diffPayload.get("cases");
+		List<Map<String, Object>> firstDeltas = (List<Map<String, Object>>) cases.getFirst().get("deltas");
+		assertTrue(firstDeltas.getFirst().containsKey("baselineDependencies"));
+		assertTrue(firstDeltas.getFirst().containsKey("candidateDependencies"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void diffPolicyOverMcpPreservesHighPrecisionDecimalsFromDatasetPath(@TempDir Path workspace) throws Exception {
+		String v1 = """
+				model "Precision v1"
+				namespace "urn:test:precision:v1"
+				input Rate: number
+				decision Flag: string
+				  requires Rate
+				  = if Rate > 0.12345678901234567890123456788 then "ABOVE" else "BELOW"
+				""";
+		String v2 = """
+				model "Precision v2"
+				namespace "urn:test:precision:v2"
+				input Rate: number
+				decision Flag: string
+				  requires Rate
+				  = if Rate > 0.12345678901234567890123456789 then "ABOVE" else "BELOW"
+				""";
+		Files.writeString(workspace.resolve("prec-v1.decision"), v1);
+		Files.writeString(workspace.resolve("prec-v2.decision"), v2);
+		Files.writeString(workspace.resolve("prec-dataset.json"),
+				"[{\"id\":\"threshold\",\"inputs\":{\"Rate\":0.12345678901234567890123456789}}]");
+
+		List<Map<String, Object>> responses = runSession(workspace, false,
+				List.of(Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_DIFF_POLICY, "arguments",
+								Map.of("baselinePath", "prec-v1.decision", "candidatePath", "prec-v2.decision",
+										"datasetPath", "prec-dataset.json")))));
+		Map<String, Object> diffPayload = parseToolPayload(responses.getFirst());
+		assertEquals(1L, ((Number) diffPayload.get("outputChangedCases")).longValue());
+		List<Map<String, Object>> cases = (List<Map<String, Object>>) diffPayload.get("cases");
+		List<Map<String, Object>> deltas = (List<Map<String, Object>>) cases.getFirst().get("deltas");
+		assertEquals("ABOVE", deltas.getFirst().get("baselineValue"));
+		assertEquals("BELOW", deltas.getFirst().get("candidateValue"));
 	}
 }

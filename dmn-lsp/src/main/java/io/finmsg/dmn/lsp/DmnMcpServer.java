@@ -423,6 +423,8 @@ public final class DmnMcpServer {
 				dm.put("candidateMatchedRules", d.candidateMatchedRules());
 				dm.put("baselineSelectedRules", d.baselineSelectedRules());
 				dm.put("candidateSelectedRules", d.candidateSelectedRules());
+				dm.put("baselineDependencies", d.baselineDependencies());
+				dm.put("candidateDependencies", d.candidateDependencies());
 				deltas.add(dm);
 			}
 			c.put("deltas", deltas);

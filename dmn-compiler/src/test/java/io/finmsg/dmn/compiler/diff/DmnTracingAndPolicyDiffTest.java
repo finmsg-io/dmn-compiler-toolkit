@@ -125,7 +125,42 @@ class DmnTracingAndPolicyDiffTest {
 						dir.resolve("dataset.json").toString(), "--format", "json"});
 		assertThat(diffCode).as("stderr: %s", diffErr).isZero();
 		String diffJson = diffOut.toString();
-		assertThat(diffJson).contains("\"totalCases\":6").contains("\"outputChangedCases\":2")
-				.contains("\"traceChangedOnlyCases\":1").contains("\"unchangedCases\":3").contains("\"errorCases\":0");
+		assertThat(diffJson).contains("\"ok\":true,\"exitCode\":0").contains("\"totalCases\":6")
+				.contains("\"outputChangedCases\":2").contains("\"traceChangedOnlyCases\":1")
+				.contains("\"unchangedCases\":3").contains("\"errorCases\":0").contains("\"baselineDependencies\":")
+				.contains("\"candidateDependencies\":");
+	}
+
+	@Test
+	void evaluateWithTraceIgnoresDecisionOverridesJustLikeNormalEvaluation() {
+		Path dir = walkthroughDir();
+		DmnCompiledModel v1 = compile(dir.resolve("payment-release-v1.decision"));
+
+		Map<String, Object> withDecisionKey = new java.util.LinkedHashMap<>(
+				payment("1000", "EUR", "SEPA", "LOW", false));
+		withDecisionKey.put("RiskTier", "CRITICAL");
+
+		Object normalAction = v1.evaluateDecision("ReleaseAction", withDecisionKey);
+		Object tracedAction = v1.evaluateWithTrace(withDecisionKey).outputs().get("ReleaseAction");
+		assertThat(normalAction).isEqualTo("AUTO_RELEASE");
+		assertThat(tracedAction).isEqualTo(normalAction);
+	}
+
+	@Test
+	void cliDiffJsonReportsFailureStatusWhenDatasetHasErrors(@org.junit.jupiter.api.io.TempDir Path tempDir)
+			throws Exception {
+		Path dir = walkthroughDir();
+		Path badDataset = tempDir.resolve("bad-dataset.json");
+		java.nio.file.Files.writeString(badDataset, "[{\"id\":\"missing-payment\",\"inputs\":{}}]");
+
+		var diffOut = new java.io.ByteArrayOutputStream();
+		var diffErr = new java.io.ByteArrayOutputStream();
+		int diffCode = new io.finmsg.dmn.compiler.cli.DmnDslCli(new java.io.PrintStream(diffOut),
+				new java.io.PrintStream(diffErr))
+				.run(new String[]{"diff", dir.resolve("payment-release-v1.decision").toString(),
+						dir.resolve("payment-release-v2.decision").toString(), "--dataset", badDataset.toString(),
+						"--format", "json"});
+		assertThat(diffCode).isEqualTo(1);
+		assertThat(diffOut.toString()).contains("\"ok\":false,\"exitCode\":1").contains("\"errorCases\":1");
 	}
 }

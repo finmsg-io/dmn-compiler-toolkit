@@ -142,11 +142,6 @@ public final class DmnCompiledModel {
 				Integer slot = inputSlots.get(entry.getKey());
 				if (slot != null) {
 					slotInputs.put(slot, entry.getValue());
-				} else {
-					Integer decSlot = decisionSlots.get(entry.getKey());
-					if (decSlot != null) {
-						slotInputs.put(decSlot, entry.getValue());
-					}
 				}
 			}
 		}

@@ -1,5 +1,6 @@
 package io.finmsg.dmn.lsp;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -269,9 +270,13 @@ final class JsonCodec {
 			}
 			String raw = s.substring(start, pos);
 			if (fp) {
-				return Double.parseDouble(raw);
+				return new BigDecimal(raw);
 			}
-			return Long.parseLong(raw);
+			try {
+				return Long.parseLong(raw);
+			} catch (NumberFormatException overflow) {
+				return new BigDecimal(raw);
+			}
 		}
 
 		private void expect(char c) {

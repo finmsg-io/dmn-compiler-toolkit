@@ -859,10 +859,14 @@ public final class DmnDslCli {
 		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseComp.compiledModel().orElseThrow(),
 				candComp.compiledModel().orElseThrow(), cases);
 
+		int exitCode = report.errorCases() > 0 ? EXIT_FAILURE : EXIT_OK;
+		boolean ok = exitCode == EXIT_OK;
+
 		if (json) {
 			StringBuilder sb = new StringBuilder();
-			sb.append("{\"command\":\"diff\",\"ok\":true,\"exitCode\":0,\"totalCases\":").append(report.totalCases())
-					.append(",\"unchangedCases\":").append(report.unchangedCases()).append(",\"outputChangedCases\":")
+			sb.append("{\"command\":\"diff\",\"ok\":").append(ok).append(",\"exitCode\":").append(exitCode)
+					.append(",\"totalCases\":").append(report.totalCases()).append(",\"unchangedCases\":")
+					.append(report.unchangedCases()).append(",\"outputChangedCases\":")
 					.append(report.outputChangedCases()).append(",\"traceChangedOnlyCases\":")
 					.append(report.traceChangedOnlyCases()).append(",\"errorCases\":").append(report.errorCases())
 					.append(",\"scopeDisclaimer\":").append(jsonStr(report.scopeDisclaimer())).append(",\"cases\":[");
@@ -888,7 +892,11 @@ public final class DmnDslCli {
 							.append(d.baselineMatchedRules()).append(",\"candidateMatchedRules\":")
 							.append(d.candidateMatchedRules()).append(",\"baselineSelectedRules\":")
 							.append(d.baselineSelectedRules()).append(",\"candidateSelectedRules\":")
-							.append(d.candidateSelectedRules()).append('}');
+							.append(d.candidateSelectedRules()).append(",\"baselineDependencies\":");
+					appendJsonValue(sb, d.baselineDependencies());
+					sb.append(",\"candidateDependencies\":");
+					appendJsonValue(sb, d.candidateDependencies());
+					sb.append('}');
 				}
 				sb.append("]}");
 			}
@@ -903,11 +911,12 @@ public final class DmnDslCli {
 				out.println("  [" + cr.status() + "] " + cr.caseId());
 				for (DmnPolicyDiff.DecisionDelta d : cr.decisionDeltas()) {
 					out.println("    - " + d.decisionName() + ": " + d.baselineValue() + " -> " + d.candidateValue()
-							+ " (selected " + d.baselineSelectedRules() + " -> " + d.candidateSelectedRules() + ")");
+							+ " (selected " + d.baselineSelectedRules() + " -> " + d.candidateSelectedRules()
+							+ ", deps " + d.baselineDependencies() + " -> " + d.candidateDependencies() + ")");
 				}
 			}
 		}
-		return report.errorCases() > 0 ? EXIT_FAILURE : EXIT_OK;
+		return exitCode;
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {
