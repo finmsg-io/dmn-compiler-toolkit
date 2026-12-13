@@ -19,6 +19,7 @@ Baseline: `v1.5.0` (`6332e7de` + CI/release follow-ups `bec6f72a`, `a71d5605`).
 | `R16-08` | High | Planned | Policy replay & comparison (`dmnc diff` / `dmn_diff_policy`): explicit dataset replay using FEEL-aware equality, reporting output changes, runtime/compilation errors, and trace differences separately, explicitly bounded to the supplied dataset |
 | `R16-09` | Medium | Planned | Realistic Apache Flink append-only streaming enrichment example (`examples/`): deterministic inputs and asserted outputs, malformed input handling, null handling, and explicit model-version boundary |
 | `R16-10` | Medium | Planned | Executable end-to-end adoption walkthrough (CI-tested): import -> edit -> synthesize -> explain -> replay diff -> package for the default target, with secondary deployment targets as optional extensions |
+| `R16-11` | Medium | In Progress (Pass 1) | Refine, refactor, and actualize documentation (`docs/`, `docs-site/`, `README.md`): concise content with zero outdated noise/chatter; remove all ideation & Business Model Canvas links; persona-driven structure; serious, professional Astro Starlight UX; humble, evidence-backed tone emphasizing real assets; green `verify_documentation.py` + Starlight build. **Pre-release gate: re-run Pass 2 after `R16-06`..`R16-10` before tagging `v1.6.0`** |
 
 ---
 
@@ -40,7 +41,7 @@ Baseline: `v1.5.0` (`6332e7de` + CI/release follow-ups `bec6f72a`, `a71d5605`).
 
 ---
 
-## 2. Core `1.6.0` Adoption Workflow & Explainability Slices (`R16-06`..`R16-10`)
+## 2. Core `1.6.0` Adoption Workflow, Explainability & Documentation Slices (`R16-06`..`R16-11`)
 
 Sequenced acceptance-scenario-first so all slices converge into one cohesive user workflow rather than disconnected features:
 
@@ -60,6 +61,14 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
    - Explicitly cover malformed inputs, null handling, and the model-version boundary.
 5. **`R16-10` — Executable End-to-End Adoption Walkthrough:**
    - Deliver one CI-tested walkthrough tying `import -> edit -> synthesize -> explain -> replay diff -> package` together on the `R16-06` model and default packaging target, keeping secondary deployment targets (e.g., Rust, WASM, Spark, Flink, gRPC) as optional extensions.
+6. **`R16-11` — Refine, Refactor & Actualize Documentation:**
+   - **Content refinement & noise removal:** Refactor `docs/`, `docs-site/`, `README.md`, guides, architecture chapters, and module TODOs to be concise yet clear and understandable; cut outdated noise, redundant history/chatter, and stale MkDocs/old-version references.
+   - **Link hygiene:** Remove **all** links to ideation repositories/directories and the Business Model Canvas across maintained docs and `README.md`.
+   - **Persona-driven structure:** Reorganize navigation, landing paths, and guides around concrete adopter personas (e.g., DMN Modeler & Analyst, Java / JVM Developer, Rust / WebAssembly Developer, Data & Streaming Engineer for Spark/Flink, Enterprise Architect, IDE/MCP Integrator).
+   - **Astro Starlight craft:** Use Astro Starlight's native capabilities (structured sidebar, cards, tabs, steps, callouts, clean typography/theme) to deliver a serious, professional, no-nonsense technical documentation experience.
+   - **Editorial tone:** Keep the voice **humble and grounded**, letting verified engineering assets (TCK conformance, deterministic compilation, multi-backend parity, benchmarks, tooling) speak for themselves without hype.
+   - **Pre-release rerun gate (mandatory):** Run **Pass 1** now to establish the clean persona-driven Starlight structure, tone, and link hygiene, and **re-run Pass 2 before tagging `v1.6.0`** (after `R16-06`..`R16-10` complete) so all Release 1.6 capabilities (tracing, policy diff, Flink streaming example, and E2E walkthrough) are documented to the same standard.
+   - **Verification:** Both `python tools/verify_documentation.py` and `npm --prefix docs-site run build` must pass cleanly.
 
 ## 3. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
 
