@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,15 +177,19 @@ function main() {
     body = rewriteLinks(body, f.rel, fileMap);
 
     // Ensure Live WASM Playground isolates itself from Starlight markdown CSS (.not-content)
-    // and imports from BASE_PATH/assets/wasm/playground.mjs
+    // and imports from BASE_PATH/assets/wasm/playground.mjs with content-hash cache busting
     if (f.rel === 'playground.md') {
+      const pgPath = path.join(SOURCE_DOCS, 'assets', 'wasm', 'playground.mjs');
+      const pgHash = fs.existsSync(pgPath)
+        ? crypto.createHash('sha256').update(fs.readFileSync(pgPath)).digest('hex').slice(0, 8)
+        : '1';
       body = body.replace(
         /<div id="dmn-wasm-playground"><\/div>/g,
         '<div id="dmn-wasm-playground" class="not-content"></div>'
       );
       body = body.replace(
         /from\s+["']\.\.\/assets\/wasm\/playground\.mjs["']/g,
-        `from "${BASE_PATH}/assets/wasm/playground.mjs"`
+        `from "${BASE_PATH}/assets/wasm/playground.mjs?v=${pgHash}"`
       );
     }
 
