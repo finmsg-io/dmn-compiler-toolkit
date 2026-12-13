@@ -204,6 +204,7 @@ const STYLES = `
   font-family: inherit;
 }
 .dmn-pg-source-pre {
+  min-height: 200px;
   max-height: 380px;
   white-space: pre;
   tab-size: 2;
@@ -223,23 +224,30 @@ const STYLES = `
   position: fixed;
   inset: 0;
   z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
   background: var(--pg-bg);
   padding: 1.25rem 1.5rem;
-  overflow: auto;
-  align-content: start;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.dmn-pg.maximized > * {
+  flex-shrink: 0;
 }
 .dmn-pg.maximized .dmn-pg-bar:first-child {
   position: sticky;
-  top: 0;
+  top: -1.25rem;
   z-index: 10;
   background: var(--pg-bg);
-  padding: 0.4rem 0 0.65rem;
+  padding: 0.65rem 0;
   border-bottom: 1px solid var(--pg-border);
 }
 .dmn-pg.maximized .dmn-pg-form {
   max-height: 55vh;
 }
 .dmn-pg.maximized .dmn-pg-source-pre {
+  min-height: 260px;
   max-height: 50vh;
 }
 body.dmn-pg-maximized header,

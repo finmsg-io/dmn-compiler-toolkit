@@ -44,6 +44,106 @@ export default defineConfig({
               return (pre.textContent || '').trim();
             }
 
+            function ensureLightbox() {
+              let overlay = document.getElementById('mermaid-lightbox');
+              if (overlay) return overlay;
+              overlay = document.createElement('div');
+              overlay.id = 'mermaid-lightbox';
+              overlay.className = 'mermaid-lightbox not-content';
+              overlay.setAttribute('role', 'dialog');
+              overlay.setAttribute('aria-modal', 'true');
+              overlay.setAttribute('aria-label', 'Enlarged diagram');
+              overlay.innerHTML = \`
+                <div class="mermaid-lb-dialog">
+                  <div class="mermaid-lb-bar">
+                    <span class="mermaid-lb-title">Diagram Preview</span>
+                    <div class="mermaid-lb-controls">
+                      <button type="button" class="mermaid-lb-btn" data-lb-action="out" title="Zoom out">−</button>
+                      <span class="mermaid-lb-zoom" data-lb-zoom>100%</span>
+                      <button type="button" class="mermaid-lb-btn" data-lb-action="in" title="Zoom in">+</button>
+                      <button type="button" class="mermaid-lb-btn" data-lb-action="reset" title="Reset zoom">Reset</button>
+                      <button type="button" class="mermaid-lb-btn mermaid-lb-close" data-lb-action="close" title="Close (Esc)">✕ Close</button>
+                    </div>
+                  </div>
+                  <div class="mermaid-lb-stage">
+                    <div class="mermaid-lb-canvas"></div>
+                  </div>
+                </div>
+              \`;
+              document.body.appendChild(overlay);
+
+              let scale = 1;
+              let baseWidth = 800;
+              let currentSvg = null;
+              const stage = overlay.querySelector('.mermaid-lb-stage');
+              const canvas = overlay.querySelector('.mermaid-lb-canvas');
+              const zoomLabel = overlay.querySelector('[data-lb-zoom]');
+
+              function applyScale(next) {
+                scale = Math.max(0.5, Math.min(3.5, Math.round(next * 100) / 100));
+                if (currentSvg) {
+                  currentSvg.setAttribute('width', String(Math.round(baseWidth * scale)));
+                  currentSvg.removeAttribute('height');
+                }
+                zoomLabel.textContent = \`\${Math.round(scale * 100)}%\`;
+              }
+
+              function close() {
+                overlay.classList.remove('open');
+                document.body.style.overflow = '';
+              }
+
+              overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) close();
+                const btn = e.target.closest('[data-lb-action]');
+                if (!btn) return;
+                const action = btn.getAttribute('data-lb-action');
+                if (action === 'close') close();
+                else if (action === 'in') applyScale(scale + 0.25);
+                else if (action === 'out') applyScale(scale - 0.25);
+                else if (action === 'reset') applyScale(1);
+              });
+
+              stage.addEventListener('wheel', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                  e.preventDefault();
+                  applyScale(scale + (e.deltaY < 0 ? 0.15 : -0.15));
+                }
+              }, { passive: false });
+
+              document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && overlay.classList.contains('open')) close();
+              });
+
+              overlay._openWithSvg = (svgEl) => {
+                if (!svgEl) return;
+                const clone = svgEl.cloneNode(true);
+                clone.removeAttribute('style');
+                clone.style.display = 'block';
+                clone.style.maxWidth = 'none';
+                clone.style.height = 'auto';
+                const vb = clone.getAttribute('viewBox');
+                const stageW = Math.max(480, Math.min(window.innerWidth * 0.88, 1360));
+                baseWidth = stageW;
+                if (vb) {
+                  const parts = vb.trim().split(/[\\s,]+/).map(Number);
+                  if (parts.length === 4 && parts[2] > 0) {
+                    baseWidth = Math.min(Math.max(parts[2] * 1.2, 680), stageW);
+                  }
+                }
+                currentSvg = clone;
+                canvas.innerHTML = '';
+                canvas.appendChild(clone);
+                applyScale(1);
+                overlay.classList.add('open');
+                document.body.style.overflow = 'hidden';
+                stage.scrollLeft = 0;
+                stage.scrollTop = 0;
+              };
+
+              return overlay;
+            }
+
             async function renderAllMermaid(mermaid, containers) {
               const isDark = document.documentElement.dataset.theme === 'dark';
               mermaid.initialize({
@@ -51,13 +151,18 @@ export default defineConfig({
                 theme: isDark ? 'dark' : 'neutral',
                 securityLevel: 'loose',
               });
+              const lightbox = ensureLightbox();
               for (const wrapper of containers) {
                 const source = wrapper.getAttribute('data-mermaid-source') || '';
                 if (!source) continue;
                 try {
                   const id = 'mermaid-' + Math.random().toString(36).slice(2, 10);
                   const { svg } = await mermaid.render(id, source);
-                  wrapper.innerHTML = svg;
+                  wrapper.innerHTML = svg + '<button type="button" class="mermaid-zoom-trigger" aria-label="Enlarge diagram" title="Click to enlarge diagram">⤢ Enlarge</button>';
+                  wrapper.onclick = () => {
+                    const svgEl = wrapper.querySelector('svg');
+                    lightbox._openWithSvg(svgEl);
+                  };
                 } catch (err) {
                   console.error('Mermaid render failed:', err);
                 }
@@ -102,10 +207,11 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'index' },
             { label: 'Getting Started', slug: 'getting-started' },
-            { label: 'Live WASM Playground', slug: 'playground' },
-            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
-            { label: 'Capability Maturity', slug: 'capabilities' },
             { label: 'TCK Conformance', slug: 'tck-conformance' },
+            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
+            { label: 'Live WASM Playground', slug: 'playground' },
+            { label: 'Compatibility Matrix', slug: 'architecture/backend-parity-matrix' },
+            { label: 'Capability Maturity', slug: 'capabilities' },
           ],
         },
         {
@@ -148,7 +254,6 @@ export default defineConfig({
             { label: 'Enterprise Architect Guide', slug: 'guides/architect-guide' },
             { label: 'Architecture Overview', slug: 'architecture' },
             { label: 'Architecture Specification', slug: 'architecture/architecture-spec' },
-            { label: 'Backend Capability Matrix', slug: 'architecture/backend-parity-matrix' },
             { label: 'Toolkit Assets & Evidence', slug: 'architecture/toolkit-assets-and-differentiators' },
             { label: 'Glossary', slug: 'glossary' },
             {

@@ -234,12 +234,34 @@ function main() {
         '      variant: secondary',
         '    - text: TCK & Benchmarks',
         `      link: ${BASE_PATH}/guides/performance-and-benchmarks/`,
-        '      variant: minimal',
+        '      icon: open-book',
+        '      variant: secondary',
         '---',
       ].join('\n');
 
-      const personaCards = [
+      const badgeAndAssetPanels = [
         "import { CardGrid, LinkCard } from '@astrojs/starlight/components';",
+        '',
+        '<div class="dmn-badge-strip not-content">',
+        '  <a href="https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central" alt="Maven Central" /></a>',
+        `  <a href="${BASE_PATH}/tck-conformance/"><img src="https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(8%20Backends)-16a34a" alt="OMG DMN TCK 100% across 8 backends" /></a>`,
+        `  <a href="${BASE_PATH}/guides/performance-and-benchmarks/"><img src="https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9" alt="High Performance" /></a>`,
+        `  <a href="${BASE_PATH}/guides/developer-guide/"><img src="https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white" alt="Java 25+" /></a>`,
+        `  <a href="${BASE_PATH}/guides/rust-generator-guide/"><img src="https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black" alt="Rust and WebAssembly" /></a>`,
+        `  <a href="${BASE_PATH}/guides/flink-sql-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white" alt="Apache Flink SQL" /></a>`,
+        `  <a href="${BASE_PATH}/sparksql-architecture/"><img src="https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white" alt="Apache Spark SQL" /></a>`,
+        `  <a href="${BASE_PATH}/architecture/backend-parity-matrix/"><img src="https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white" alt="gRPC" /></a>`,
+        '  <a href="https://github.com/finmsg-io/dmn-compiler-toolkit/blob/main/LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0284c7" alt="License: Apache 2.0" /></a>',
+        '</div>',
+        '',
+        '## Key Assets',
+        '',
+        '<CardGrid>',
+        `  <LinkCard title="TCK Compliance" description="3,437 / 3,437 (100.00%) official OMG DMN TCK cases verified across all 8 execution backends (27,496 / 27,496 outcomes)." href="${BASE_PATH}/tck-conformance/" />`,
+        `  <LinkCard title="Performance Benchmark Results" description="Verified cross-provider JMH, standalone Rust (68.99M–263.2M ops/s), Arrow FFI, Spark SQL, and Flink SQL benchmarks." href="${BASE_PATH}/guides/performance-and-benchmarks/" />`,
+        `  <LinkCard title="WebAssembly Playground" description="Execute zero-dependency .wasm DMN models live in your browser with interactive inputs, benchmarks, and artifact downloads." href="${BASE_PATH}/playground/" />`,
+        `  <LinkCard title="Compatibility Matrix" description="Exact backend capabilities, execution semantics, and parity boundaries across JVM, Rust, WASM, Spark, Flink, and gRPC." href="${BASE_PATH}/architecture/backend-parity-matrix/" />`,
+        '</CardGrid>',
         '',
         '## Choose Your Path',
         '',
@@ -253,10 +275,10 @@ function main() {
         '</CardGrid>',
       ].join('\n');
 
-      // Replace the plain-Markdown Choose Your Path table with native Starlight LinkCards
+      // Replace the plain-Markdown Choose Your Path table with badges, Key Assets panels, and persona LinkCards
       outBody = outBody.replace(
         /## Choose Your Path[\s\S]*?(?=\n---\n)/,
-        personaCards
+        badgeAndAssetPanels
       );
     } else if (f.rel === 'playground.md') {
       frontmatter = [

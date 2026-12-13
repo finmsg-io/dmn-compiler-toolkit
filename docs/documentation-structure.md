@@ -18,27 +18,44 @@ The goal is to make every document's authority and update cadence obvious.
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
-mindmap
-  root((docs/))
-    index.md["index.md: Project entry point and summary"]
-    getting-started.md["getting-started.md: First build and usage path"]
-    modules.md["modules.md: Module responsibilities and dependencies"]
-    roadmap.md["roadmap.md: Concise capability checklist"]
-    development-plan.md["development-plan.md: Living milestones and sequencing"]
-    documentation-structure.md["documentation-structure.md: Ownership and placement guide"]
-    glossary.md["glossary.md: Normative project terminology"]
-    architecture.md["architecture.md: Short architecture overview"]
-    architecture["architecture/"]
-      architecture-spec.md["architecture-spec.md: Normative system architecture"]
-      chapters["chapters/: Topic-oriented architecture detail"]
-      adr["adr/"]
-        generall-adr.md["generall-adr.md: ADR index, lifecycle, and template"]
-        adr-files["adr-NNNN-*.md: One immutable decision record per file"]
-      audit-files["Audit and status pages (*.md)"]
-    todos["todos/"]
-      todos-index["index.md: Active module-work catalog"]
-      module-todos["&lt;module&gt;.md: Exactly one current TODO per module"]
-    dev["dev/: Contributor processes, delivery method, and style"]
+flowchart TB
+    Root["docs/ — Canonical Documentation Root"]
+
+    Root --> Entry
+    Root --> Guides
+    Root --> Arch
+    Root --> Internal
+
+    subgraph Entry["Top-Level Entry & Reference"]
+        E1["index.md — Overview & asset entry"]
+        E2["getting-started.md — First build & usage"]
+        E3["tck-conformance.md — 8-backend TCK record"]
+        E4["modules.md — Reactor & crate catalog"]
+        E5["roadmap.md — Release history"]
+        E6["glossary.md — Normative terminology"]
+    end
+
+    subgraph Guides["Role-Based Guides (docs/guides/)"]
+        G1["modeler-guide.md & dsl.md"]
+        G2["developer-guide.md & graalvm-native-guide.md"]
+        G3["rust-generator-guide.md & webassembly-guide.md"]
+        G4["flink-sql-developer-guide.md & sparksql-architecture.md"]
+        G5["architect-guide.md & performance-and-benchmarks.md"]
+        G6["lsp-and-vscode-guide.md & mcp-server-tutorial.md"]
+    end
+
+    subgraph Arch["Architecture (docs/architecture/)"]
+        A1["architecture-spec.md — Normative spec"]
+        A2["backend-parity-matrix.md — Compatibility matrix"]
+        A3["chapters/ — Topic architecture chapters"]
+        A4["adr/ — generall-adr.md & adr-NNNN-*.md"]
+    end
+
+    subgraph Internal["Contributor & Governance"]
+        I1["dev/ — Delivery method & style"]
+        I2["documentation-structure.md — Ownership rules"]
+        I3["todos/ — Module TODO catalogs (repo-only)"]
+    end
 ```
 
 The filename `generall-adr.md` follows the requested repository convention. New ADR
@@ -67,7 +84,7 @@ sort correctly and existing references remain stable.
 3. Do not edit an accepted ADR to change its decision. Add a superseding ADR and
    cross-link both records.
 4. Keep the roadmap compact. Put acceptance criteria and sequencing in the living plan.
-5. Link documents through relative Markdown paths and validate them with MkDocs.
+5. Link documents through relative Markdown paths and validate them with `tools/verify_documentation.py` and the Astro Starlight build (`npm --prefix docs-site run build`).
 6. Update implementation summaries in the same change that crosses a material
    capability boundary.
 
@@ -120,7 +137,7 @@ Every Markdown page must be one of:
 - maintained guidance in navigation or reachable from a maintained entry/index;
 - a dated history record, individual ADR, or proposal/example under the explicit
   prefixes above (rationale: retain immutable decisions and dated evidence);
-- working material explicitly excluded through MkDocs `exclude_docs`.
+- working material explicitly excluded from the published documentation site.
 
 Unclassified/orphan pages fail CI with their path and remediation choices. A
 maintained link or navigation entry exposing an excluded page also fails. Remote
@@ -133,11 +150,7 @@ The [public TCK record](tck-conformance.md) owns current results and evidence.
 
 Run `python -m unittest discover -s tools/tests -p test_documentation_links.py`
 and `python -m unittest discover -s tools/tests -p test_verify_documentation.py`
-for checker regression tests; use `mkdocs build --strict` for site validation.
-Existing CI and docs deployment run these through the tooling discovery command.
-MkDocs validation explicitly treats omitted navigation files as informational,
-because indexed references and dated records may be intentional. Missing navigation
-entries, missing/absolute/unrecognized links and missing anchors are warnings,
-which fail `mkdocs build --strict`. The repository checker enforces publication
-classification independently; a successful site build cannot waive that rule.
+for checker regression tests; use `npm --prefix docs-site run build` for Astro Starlight static site validation.
+Existing CI and docs deployment run these checks automatically. The repository checker enforces publication
+classification and link integrity independently; a successful site build cannot waive those rules.
 These checks do not prove architectural correctness. Historical slice records remain preserved in Git history.

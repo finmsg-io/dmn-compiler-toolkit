@@ -28,19 +28,158 @@
 
 /* Mermaid diagram container */
 .mermaid-diagram {
+  position: relative;
   display: flex;
   justify-content: center;
   margin: 1.5rem 0;
-  padding: 1rem;
+  padding: 2.25rem 1.25rem 1.25rem;
   border-radius: 0.75rem;
   border: 1px solid var(--sl-color-hairline-light);
   background: var(--sl-color-bg-nav);
   overflow-x: auto;
+  cursor: zoom-in;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mermaid-diagram:hover {
+  border-color: var(--sl-color-accent);
+  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.12);
 }
 
 .mermaid-diagram svg {
   max-width: 100%;
   height: auto;
+}
+
+.mermaid-zoom-trigger {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.6rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: zoom-in;
+  opacity: 0.85;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.mermaid-diagram:hover .mermaid-zoom-trigger {
+  opacity: 1;
+  border-color: var(--sl-color-accent);
+}
+
+/* Mermaid Lightbox Overlay */
+.mermaid-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.mermaid-lightbox.open {
+  display: flex;
+}
+
+.mermaid-lb-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(96vw, 1440px);
+  height: min(92vh, 960px);
+  border-radius: 0.85rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.mermaid-lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+}
+
+.mermaid-lb-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mermaid-lb-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mermaid-lb-zoom {
+  min-width: 3.1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  font-family: var(--sl-font-mono);
+}
+
+.mermaid-lb-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mermaid-lb-btn:hover {
+  border-color: var(--sl-color-accent);
+}
+
+.mermaid-lb-close {
+  margin-left: 0.35rem;
+}
+
+.mermaid-lb-stage {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  padding: 1.5rem;
+}
+
+.mermaid-lb-canvas {
+  margin: auto;
+  flex-shrink: 0;
+}
+
+/* Overview badge strip */
+.dmn-badge-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin: 0.25rem 0 1.5rem;
+}
+
+.dmn-badge-strip a {
+  display: inline-flex;
+  line-height: 1;
+}
+
+.dmn-badge-strip img {
+  height: 22px;
+  border-radius: 4px;
+  margin: 0 !important;
 }
 
 /* Hero logo sizing */

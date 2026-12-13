@@ -65,12 +65,13 @@ generated-Java parity/comparator regressions.
 
 The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 cases**):
 
-- **All 7 backends pass 3,437 / 3,437 (100.00%)** (`24,059 / 24,059` total executions, `0` failures, `0` errors):
+- **All 8 backends pass 3,437 / 3,437 (100.00%)** (`27,496 / 27,496` total executions, `0` failures, `0` errors):
   - Standalone Rust (`dmnir -> rust`, dynamic API): **3,437 / 3,437 (100.00%)**
   - Portable DMNIR Java (`dmnir -> java`): **3,437 / 3,437 (100.00%)** (`73.31 s`)
   - Java Interpreter (`optimized-interpreter`): **3,437 / 3,437 (100.00%)** (`28.57 s`)
   - Direct Generated Java (`optimized-generated-java`): **3,437 / 3,437 (100.00%)** (`67.25 s`)
   - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `370.0 s`)
+  - Optimized Apache Flink SQL (`optimized-generated-flinksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, gated in `publish-release.yml`)
   - Generic gRPC (`optimized-generated-grpc`): **3,437 / 3,437 (100.00%)** (`3,437` RPCs, `101.2 s`)
   - Typed gRPC (`optimized-generated-typed-grpc`): **3,437 / 3,437 (100.00%)** (`3,540` RPCs, `0` unsupported, `905.6 s`)
 - [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` (`3,437` cases), Spark `4.2.0` and JDK `25`.
