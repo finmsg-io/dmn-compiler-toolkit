@@ -7,7 +7,7 @@ This walkthrough demonstrates the complete day-to-day DMN adoption lifecycle on 
 ## 1. Check & Run Inline Tests
 
 ```bash
-CLI="dmn-compiler/target/dmn-compiler-1.5.1-cli.jar"
+CLI="dmn-compiler/target/dmn-compiler-1.6.0-cli.jar"
 
 java -jar "$CLI" check examples/adoption-walkthrough/payment-release-v1.decision
 java -jar "$CLI" test  examples/adoption-walkthrough/payment-release-v1.decision

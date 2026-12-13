@@ -15,6 +15,7 @@ import io.grpc.Server;
 import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -102,6 +103,10 @@ public final class DmnGrpcSidecarMain {
 				return runSelfTest(host, service);
 			}
 
+			if (!isLoopbackHost(host)) {
+				System.err.println("WARNING: Binding dmn-grpc-native to non-loopback host '" + host
+						+ "' without TLS or authentication; terminate TLS and enforce auth at a proxy or mesh.");
+			}
 			Server server = startServer(host, port, service);
 			System.out.println("READY host=" + host + " port=" + server.getPort() + " models=" + models.size());
 			System.out.flush();
@@ -122,6 +127,21 @@ public final class DmnGrpcSidecarMain {
 		} catch (Exception ex) {
 			System.err.println("dmn-grpc-native failed: " + ex.getMessage());
 			return 1;
+		}
+	}
+
+	static boolean isLoopbackHost(String host) {
+		if (host == null || host.isBlank()) {
+			return false;
+		}
+		String trimmed = host.trim();
+		if ("localhost".equalsIgnoreCase(trimmed) || "127.0.0.1".equals(trimmed) || "::1".equals(trimmed)) {
+			return true;
+		}
+		try {
+			return InetAddress.getByName(trimmed).isLoopbackAddress();
+		} catch (Exception ignored) {
+			return false;
 		}
 	}
 

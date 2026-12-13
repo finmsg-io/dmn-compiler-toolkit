@@ -64,6 +64,7 @@ jobs:
             echo "The artifact parity job requires an environment without Java." >&2
             exit 1
           fi
+          cargo clippy --locked --offline --all-targets
           cargo test --locked --offline
 
   wasm-browser-e2e:

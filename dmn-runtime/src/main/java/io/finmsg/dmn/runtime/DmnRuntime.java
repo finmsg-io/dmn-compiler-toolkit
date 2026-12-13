@@ -2955,7 +2955,7 @@ public final class DmnRuntime {
 				if (paramClasses[i] == null)
 					return null;
 			}
-			Class<?> targetClass = Class.forName(className);
+			Class<?> targetClass = Class.forName(className, false, DmnRuntime.class.getClassLoader());
 			java.lang.reflect.Method targetMethod = targetClass.getMethod(methodName, paramClasses);
 			Object[] convertedArgs = new Object[paramClasses.length];
 			for (int i = 0; i < paramClasses.length; i++) {
@@ -2990,7 +2990,7 @@ public final class DmnRuntime {
 			case "java.util.Map", "Map", "context" -> Map.class;
 			default -> {
 				try {
-					yield Class.forName(name);
+					yield Class.forName(name, false, DmnRuntime.class.getClassLoader());
 				} catch (Exception e) {
 					yield null;
 				}

@@ -40,7 +40,7 @@ public final class DmnDslCli {
 	public static final int EXIT_FAILURE = 1;
 	public static final int EXIT_USAGE = 2;
 
-	public static final String CLI_VERSION = "1.5.0";
+	public static final String CLI_VERSION = "1.6.0";
 	private final PrintStream out;
 	private final PrintStream err;
 
