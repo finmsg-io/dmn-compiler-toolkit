@@ -103,6 +103,7 @@ export default defineConfig({
             { label: 'Overview', slug: 'index' },
             { label: 'Getting Started', slug: 'getting-started' },
             { label: 'Live WASM Playground', slug: 'playground' },
+            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
             { label: 'Capability Maturity', slug: 'capabilities' },
             { label: 'TCK Conformance', slug: 'tck-conformance' },
           ],
@@ -139,7 +140,6 @@ export default defineConfig({
           items: [
             { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
             { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
-            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
           ],
         },
         {
@@ -173,16 +173,6 @@ export default defineConfig({
             { label: 'Spec-Driven Development', slug: 'dev/evidence-backed-spec-driven-development' },
             { label: 'CI and Publishing', slug: 'ci-and-publishing' },
             { label: 'Roadmap', slug: 'roadmap' },
-            {
-              label: 'Proposals & Improvements',
-              collapsed: true,
-              autogenerate: { directory: 'improvements' },
-            },
-            {
-              label: 'Module TODOs',
-              collapsed: true,
-              autogenerate: { directory: 'todos' },
-            },
           ],
         },
       ],

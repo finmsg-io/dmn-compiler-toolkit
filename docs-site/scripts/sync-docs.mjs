@@ -12,7 +12,18 @@ const TARGET_ASSETS = path.join(SITE_ROOT, 'src', 'assets');
 const TARGET_PUBLIC = path.join(SITE_ROOT, 'public');
 const BASE_PATH = '/dmn-compiler-toolkit';
 
-const EXCLUDED_DIRS = new Set(['ideation', 'data', 'javascripts', 'stylesheets', 'assets', 'reports', 'examples']);
+const EXCLUDED_DIRS = new Set([
+  'ideation',
+  'data',
+  'javascripts',
+  'stylesheets',
+  'assets',
+  'reports',
+  'examples',
+  'improvements',
+  'todos',
+]);
+const GITHUB_DOCS_BLOB_BASE = 'https://github.com/finmsg-io/dmn-compiler-toolkit/blob/main/docs';
 
 function toSlugSegment(segment) {
   return segment
@@ -120,6 +131,10 @@ function rewriteLinks(content, sourceRelPosix, fileMap) {
       if (resolved.startsWith('assets/') || resolved.startsWith('reports/')) {
         const suffixHash = hashPart ? `#${hashPart}` : '';
         return `${prefix}${BASE_PATH}/${resolved}${suffixHash}${suffix}`;
+      }
+      if (resolved.startsWith('improvements/') || resolved.startsWith('todos/')) {
+        const suffixHash = hashPart ? `#${hashPart}` : '';
+        return `${prefix}${GITHUB_DOCS_BLOB_BASE}/${resolved}${suffixHash}${suffix}`;
       }
       const mapped = fileMap.get(resolved);
       if (mapped) {
