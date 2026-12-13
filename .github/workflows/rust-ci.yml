@@ -50,8 +50,10 @@ jobs:
       - name: Fetch locked generator dependencies
         run: cargo fetch --locked
 
-      - name: Install wasm32-unknown-unknown target
-        run: rustup target add wasm32-unknown-unknown
+      - name: Install wasm32-unknown-unknown target and clippy
+        run: |
+          rustup target add wasm32-unknown-unknown
+          rustup component add clippy
 
       - name: Install Node.js for mandatory WebAssembly execution tests
         run: apt-get update && apt-get install -y --no-install-recommends nodejs
