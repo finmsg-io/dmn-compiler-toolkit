@@ -18,8 +18,12 @@ const STYLES = `
   font-family: var(--sl-font, var(--md-text-font-family, system-ui, -apple-system, sans-serif));
   color: var(--pg-text);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
   gap: 0.9rem;
 }
+.dmn-pg > * { min-width: 0; max-width: 100%; }
 .dmn-pg[data-pg-theme="light"] {
   --pg-bg: #ffffff;
   --pg-surface: #f8fafc;
@@ -113,6 +117,9 @@ const STYLES = `
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .dmn-pg-form {
   display: grid;
@@ -143,6 +150,8 @@ const STYLES = `
   padding: 0.65rem;
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.5rem;
 }
 .dmn-pg-fieldset legend {
@@ -180,6 +189,7 @@ const STYLES = `
   border-radius: 6px;
   padding: 0.7rem;
   overflow: auto;
+  max-width: 100%;
   max-height: 300px;
   font-family: var(--sl-font-mono, var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace));
   font-size: 0.82rem;
@@ -319,7 +329,6 @@ export async function mountDmnPlayground(rootEl, options = {}) {
           <div class="dmn-pg-group">
             <button type="button" class="dmn-pg-btn primary" data-testid="btn-eval" disabled>Evaluate</button>
             <button type="button" class="dmn-pg-btn" data-testid="btn-bench" disabled>Run 1,000x Benchmark</button>
-            <button type="button" class="dmn-pg-btn" data-testid="btn-bench-1m" disabled>Run 1,000,000 Benchmark</button>
           </div>
         </section>
         <section class="dmn-pg-card">
@@ -379,7 +388,6 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   const tabJsonEl = q("tab-json");
   const btnEvalEl = q("btn-eval");
   const btnBenchEl = q("btn-bench");
-  const btnBench1mEl = q("btn-bench-1m");
   const tableBodyEl = q("output-table").querySelector("tbody");
   const outputJsonEl = q("output-json");
   const srcTabDecisionEl = q("src-tab-decision");
@@ -401,8 +409,6 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   let mode = "form";
   let sourceTab = "decision";
   let activeSourceFile = null;
-  let bench1mCancelled = false;
-  let bench1mRunning = false;
   const sourceCache = new Map();
 
   function detectHostTheme() {
@@ -556,7 +562,6 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     benchEl.textContent = "1,000x: —";
     btnEvalEl.disabled = false;
     btnBenchEl.disabled = false;
-    btnBench1mEl.disabled = false;
 
     presetBarEl.innerHTML = "";
     const presets = meta.presets || [];
@@ -790,49 +795,6 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     const ops = Math.round(1000 / (ms / 1000));
     const avgUs = (ms * 1000) / 1000;
     benchEl.textContent = `1,000x: ${ms.toFixed(2)} ms (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`;
-  });
-
-  btnBench1mEl.addEventListener("click", async () => {
-    if (!engine) return;
-    if (bench1mRunning) {
-      bench1mCancelled = true;
-      return;
-    }
-    bench1mRunning = true;
-    bench1mCancelled = false;
-    btnBenchEl.disabled = true;
-    btnEvalEl.disabled = true;
-    btnBench1mEl.textContent = "Stop 1,000,000 Benchmark";
-
-    const total = 1_000_000;
-    const chunk = 10_000;
-    const payload = getPayload();
-    for (let i = 0; i < 50; i++) engine.evaluate(payload);
-
-    let done = 0;
-    let computeMs = 0;
-    while (done < total && !bench1mCancelled) {
-      const batch = Math.min(chunk, total - done);
-      const t0 = performance.now();
-      for (let i = 0; i < batch; i++) engine.evaluate(payload);
-      computeMs += performance.now() - t0;
-      done += batch;
-      const opsSoFar = Math.round(done / Math.max(computeMs / 1000, 0.0001));
-      benchEl.textContent = `1,000,000x: ${done.toLocaleString()} / 1,000,000 (${opsSoFar.toLocaleString()} evals/s)...`;
-      await new Promise((r) => setTimeout(r, 0));
-    }
-
-    const ms = Math.max(computeMs, 0.001);
-    const ops = Math.round(done / (ms / 1000));
-    const avgUs = (ms * 1000) / Math.max(done, 1);
-    benchEl.textContent = bench1mCancelled
-      ? `Stopped at ${done.toLocaleString()}: ${(ms / 1000).toFixed(2)} s (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`
-      : `1,000,000x: ${(ms / 1000).toFixed(2)} s (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`;
-
-    bench1mRunning = false;
-    btnBench1mEl.textContent = "Run 1,000,000 Benchmark";
-    btnBenchEl.disabled = false;
-    btnEvalEl.disabled = false;
   });
 
   tabFormEl.addEventListener("click", () => {
