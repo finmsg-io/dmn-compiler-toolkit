@@ -33,7 +33,11 @@
       "schemaFile": "small-traffic-violation.schema.json",
       "wasmBytes": 99992,
       "inputCount": 2,
-      "decisionCount": 1
+      "decisionCount": 1,
+      "dmnFile": "small-traffic-violation.dmn",
+      "decisionFile": "small-traffic-violation.decision",
+      "dmnirFile": "small-traffic-violation.dmnir",
+      "dmnirBytes": 1016
     },
     {
       "id": "medium-abigone",
@@ -92,7 +96,11 @@
       "schemaFile": "medium-abigone.schema.json",
       "wasmBytes": 110235,
       "inputCount": 10,
-      "decisionCount": 21
+      "decisionCount": 21,
+      "dmnFile": "medium-abigone.dmn",
+      "decisionFile": "medium-abigone.decision",
+      "dmnirFile": "medium-abigone.dmnir",
+      "dmnirBytes": 19624
     },
     {
       "id": "big-ch11-loan-origination",
@@ -187,7 +195,11 @@
       "schemaFile": "big-ch11-loan-origination.schema.json",
       "wasmBytes": 250575,
       "inputCount": 4,
-      "decisionCount": 11
+      "decisionCount": 11,
+      "dmnFile": "big-ch11-loan-origination.dmn",
+      "decisionFile": "big-ch11-loan-origination.decision",
+      "dmnirFile": "big-ch11-loan-origination.dmnir",
+      "dmnirBytes": 40403
     }
   ]
 }

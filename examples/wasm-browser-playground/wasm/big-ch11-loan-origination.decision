@@ -1,0 +1,134 @@
+model "0087-chapter-11-example"
+namespace "http://www.trisotech.com/definitions/_9d01a0c4-f529-4ad8-ad8e-ec5fb5d96ad4"
+id "_9d01a0c4-f529-4ad8-ad8e-ec5fb5d96ad4"
+
+type tStrategy = string constraint "DECLINE","BUREAU","THROUGH"
+
+type tEligibility = string constraint "INELIGIBLE","ELIGIBLE"
+
+type tBureauCallType = string constraint "FULL","MINI","NONE"
+
+type tRiskCategory = string constraint "DECLINE","HIGH","MEDIUM","LOW","VERY LOW"
+
+type tApplicantData_Monthly {
+  Income: number
+  Repayments: number
+  Expenses: number
+}
+
+type tApplicantData {
+  Age: number
+  MartitalStatus: string constraint "S","M"
+  EmploymentStatus: string constraint "EMPLOYED","SELF-EMPLOYED","STUDENT","UNEMPLOYED"
+  ExistingCustomer: boolean
+  Monthly: tApplicantData_Monthly
+}
+
+type tBureauData {
+  Bankrupt: boolean
+  CreditScore: number constraint [0..999], null
+}
+
+type tRouting = string constraint "DECLINE","REFER","ACCEPT"
+
+type tRequestedProduct {
+  ProductType: string constraint "STANDARD LOAN","SPECIAL LOAN"
+  Rate: number
+  Term: number
+  Amount: number
+}
+
+input "Supporting documents" id "_34cd3187-8764-4249-959d-2664bf9f1847": string
+input "Bureau data" id "_e91de815-22ba-431c-8b46-55891f2a1ef6": tBureauData
+input "Applicant data" id "_d14df033-f4a2-47e3-9590-84e9ff04db4e": tApplicantData
+input "Requested product" id "_fe938494-ee59-425e-8728-2347ea703563": tRequestedProduct
+
+bkm "Eligibility rules" id "_dc2ca64d-2044-4806-9d0e-e705b3b14447"("Pre-Bureau Risk Category": tRiskCategory, "Pre-Bureau Affordability": boolean, Age: number): tEligibility
+  = if (Pre-Bureau Risk Category in ("DECLINE")) then "INELIGIBLE" else if (Pre-Bureau Affordability in (false)) then "INELIGIBLE" else if (Age in (< 18)) then "INELIGIBLE" else if true then "ELIGIBLE" else null
+
+bkm "Routing rules" id "_536d7a39-87a6-4651-b743-6ee03e16e535"("Post-bureau risk category": tRiskCategory, "Post-bureau affordability": boolean, Bankrupt: boolean, "Credit score": number): tRouting
+  = if (Post-bureau affordability in (false)) then "DECLINE" else if (Bankrupt in (true)) then "DECLINE" else if (Post-bureau risk category in ("HIGH")) then "REFER" else if (Credit score in (< 580)) then "REFER" else if true then "ACCEPT" else null
+
+bkm "Bureau call type table" id "_a654be71-b54d-4d6e-90f0-ae505125e9a6"("Pre-Bureau Risk Category": tRiskCategory): tBureauCallType
+  = if (Pre-Bureau Risk Category in ("HIGH", "MEDIUM")) then "FULL" else if (Pre-Bureau Risk Category in ("LOW")) then "MINI" else if (Pre-Bureau Risk Category in ("VERY LOW", "DECLINE")) then "NONE" else null
+
+bkm "Credit contingency factor table" id "_b982a42a-0b62-47fa-8911-6c9d1145d982"("Risk Category": tRiskCategory): number
+  = if (Risk Category in ("HIGH", "DECLINE")) then 0.6 else if (Risk Category in ("MEDIUM")) then 0.7 else if (Risk Category in ("LOW", "VERY LOW")) then 0.8 else null
+
+bkm "Affordability calculation" id "_ee893e8d-f393-4e2c-b871-611a9cd30bf5"("Monthly Income": number, "Monthly Repayments": number, "Monthly Expenses": number, "Risk Category": tRiskCategory, "Required Monthly Installment": number): boolean
+  uses "Credit contingency factor table"
+  = ({"Disposable Income": Monthly Income - (Monthly Repayments + Monthly Expenses), "Credit Contingency Factor": Credit contingency factor table(Risk Category: Risk Category), Affordability: if Disposable Income * Credit Contingency Factor > Required Monthly Installment then true else false, __result__: Affordability}.__result__)
+
+bkm "Post-bureau risk category table" id "_1c72ed95-ec72-47b4-8639-5ed14ccb77df"("Existing Customer": boolean, "Application Risk Score": number, "Credit Score": number): tRiskCategory
+  = if (Existing Customer in (false)) and (Application Risk Score in (< 120)) and (Credit Score in (< 590)) then "HIGH" else if (Existing Customer in (false)) and (Application Risk Score in (< 120)) and (Credit Score in ([590..610])) then "MEDIUM" else if (Existing Customer in (false)) and (Application Risk Score in (< 120)) and (Credit Score in (> 610)) then "LOW" else if (Existing Customer in (false)) and (Application Risk Score in ([120..130])) and (Credit Score in (< 600)) then "HIGH" else if (Existing Customer in (false)) and (Application Risk Score in ([120..130])) and (Credit Score in ([600..625])) then "MEDIUM" else if (Existing Customer in (false)) and (Application Risk Score in ([120..130])) and (Credit Score in (> 625)) then "LOW" else if (Existing Customer in (false)) and (Application Risk Score in (> 130)) then "VERY LOW" else if (Existing Customer in (true)) and (Application Risk Score in (<= 100)) and (Credit Score in (< 580)) then "HIGH" else if (Existing Customer in (true)) and (Application Risk Score in (<= 100)) and (Credit Score in ([580..600])) then "MEDIUM" else if (Existing Customer in (true)) and (Application Risk Score in (<= 100)) and (Credit Score in (> 600)) then "LOW" else if (Existing Customer in (true)) and (Application Risk Score in (> 100)) and (Credit Score in (< 590)) then "HIGH" else if (Existing Customer in (true)) and (Application Risk Score in (> 100)) and (Credit Score in ([590..615])) then "MEDIUM" else if (Existing Customer in (true)) and (Application Risk Score in (> 100)) and (Credit Score in (> 615)) then "LOW" else null
+
+bkm "Pre-bureau risk category table" id "_51cc9510-3bfa-4e5a-a119-9bf83efdd266"("Existing Customer": boolean, "Application Risk Score": number): tRiskCategory
+  = if (Existing Customer in (false)) and (Application Risk Score in (< 100)) then "HIGH" else if (Existing Customer in (false)) and (Application Risk Score in ([100..120))) then "MEDIUM" else if (Existing Customer in (false)) and (Application Risk Score in ([120..130])) then "LOW" else if (Existing Customer in (false)) and (Application Risk Score in (> 130)) then "VERY LOW" else if (Existing Customer in (true)) and (Application Risk Score in (< 80)) then "DECLINE" else if (Existing Customer in (true)) and (Application Risk Score in ([80..90))) then "HIGH" else if (Existing Customer in (true)) and (Application Risk Score in ([90..110])) then "MEDIUM" else if (Existing Customer in (true)) and (Application Risk Score in (> 110)) then "LOW" else null
+
+bkm "Application risk score model" id "_e9e07f04-0ff2-40c4-bd14-e5f06a91f942"(Age: number, "Marital Status": string, "Employment Status": string): number
+  = sum(flatten([(if (Age in ([18..22))) then [32] else []), (if (Age in ([22..26))) then [35] else []), (if (Age in ([26..36))) then [40] else []), (if (Age in ([36..50))) then [43] else []), (if (Age in (>=50)) then [48] else []), (if (Marital Status in ("S")) then [25] else []), (if (Marital Status in ("M")) then [45] else []), (if (Employment Status in ("UNEMPLOYED")) then [15] else []), (if (Employment Status in ("STUDENT")) then [18] else []), (if (Employment Status in ("EMPLOYED")) then [45] else []), (if (Employment Status in ("SELF-EMPLOYED")) then [36] else [])]))
+
+bkm "Installment calculation" id "_7235d875-2426-4869-b6df-92ca06ae80c5"("Product Type": string, Rate: number, Term: number, Amount: number): number
+  uses PMT
+  = ({"Monthly Fee": if Product Type = "STANDARD LOAN" then 20.00 else if Product Type = "SPECIAL LOAN" then 25.00 else null, "Monthly Repayment": PMT(Rate, Term, Amount), __result__: Monthly Repayment + Monthly Fee}.__result__)
+
+bkm PMT id "_a30c75ec-7d81-4606-802c-b31ea308392d"(Rate: number, Term: number, Amount: number): Any
+  = (Amount *Rate/12) / (1 - (1 + Rate/12)**-Term)
+
+decision Adjudication id "_4bd33d4a-741b-444a-968b-64e1841211e7": Any
+  requires "Applicant data", "Bureau data", Routing, "Supporting documents"
+  = null
+
+decision "Bureau call type" id "_5b8356f3-2cf2-40e8-8f80-324937e8b276": tBureauCallType
+  requires "Pre-bureau risk category"
+  uses "Bureau call type table"
+  = Bureau call type table(Pre-Bureau Risk Category: Pre-bureau risk category)
+
+decision Strategy id "_8b838f06-968a-4c66-875e-f5412fd692cf": tStrategy
+  requires "Bureau call type", Eligibility
+  table unique {
+    when Eligibility: tEligibility | Bureau call type: tBureauCallType => tStrategy
+    | "INELIGIBLE" | - | => "DECLINE"
+    | "ELIGIBLE" | "FULL", "MINI" | => "BUREAU"
+    | "ELIGIBLE" | "NONE" | => "THROUGH"
+  }
+
+decision Eligibility id "_b5e759df-f662-44cd-94f5-55c3c81f0ee3": tEligibility
+  requires "Pre-bureau risk category", "Applicant data", "Pre-bureau affordability"
+  uses "Eligibility rules"
+  = Eligibility rules(Age: Applicant data.Age, Pre-Bureau Risk Category: Pre-bureau risk category, Pre-Bureau Affordability: Pre-bureau affordability)
+
+decision Routing id "_ca1e6032-12eb-428a-a80b-49028a88c0b5": tRouting
+  requires "Post-bureau affordability", "Post-bureau risk category", "Bureau data"
+  uses "Routing rules"
+  = Routing rules(Bankrupt: Bureau data.Bankrupt, Credit score: Bureau data.CreditScore, Post-bureau risk category: Post-bureau risk category, Post-bureau affordability: Post-bureau affordability)
+
+decision "Pre-bureau affordability" id "_ed60265c-25e2-400f-a99f-fafd3b489838": boolean
+  requires "Pre-bureau risk category", "Applicant data", "Required monthly installment"
+  uses "Affordability calculation"
+  = Affordability calculation(Monthly Income: Applicant data.Monthly.Income, Monthly Repayments: Applicant data.Monthly.Repayments, Monthly Expenses: Applicant data.Monthly.Expenses, Risk Category: Pre-bureau risk category, Required Monthly Installment: Required monthly installment)
+
+decision "Post-bureau affordability" id "_728e3a50-f00f-42c0-b3ee-1ee5aabd5474": boolean
+  requires "Post-bureau risk category", "Required monthly installment", "Applicant data"
+  uses "Affordability calculation"
+  = Affordability calculation(Monthly Income: Applicant data.Monthly.Income, Monthly Repayments: Applicant data.Monthly.Repayments, Monthly Expenses: Applicant data.Monthly.Expenses, Risk Category: Post-bureau risk category, Required Monthly Installment: Required monthly installment)
+
+decision "Post-bureau risk category" id "_40b45659-9299-43a6-af30-04c948c5c0ec": tRiskCategory
+  requires "Bureau data", "Applicant data", "Application risk score"
+  uses "Post-bureau risk category table"
+  = Post-bureau risk category table(Existing Customer: Applicant data.ExistingCustomer, Credit Score: Bureau data.CreditScore, Application Risk Score: Application risk score)
+
+decision "Pre-bureau risk category" id "_9997fcfd-0f50-4933-939e-88a235b5e2a0": tRiskCategory
+  requires "Applicant data", "Application risk score"
+  uses "Pre-bureau risk category table"
+  = Pre-bureau risk category table(Existing Customer: Applicant data.ExistingCustomer, Application Risk Score: Application risk score)
+
+decision "Application risk score" id "_e905f02c-c5d9-4f2a-ba57-7912ff523b46": number
+  requires "Applicant data"
+  uses "Application risk score model"
+  = Application risk score model(Age: Applicant data.Age, Marital Status: Applicant data.MartitalStatus, Employment Status: Applicant data.EmploymentStatus)
+
+decision "Required monthly installment" id "_3c8cee68-99dd-418c-847d-0b54697354f2": number
+  requires "Requested product"
+  uses "Installment calculation"
+  = Installment calculation(Product Type: Requested product.ProductType, Rate: Requested product.Rate, Term: Requested product.Term, Amount: Requested product.Amount)
