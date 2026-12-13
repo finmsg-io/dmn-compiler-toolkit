@@ -93,37 +93,52 @@ export default defineConfig({
             { label: 'Live WASM Playground', slug: 'playground' },
             { label: 'Capability Maturity', slug: 'capabilities' },
             { label: 'TCK Conformance', slug: 'tck-conformance' },
-            { label: 'Glossary', slug: 'glossary' },
           ],
         },
         {
-          label: 'Guides',
+          label: 'Modelers & Analysts',
           items: [
-            { label: 'User Manual', slug: 'guides/user-manual' },
+            { label: 'DMN Modeler & Analyst Guide', slug: 'guides/modeler-guide' },
             { label: 'Authoring DSL (.decision)', slug: 'dsl' },
-            { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
-            { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
+            { label: 'User Manual', slug: 'guides/user-manual' },
             { label: 'VS Code Plugin Tutorial', slug: 'guides/vscode-plugin-tutorial' },
-            { label: 'MCP Server & Workbench Tutorial', slug: 'guides/mcp-server-tutorial' },
-            { label: 'GraalVM Native Image & dmnc CLI', slug: 'guides/graalvm-native-guide' },
+          ],
+        },
+        {
+          label: 'Java & JVM Developers',
+          items: [
+            { label: 'Java Developer Guide', slug: 'guides/developer-guide' },
+            { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
+            { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
+            { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },
+          ],
+        },
+        {
+          label: 'Systems & Edge (Rust / WASM)',
+          items: [
             { label: 'Standalone Rust Generator', slug: 'guides/rust-generator-guide' },
+            { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
             { label: 'WebAssembly (wasm32)', slug: 'guides/webassembly-guide' },
             { label: 'WebAssembly Browser Tutorial', slug: 'guides/wasm-browser-tutorial' },
-            { label: 'Apache Flink SQL Developer Guide', slug: 'guides/flink-sql-developer-guide' },
-            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
-            { label: 'Enterprise Architect Guide', slug: 'guides/architect-guide' },
-            { label: 'Java Developer Guide', slug: 'guides/developer-guide' },
-            { label: 'DMN Modeler & Analyst Guide', slug: 'guides/modeler-guide' },
           ],
         },
         {
-          label: 'Architecture',
+          label: 'Data & Streaming (Spark / Flink)',
           items: [
-            { label: 'Overview', slug: 'architecture' },
+            { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
+            { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
+            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
+          ],
+        },
+        {
+          label: 'Architects & Reference',
+          items: [
+            { label: 'Enterprise Architect Guide', slug: 'guides/architect-guide' },
+            { label: 'Architecture Overview', slug: 'architecture' },
             { label: 'Architecture Specification', slug: 'architecture/architecture-spec' },
             { label: 'Backend Capability Matrix', slug: 'architecture/backend-parity-matrix' },
             { label: 'Toolkit Assets & Evidence', slug: 'architecture/toolkit-assets-and-differentiators' },
-            { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
+            { label: 'Glossary', slug: 'glossary' },
             {
               label: 'Architecture Decisions (ADRs)',
               collapsed: true,
@@ -137,7 +152,7 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Modules & Development',
+          label: 'Project & Development',
           collapsed: true,
           items: [
             { label: 'Maven Modules', slug: 'modules' },

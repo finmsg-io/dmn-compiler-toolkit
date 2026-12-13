@@ -194,14 +194,18 @@ function main() {
     }
 
     let frontmatter;
+    let outFull = targetFull;
+    let outBody = body.trimStart();
+
     if (f.rel === 'index.md') {
+      outFull = targetFull.replace(/\.md$/, '.mdx');
       frontmatter = [
         '---',
         `title: ${yamlEscape(title)}`,
-        'description: High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL & gRPC.',
+        'description: Open-source, multi-backend compiler for DMN 1.3 / 1.5 / 1.6 targeting Java, Rust, WebAssembly, Spark SQL, Flink SQL, and gRPC.',
         'hero:',
         '  title: DMN Compiler Toolkit',
-        '  tagline: High-performance DMN 1.3 / 1.5 / 1.6 compiler targeting Java, Standalone Rust, WebAssembly, Apache Spark SQL, Apache Flink SQL, and gRPC — 3,437 / 3,437 official OMG TCK conformance.',
+        '  tagline: Compile DMN 1.3 / 1.5 / 1.6 XML and .decision DSL once into verified Java, standalone Rust, WebAssembly, Spark SQL, Flink SQL, or gRPC — grounded in 3,437 / 3,437 official OMG TCK conformance.',
         '  image:',
         '    file: ../../assets/finmsg-logo.svg',
         '  actions:',
@@ -213,11 +217,32 @@ function main() {
         `      link: ${BASE_PATH}/playground/`,
         '      icon: laptop',
         '      variant: secondary',
-        '    - text: Benchmarks',
+        '    - text: TCK & Benchmarks',
         `      link: ${BASE_PATH}/guides/performance-and-benchmarks/`,
         '      variant: minimal',
         '---',
       ].join('\n');
+
+      const personaCards = [
+        "import { CardGrid, LinkCard } from '@astrojs/starlight/components';",
+        '',
+        '## Choose Your Path',
+        '',
+        '<CardGrid>',
+        `  <LinkCard title="DMN Modeler & Analyst" description="Author readable .decision models with inline tests, scenario synthesis, and VS Code support." href="${BASE_PATH}/guides/modeler-guide/" />`,
+        `  <LinkCard title="Java & JVM Developer" description="Embed the compiler, interpreter, or generated Java classes; run dmnc on JVM or GraalVM Native." href="${BASE_PATH}/guides/developer-guide/" />`,
+        `  <LinkCard title="Rust & WebAssembly Developer" description="Compile portable DMNIR v1.0 into zero-dependency Rust crates, Arrow FFI, or browser/edge .wasm." href="${BASE_PATH}/guides/rust-generator-guide/" />`,
+        `  <LinkCard title="Data & Streaming Engineer" description="Compile DMN into pure-CTE Apache Spark SQL and Apache Flink SQL with zero UDFs." href="${BASE_PATH}/guides/flink-sql-developer-guide/" />`,
+        `  <LinkCard title="Enterprise Architect" description="Review architecture specs, ADRs, backend parity boundaries, and TCK conformance evidence." href="${BASE_PATH}/guides/architect-guide/" />`,
+        `  <LinkCard title="IDE & AI Tooling Integrator" description="Connect VS Code (dmn-lsp) or agentic workflows via the workspace-sandboxed MCP server." href="${BASE_PATH}/guides/mcp-server-tutorial/" />`,
+        '</CardGrid>',
+      ].join('\n');
+
+      // Replace the plain-Markdown Choose Your Path table with native Starlight LinkCards
+      outBody = outBody.replace(
+        /## Choose Your Path[\s\S]*?(?=\n---\n)/,
+        personaCards
+      );
     } else if (f.rel === 'playground.md') {
       frontmatter = [
         '---',
@@ -231,7 +256,7 @@ function main() {
       frontmatter = `---\ntitle: ${yamlEscape(title)}\n---`;
     }
 
-    fs.writeFileSync(targetFull, `${frontmatter}\n\n${body.trimStart()}`, 'utf8');
+    fs.writeFileSync(outFull, `${frontmatter}\n\n${outBody}`, 'utf8');
   }
 
   console.log(`Synced ${files.length} Markdown docs and static assets to docs-site/`);

@@ -1,7 +1,7 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=blue)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
-[![Docs](https://img.shields.io/badge/Docs-MkDocs-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
+[![Docs](https://img.shields.io/badge/Docs-Astro_Starlight-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
 [![Live WASM Playground](https://img.shields.io/badge/Playground-WASM_Live-teal.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%201.5%20TCK-100%25-brightgreen.svg)](docs/tck-conformance.md)
@@ -224,45 +224,39 @@ Feature branch versions use a branch-specific suffix, for example:
 <a id="contents-section-11"></a>
 ## Documentation
 
-The published MkDocs documentation site is available at **[https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/)** (including the **[Live WebAssembly Playground](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)**). Sources live in the `docs` directory.
+The documentation site is built with Astro Starlight and published at **[https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/)** (including the **[Live WebAssembly Playground](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)**). Canonical Markdown sources live in `docs/`.
 
-Key references are the [architecture overview](docs/architecture.md), the normative
-[architecture specification](docs/architecture/architecture-spec.md), the
-[ADR index](docs/architecture/adr/generall-adr.md), and the project
-[glossary](docs/glossary.md).
+Key entry points:
+- [Getting Started](docs/getting-started.md) and [User Manual](docs/guides/user-manual.md)
+- [Architecture Overview](docs/architecture.md), [Architecture Specification](docs/architecture/architecture-spec.md), and [ADR Index](docs/architecture/adr/generall-adr.md)
+- [TCK Conformance](docs/tck-conformance.md), [Performance & Benchmarks](docs/guides/performance-and-benchmarks.md), and [Glossary](docs/glossary.md)
 
-For commercial strategy, market sizing, and the Strategyzer Business Model Canvas (v2.0), see [`dmn-compiler-toolkit-business-model-canvas`](https://github.com/finmsg-io/dmn-compiler-toolkit-business-model-canvas). For incubation tracks and research proposals, see [`dmn-compiler-toolkit-ideation`](https://github.com/finmsg-io/dmn-compiler-toolkit-ideation).
-
-Install MkDocs:
+Run the documentation site locally:
 
 ```bash
-pip install mkdocs mkdocs-material
+npm --prefix docs-site ci
+npm --prefix docs-site run dev
 ```
 
-Run locally:
+Build the static site and verify documentation links/facts:
 
 ```bash
-mkdocs serve
-```
-
-Build the static site:
-
-```bash
-mkdocs build
+python tools/verify_documentation.py
+npm --prefix docs-site run build
 ```
 
 <a id="contents-section-12"></a>
-- [x] Add compiler facade and import model resolver (`dmn-compiler`)
-- [x] Lower FEEL expressions and decision tables into Runtime IR instructions (`dmn-runtime-ir`)
-- [x] Implement static optimizer passes (`dmn-optimizer`)
-- [x] Generate optimized Java code (`dmn-generator-java`)
-- [x] Add performance benchmarks & DataFaker realistic workloads (`dmn-benchmarks`)
-- [x] Generate pure Spark / Databricks SQL CTE queries (`dmn-generator-sparksql`)
-- [x] Generate dynamic and strongly-typed gRPC services (`dmn-grpc`)
-- [x] Add multi-file DMN sample suites and Java streaming ingestion API (`dmn-models`)
-- [x] Add portable Protobuf DMNIR (`dmn-ir-protobuf`, `dmn-ir-codec`), DMN 1.3/1.5/1.6 XML regeneration, and standalone Rust generator (`dmn-generator-rust`, 3,407/3,407 TCK cases)
-- [x] Add `.decision` Authoring DSL (`dmn-frontend-dsl`), inline tests, and standalone CLI (`dmn-compiler-1.2.0-cli.jar`)
-- [ ] Add additional native language backends (Go, C++) and IDE/LSP plugins
+## Roadmap highlights
+
+- [x] Compiler facade and multi-file model resolver (`dmn-compiler`)
+- [x] Runtime IR lowering (`dmn-runtime-ir`) and static optimization (`dmn-optimizer`)
+- [x] Optimized Java code generation (`dmn-generator-java`) and JMH benchmarks (`dmn-benchmarks`)
+- [x] Pure-CTE Apache Spark SQL (`dmn-generator-sparksql`) and Apache Flink SQL (`dmn-generator-flinksql`) generators
+- [x] Dynamic and strongly-typed gRPC services (`dmn-grpc`)
+- [x] Portable Protobuf DMNIR v1.0 (`dmn-ir-protobuf`, `dmn-ir-codec`) and DMN 1.3 / 1.5 / 1.6 XML export
+- [x] Standalone zero-JVM Rust & WebAssembly generator (`dmn-generator-rust`, `wasm32`)
+- [x] `.decision` Authoring DSL (`dmn-frontend-dsl`), `dmnc` CLI, VS Code extension (`dmn-lsp`), and bounded MCP server + Workbench
+- [ ] Interpreter tracing & explainability, bounded policy replay diff, and end-to-end adoption walkthrough (`v1.6.0`)
 
 <a id="contents-section-13"></a>
 ## License
@@ -272,7 +266,4 @@ This project is licensed under the [Apache License 2.0](LICENSE).
 <a id="contents-section-14"></a>
 ## Project
 
-Developed under the `finmsg.io` GitHub organization.
-
-- **Commercial Strategy & Business Model Canvas:** [`dmn-compiler-toolkit-business-model-canvas`](https://github.com/finmsg-io/dmn-compiler-toolkit-business-model-canvas)
-- **Product Ideation & Research Proposals:** [`dmn-compiler-toolkit-ideation`](https://github.com/finmsg-io/dmn-compiler-toolkit-ideation)
+Maintained under the `finmsg-io` GitHub organization.

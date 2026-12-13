@@ -1,8 +1,8 @@
 # Live WebAssembly Playground
 
-Run compiled DMN 1.3 models **100% locally in your browser** using standalone `wasm32-unknown-unknown` binaries produced by `dmn-generator-rust --target wasm` — zero JVM, zero backend calls, and exact IEEE-754 `DECIMAL128` arithmetic.
+Run compiled DMN models **locally in your browser** using standalone `wasm32-unknown-unknown` binaries produced by `dmn-generator-rust --target wasm` — no JVM, no backend calls, and exact IEEE-754 `DECIMAL128` arithmetic.
 
-Switch between the three benchmark tiers (**Small**, **Medium**, **Big**), click a preset scenario, edit inputs via the auto-generated form or Raw JSON, run the **1,000x** browser benchmark, or drag and drop any custom DMN `.wasm` binary (whose embedded `dmn_schema_json()` export automatically builds the form).
+Switch between single-file benchmark tiers (**Small**, **Medium**, **Big**) and the **Multi-File** 3-file model, test presets or custom inputs, inspect/download the `.decision`, `.dmn` (or multi-file `.zip`), `.dmnir`, and `.wasm` artifacts, or drag and drop any custom DMN `.wasm` binary (all inputs and custom binaries stay strictly in browser memory).
 
 <div id="dmn-wasm-playground"></div>
 

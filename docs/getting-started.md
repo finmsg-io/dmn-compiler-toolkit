@@ -111,9 +111,16 @@ It throws `DmnFeelParseException` after collecting all syntax errors.
 ## Run documentation locally
 
 ```bash
-pip install mkdocs mkdocs-material
-mkdocs serve
+npm --prefix docs-site ci
+npm --prefix docs-site run dev
 ```
 
-Open `http://127.0.0.1:8000`.
+Open `http://localhost:4321/dmn-compiler-toolkit/`.
+
+To verify documentation links and build the static Astro Starlight site:
+
+```bash
+python tools/verify_documentation.py
+npm --prefix docs-site run build
+```
 
