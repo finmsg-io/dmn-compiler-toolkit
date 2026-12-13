@@ -213,6 +213,13 @@ function main() {
         '      variant: minimal',
         '---',
       ].join('\n');
+    } else if (f.rel === 'playground.md') {
+      frontmatter = [
+        '---',
+        `title: ${yamlEscape(title)}`,
+        'tableOfContents: false',
+        '---',
+      ].join('\n');
     } else if (existingFm) {
       frontmatter = `---\n${existingFm}\n---`;
     } else {

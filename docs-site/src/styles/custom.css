@@ -50,6 +50,10 @@
 }
 
 /* Isolate Live WASM Playground widget from Starlight markdown typography rules */
+.sl-container:has(#dmn-wasm-playground) {
+  max-width: min(100%, 84rem);
+}
+
 #dmn-wasm-playground {
   margin: 1.5rem 0;
 }
@@ -64,7 +68,9 @@
 }
 
 #dmn-wasm-playground .dmn-pg-btn,
+#dmn-wasm-playground .dmn-pg-link-btn,
 #dmn-wasm-playground .dmn-pg-pill,
+#dmn-wasm-playground .dmn-pg-card,
 #dmn-wasm-playground .dmn-pg-panel,
 #dmn-wasm-playground .dmn-pg-field,
 #dmn-wasm-playground .dmn-pg-grid > * {

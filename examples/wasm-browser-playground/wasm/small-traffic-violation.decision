@@ -1,0 +1,17 @@
+model "Traffic Violation Conformance"
+namespace "urn:finmsg:benchmark:traffic-violation"
+id "traffic-violation"
+
+input Speed id "input-driver-speed": number
+input SpeedLimit id "input-speed-limit": number
+
+decision "Violation Points" id "decision-violation-pts": number
+  requires Speed, SpeedLimit
+  table first {
+    when Speed - SpeedLimit: number => number
+    | <= 0 | => 0
+    | <= 10 | => 1
+    | <= 20 | => 3
+    | <= 30 | => 5
+    | > 30 | => 10
+  }

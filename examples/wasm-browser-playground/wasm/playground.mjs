@@ -160,6 +160,37 @@ const STYLES = `
   font-family: var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace);
   font-size: 0.82rem;
 }
+.dmn-pg-source-pre {
+  max-height: 380px;
+  white-space: pre;
+  tab-size: 2;
+  color: var(--pg-text);
+}
+.dmn-pg-link-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.dmn-pg-link-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.dmn-pg.maximized {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--pg-bg);
+  padding: 1.25rem 1.5rem;
+  overflow: auto;
+  align-content: start;
+}
+.dmn-pg.maximized .dmn-pg-form {
+  max-height: 55vh;
+}
+.dmn-pg.maximized .dmn-pg-source-pre {
+  max-height: 50vh;
+}
 `;
 
 function defaultForType(t) {
@@ -211,6 +242,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
             Load custom .wasm
             <input type="file" accept=".wasm" hidden data-testid="wasm-file-input" />
           </label>
+          <button type="button" class="dmn-pg-btn" data-testid="btn-maximize" title="Expand playground to full screen (Esc to restore)">&#x26F6; Maximize</button>
         </div>
       </div>
       <p class="dmn-pg-desc" data-testid="model-description">Loading benchmark models...</p>
@@ -256,11 +288,31 @@ export async function mountDmnPlayground(rootEl, options = {}) {
           <pre class="dmn-pg-pre" data-testid="output-json">Load a .wasm module to evaluate.</pre>
         </section>
       </div>
+      <section class="dmn-pg-card" data-testid="artifacts-panel">
+        <div class="dmn-pg-bar">
+          <div class="dmn-pg-group">
+            <strong>Model Source &amp; Artifacts</strong>
+            <button type="button" class="dmn-pg-btn active" data-testid="src-tab-decision">.decision DSL</button>
+            <button type="button" class="dmn-pg-btn" data-testid="src-tab-dmn">.dmn XML</button>
+            <button type="button" class="dmn-pg-btn" data-testid="src-tab-schema">Schema JSON</button>
+          </div>
+          <div class="dmn-pg-group">
+            <button type="button" class="dmn-pg-btn" data-testid="btn-copy-source">Copy</button>
+            <a class="dmn-pg-btn dmn-pg-link-btn" data-testid="dl-decision" download aria-disabled="true">&#x2B07; .decision</a>
+            <a class="dmn-pg-btn dmn-pg-link-btn" data-testid="dl-dmn" download aria-disabled="true">&#x2B07; .dmn</a>
+            <a class="dmn-pg-btn dmn-pg-link-btn" data-testid="dl-dmnir" download aria-disabled="true">&#x2B07; .dmnir</a>
+            <a class="dmn-pg-btn dmn-pg-link-btn" data-testid="dl-wasm" download aria-disabled="true">&#x2B07; .wasm</a>
+          </div>
+        </div>
+        <pre class="dmn-pg-pre dmn-pg-source-pre" data-testid="source-viewer">Select a model to inspect its .decision DSL, DMN XML, or schema.</pre>
+      </section>
     </div>
   `;
 
   const q = (testId) => rootEl.querySelector(`[data-testid="${testId}"]`);
+  const pgEl = q("dmn-playground");
   const switcherEl = q("model-switcher");
+  const btnMaximizeEl = q("btn-maximize");
   const descEl = q("model-description");
   const nsEl = q("model-namespace");
   const dropEl = q("drop-zone");
@@ -279,12 +331,24 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   const btnBenchEl = q("btn-bench");
   const tableBodyEl = q("output-table").querySelector("tbody");
   const outputJsonEl = q("output-json");
+  const srcTabDecisionEl = q("src-tab-decision");
+  const srcTabDmnEl = q("src-tab-dmn");
+  const srcTabSchemaEl = q("src-tab-schema");
+  const btnCopySourceEl = q("btn-copy-source");
+  const dlDecisionEl = q("dl-decision");
+  const dlDmnEl = q("dl-dmn");
+  const dlDmnirEl = q("dl-dmnir");
+  const dlWasmEl = q("dl-wasm");
+  const sourceViewerEl = q("source-viewer");
 
   let manifest = { models: [] };
   let activeModelId = null;
+  let activeModelMeta = null;
   let engine = null;
   let schema = null;
   let mode = "form";
+  let sourceTab = "decision";
+  const sourceCache = new Map();
 
   function renderFields(container, items, values, pathPrefix) {
     for (const item of items) {
@@ -440,7 +504,117 @@ export async function mountDmnPlayground(rootEl, options = {}) {
       setPayload(buildDefaultPayload(schema));
     }
     evaluateNow();
+    activeModelMeta = meta || {};
+    updateArtifactsPanel(activeModelMeta);
   }
+
+  function setDownloadLink(el, fileName) {
+    if (fileName) {
+      el.href = new URL(`./${fileName}`, import.meta.url).href;
+      el.download = fileName;
+      el.removeAttribute("aria-disabled");
+    } else {
+      el.removeAttribute("href");
+      el.setAttribute("aria-disabled", "true");
+    }
+  }
+
+  async function renderSourceView() {
+    srcTabDecisionEl.classList.toggle("active", sourceTab === "decision");
+    srcTabDmnEl.classList.toggle("active", sourceTab === "dmn");
+    srcTabSchemaEl.classList.toggle("active", sourceTab === "schema");
+
+    if (sourceTab === "schema") {
+      sourceViewerEl.textContent = schema
+        ? JSON.stringify(schema, null, 2)
+        : "No schema loaded.";
+      return;
+    }
+
+    const fileName = sourceTab === "decision"
+      ? activeModelMeta?.decisionFile
+      : activeModelMeta?.dmnFile;
+
+    if (!fileName) {
+      sourceViewerEl.textContent =
+        "Source files (.decision / .dmn) are bundled for the showcase models. For custom .wasm uploads, view the embedded Schema JSON tab.";
+      return;
+    }
+
+    if (sourceCache.has(fileName)) {
+      sourceViewerEl.textContent = sourceCache.get(fileName);
+      return;
+    }
+
+    sourceViewerEl.textContent = `Loading ${fileName}...`;
+    try {
+      const res = await fetch(new URL(`./${fileName}`, import.meta.url));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      sourceCache.set(fileName, text);
+      if (
+        (sourceTab === "decision" && activeModelMeta?.decisionFile === fileName) ||
+        (sourceTab === "dmn" && activeModelMeta?.dmnFile === fileName)
+      ) {
+        sourceViewerEl.textContent = text;
+      }
+    } catch (err) {
+      sourceViewerEl.textContent = `Could not load ${fileName}: ${err?.message ?? err}`;
+    }
+  }
+
+  function updateArtifactsPanel(meta) {
+    setDownloadLink(dlDecisionEl, meta?.decisionFile);
+    setDownloadLink(dlDmnEl, meta?.dmnFile);
+    setDownloadLink(dlDmnirEl, meta?.dmnirFile);
+    setDownloadLink(dlWasmEl, meta?.wasmFile);
+    if (!meta?.decisionFile && sourceTab !== "schema") {
+      sourceTab = "schema";
+    }
+    renderSourceView();
+  }
+
+  function setMaximized(next) {
+    pgEl.classList.toggle("maximized", next);
+    document.body.style.overflow = next ? "hidden" : "";
+    btnMaximizeEl.innerHTML = next ? "&#x2715; Restore" : "&#x26F6; Maximize";
+    btnMaximizeEl.title = next
+      ? "Exit full screen (Esc)"
+      : "Expand playground to full screen (Esc to restore)";
+  }
+
+  btnMaximizeEl.addEventListener("click", () => {
+    setMaximized(!pgEl.classList.contains("maximized"));
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pgEl.classList.contains("maximized")) {
+      setMaximized(false);
+    }
+  });
+
+  srcTabDecisionEl.addEventListener("click", () => {
+    sourceTab = "decision";
+    renderSourceView();
+  });
+  srcTabDmnEl.addEventListener("click", () => {
+    sourceTab = "dmn";
+    renderSourceView();
+  });
+  srcTabSchemaEl.addEventListener("click", () => {
+    sourceTab = "schema";
+    renderSourceView();
+  });
+  btnCopySourceEl.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(sourceViewerEl.textContent || "");
+      const prev = btnCopySourceEl.textContent;
+      btnCopySourceEl.textContent = "Copied!";
+      setTimeout(() => {
+        btnCopySourceEl.textContent = prev;
+      }, 1500);
+    } catch {}
+  });
 
   async function selectManifestModel(modelId) {
     const model = manifest.models.find((m) => m.id === modelId);
