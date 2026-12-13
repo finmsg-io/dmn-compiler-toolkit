@@ -148,7 +148,15 @@ const STYLES = `
   vertical-align: top;
 }
 .dmn-pg-table th { color: var(--pg-muted); font-weight: 600; }
-.dmn-pg-table td code { font-size: 0.82rem; word-break: break-word; }
+.dmn-pg-table td code {
+  font-size: 0.82rem;
+  word-break: break-word;
+  background: #0b1120;
+  color: #e2e8f0;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
 .dmn-pg-pre {
   margin: 0;
   background: var(--pg-bg);
@@ -179,17 +187,30 @@ const STYLES = `
 .dmn-pg.maximized {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 2147483000;
   background: var(--pg-bg);
   padding: 1.25rem 1.5rem;
   overflow: auto;
   align-content: start;
+}
+.dmn-pg.maximized .dmn-pg-bar:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--pg-bg);
+  padding: 0.4rem 0 0.65rem;
+  border-bottom: 1px solid var(--pg-border);
 }
 .dmn-pg.maximized .dmn-pg-form {
   max-height: 55vh;
 }
 .dmn-pg.maximized .dmn-pg-source-pre {
   max-height: 50vh;
+}
+body.dmn-pg-maximized header,
+body.dmn-pg-maximized nav.sidebar,
+body.dmn-pg-maximized .sidebar-pane {
+  visibility: hidden !important;
 }
 `;
 
@@ -574,13 +595,34 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     renderSourceView();
   }
 
+  const anchorEl = document.createComment("dmn-pg-anchor");
+
   function setMaximized(next) {
-    pgEl.classList.toggle("maximized", next);
-    document.body.style.overflow = next ? "hidden" : "";
-    btnMaximizeEl.innerHTML = next ? "&#x2715; Restore" : "&#x26F6; Maximize";
-    btnMaximizeEl.title = next
-      ? "Exit full screen (Esc)"
-      : "Expand playground to full screen (Esc to restore)";
+    if (next) {
+      if (pgEl.parentNode === rootEl) {
+        rootEl.insertBefore(anchorEl, pgEl);
+      }
+      document.body.appendChild(pgEl);
+      pgEl.classList.add("maximized");
+      document.body.classList.add("dmn-pg-maximized");
+      document.body.style.overflow = "hidden";
+      btnMaximizeEl.classList.add("primary");
+      btnMaximizeEl.innerHTML = "&#x2715; Exit Full Screen";
+      btnMaximizeEl.title = "Switch back to normal view (Esc)";
+    } else {
+      pgEl.classList.remove("maximized");
+      document.body.classList.remove("dmn-pg-maximized");
+      document.body.style.overflow = "";
+      if (anchorEl.parentNode === rootEl) {
+        rootEl.insertBefore(pgEl, anchorEl);
+        anchorEl.remove();
+      } else if (pgEl.parentNode !== rootEl) {
+        rootEl.appendChild(pgEl);
+      }
+      btnMaximizeEl.classList.remove("primary");
+      btnMaximizeEl.innerHTML = "&#x26F6; Maximize";
+      btnMaximizeEl.title = "Expand playground to full screen (Esc to restore)";
+    }
   }
 
   btnMaximizeEl.addEventListener("click", () => {
