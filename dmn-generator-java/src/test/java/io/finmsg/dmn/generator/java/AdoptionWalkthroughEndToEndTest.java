@@ -7,8 +7,19 @@ import io.finmsg.dmn.compiler.cli.DmnDslCli;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,8 +84,68 @@ class AdoptionWalkthroughEndToEndTest {
 		DmnCompilationResult compiledV2 = new DmnCompiler().compile(v2Source, new FilesystemDmnModelResolver(dir),
 				DmnCompilerOptions.optimized());
 		assertThat(compiledV2.isSuccess()).isTrue();
-		DmnJavaGeneratorResult generatedJava = new DmnJavaGenerator()
-				.generate(compiledV2.optimizedRuntimeModel().orElseThrow());
-		assertThat(generatedJava.mainSource()).contains("class ").contains("evaluate");
+		DmnCompiledModel compiledModel = compiledV2.compiledModel().orElseThrow();
+		DmnJavaGeneratorResult generatedJava = new DmnJavaGenerator().generate(
+				compiledV2.optimizedRuntimeModel().orElseThrow(),
+				DmnJavaGeneratorOptions.of("io.finmsg.examples.adoption", "PaymentReleaseV2Engine"));
+		assertThat(generatedJava.mainClassName()).isEqualTo("io.finmsg.examples.adoption.PaymentReleaseV2Engine");
+		assertThat(generatedJava.mainSource()).contains("class PaymentReleaseV2Engine").contains("evaluate");
+
+		// Compile and execute the generated Java engine, verifying parity with the
+		// interpreter
+		Path classesDir = tempDir.resolve("generated-java");
+		Class<?> engineClass = compileJavaSource(classesDir, generatedJava.mainClassName(), generatedJava.mainSource());
+		GeneratedDecisionEngine engine = (GeneratedDecisionEngine) engineClass.getDeclaredConstructor().newInstance();
+
+		int slotCount = compiledModel.optimizedModel().model().valueSlotCount();
+		int paymentSlot = compiledModel.inputSlots().get("Payment");
+		int riskTierSlot = compiledModel.decisionSlots().get("RiskTier");
+		int eligibleSlot = compiledModel.decisionSlots().get("ComplianceEligible");
+		int releaseActionSlot = compiledModel.decisionSlots().get("ReleaseAction");
+
+		Map<String, Object> smallSepa = Map.of("Amount", new BigDecimal("1000"), "Currency", "EUR", "Channel", "SEPA",
+				"CountryRisk", "LOW", "Sanctioned", false);
+		Object[] smallSlots = new Object[slotCount];
+		smallSlots[paymentSlot] = smallSepa;
+		Object[] smallOut = engine.evaluate(smallSlots);
+		assertThat(smallOut[riskTierSlot]).isEqualTo("LOW");
+		assertThat(smallOut[eligibleSlot]).isEqualTo(true);
+		assertThat(smallOut[releaseActionSlot]).isEqualTo("AUTO_RELEASE");
+		assertThat(smallOut[releaseActionSlot])
+				.isEqualTo(compiledModel.evaluateDecision("ReleaseAction", Map.of("Payment", smallSepa)));
+
+		Map<String, Object> mediumSepa = Map.of("Amount", new BigDecimal("45000"), "Currency", "EUR", "Channel", "SEPA",
+				"CountryRisk", "LOW", "Sanctioned", false);
+		Object[] mediumSlots = new Object[slotCount];
+		mediumSlots[paymentSlot] = mediumSepa;
+		Object[] mediumOut = engine.evaluate(mediumSlots);
+		assertThat(mediumOut[riskTierSlot]).isEqualTo("HIGH");
+		assertThat(mediumOut[eligibleSlot]).isEqualTo(true);
+		assertThat(mediumOut[releaseActionSlot]).isEqualTo("MANUAL_REVIEW");
+		assertThat(mediumOut[releaseActionSlot])
+				.isEqualTo(compiledModel.evaluateDecision("ReleaseAction", Map.of("Payment", mediumSepa)));
+	}
+
+	private static Class<?> compileJavaSource(Path outputDir, String fqcn, String sourceCode) throws Exception {
+		Path sourceFile = outputDir.resolve(fqcn.replace('.', '/') + ".java");
+		Files.createDirectories(sourceFile.getParent());
+		Files.writeString(sourceFile, sourceCode, StandardCharsets.UTF_8);
+
+		JavaCompiler javaCompiler = ToolProvider.getSystemJavaCompiler();
+		assertThat(javaCompiler).withFailMessage("JDK JavaCompiler not available").isNotNull();
+
+		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+		try (StandardJavaFileManager fileManager = javaCompiler.getStandardFileManager(diagnostics, null, null)) {
+			Iterable<? extends JavaFileObject> units = fileManager.getJavaFileObjects(sourceFile.toFile());
+			JavaCompiler.CompilationTask task = javaCompiler.getTask(null, fileManager, diagnostics,
+					List.of("-d", outputDir.toString(), "-encoding", "UTF-8"), null, units);
+			boolean ok = Boolean.TRUE.equals(task.call());
+			assertThat(ok).withFailMessage("Generated Java compilation failed: %s", diagnostics.getDiagnostics())
+					.isTrue();
+		}
+
+		URLClassLoader loader = new URLClassLoader(new URL[]{outputDir.toUri().toURL()},
+				AdoptionWalkthroughEndToEndTest.class.getClassLoader());
+		return loader.loadClass(fqcn);
 	}
 }

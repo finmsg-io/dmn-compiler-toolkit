@@ -9,6 +9,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Interpreter Execution Tracing (`R16-07`):** Added `DmnRuntime.evaluateWithTrace(...)`, `DmnCompiledModel.evaluateWithTrace(...)`, and `dmnc eval --trace` exposing matched vs. selected rules, dynamically evaluated dependencies, and intermediate values.
+- **Bounded Policy Replay Diff (`R16-08`):** Added `DmnPolicyDiff` and `dmnc diff <v1> <v2> --dataset <dataset.json>` comparing two model versions over a supplied dataset with FEEL-aware equality and rule-trace delta classification.
+- **Apache Flink Append-Only Streaming Enrichment Example (`R16-09`):** Added `examples/flink-streaming-enrichment/` and `FlinkStreamingEnrichmentExampleTest` demonstrating deterministic pure-CTE Flink SQL enrichment with null/malformed routing and caller-supplied `model_version` pass-through.
+- **End-to-End Adoption Walkthrough (`R16-10`):** Added `examples/adoption-walkthrough/` and `AdoptionWalkthroughEndToEndTest` covering `check` → `test` → `synthesize` → `eval --trace` → `diff` → `compile (.dmnir)` → generated Java compilation and execution parity.
+
+### Changed
+
+- **Architecture & Documentation Accuracy Pass (`R16-11`):** Updated architecture chapters, toolkit assets, module READMEs, `docs/ci-and-publishing.md`, and `tools/verify_documentation.py` to align with implemented APIs, separate future optimizations from implemented behavior, and enforce canonical TCK counts (`3,437` on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`) across maintained docs.
+
 ## [1.5.1] — 2026-12-13
 
 ### Added

@@ -21,9 +21,9 @@
 - [21.16 Decision Inlining](#contents-section-16)
 - [21.17 Common Subexpression Elimination](#contents-section-17)
 - [21.18 Batch Execution](#contents-section-18)
-- [21.19 Parallel Execution](#contents-section-19)
-- [21.20 Compilation Performance](#contents-section-20)
-- [21.21 Performance Metrics](#contents-section-21)
+- [21.19 Parallel Execution [FUTURE OPTIMIZATION]](#contents-section-19)
+- [21.20 Compilation Performance [FUTURE OPTIMIZATION]](#contents-section-20)
+- [21.21 Performance Metrics (Illustrative Targets)](#contents-section-21)
 - [21.22 Benchmark Strategy](#contents-section-22)
 - [21.23 Performance Testing Rules](#contents-section-23)
 - [21.24 Expected Performance Levels](#contents-section-24)
@@ -493,7 +493,7 @@ flowchart TD
         inCols["Input Column Arrays<br/>speeds: int array, ages: int array"]
     end
     subgraph VectorEngine["Vectorized Decision Kernel"]
-        vExec["SIMD / Unboxed Stride-1 Evaluation"]
+        vExec["Columnar / Set-Based Evaluation"]
     end
     subgraph BatchOutput["Contiguous Output Arrays"]
         outCols["Output Column Arrays<br/>penalties: byte array"]
@@ -501,13 +501,15 @@ flowchart TD
     BatchInput --> VectorEngine --> BatchOutput
 ```
 
-Essential for distributed processing engines (Spark SQL, Databricks, Flink).
+In the current implementation, set-based and columnar batch execution is realized through the pure-CTE SQL backends (`dmn-generator-sparksql`, `dmn-generator-flinksql`) and the Rust Arrow FFI backend (`dmn-generator-rust`), while the Java interpreter (`DmnRuntime`) and generated Java engines (`DmnJavaGenerator`) evaluate one decision context per call.
 
 ------------------------------------------------------------------------
 <a id="contents-section-19"></a>
-## 21.19 Parallel Execution
+## 21.19 Parallel Execution [FUTURE OPTIMIZATION]
 
-Independent decision branches within a DAG can execute concurrently across threads:
+> **Status: Proposed / Not Implemented.** Currently, both `DmnRuntime` and `DmnJavaGenerator` evaluate decisions **sequentially** in topological `model.evaluationOrder()`. Concurrency in production today is achieved at the **request or record level** because `DmnCompiledModel` and generated `GeneratedDecisionEngine` instances are stateless and thread-safe (and Spark/Flink parallelize across partitions/subtasks).
+
+As a future optimization for very large DAGs with expensive independent subgraphs, independent decision branches could execute concurrently across threads:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -519,17 +521,19 @@ flowchart TD
     C --> D
 ```
 
-Branch `B` and Branch `C` execute concurrently via Java Virtual Threads (Project Loom) or `ForkJoinPool`.
+Under that future design, independent branches `B` and `C` could be scheduled via Java Virtual Threads or `ForkJoinPool` when the synchronization overhead is outweighed by branch evaluation cost.
 
 ------------------------------------------------------------------------
 <a id="contents-section-20"></a>
-## 21.20 Compilation Performance
+## 21.20 Compilation Performance [FUTURE OPTIMIZATION]
 
-The compilation pipeline scales horizontally across large enterprise DMN repositories:
+> **Status: Proposed / Not Implemented.** Currently, `DmnCompiler` compiles a model and its resolved imports sequentially per invocation, and `.dmnir` artifacts record SHA-256 digests for artifact integrity verification rather than automatic cross-build caching.
 
-### Compiler Caching
+Planned compilation-scaling optimizations for large enterprise DMN repositories include:
 
-Models are hashed using SHA-256 to enable instant build caching:
+### Compiler Caching (Proposed)
+
+Models hashed using SHA-256 to enable incremental build caching:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -540,9 +544,9 @@ flowchart TD
     cacheCheck -- Cache Miss --> compile["Compile & Store in Cache"]
 ```
 
-### Parallel Compilation
+### Parallel Compilation (Proposed)
 
-Independent DMN files compile simultaneously across available CPU cores:
+Independent DMN files compiling simultaneously across available CPU cores:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -556,29 +560,29 @@ flowchart TD
 
 ------------------------------------------------------------------------
 <a id="contents-section-21"></a>
-## 21.21 Performance Metrics
+## 21.21 Performance Metrics (Illustrative Targets)
 
-The compiler and runtime expose fine-grained telemetry:
+> **Note:** The tables below represent **illustrative architectural target profiles**, not measured benchmark output. For actual measured, host-scoped benchmark figures across targets, see the [Performance & Benchmarks Guide](../../guides/performance-and-benchmarks.md).
 
-### Compilation Metrics
+### Illustrative Compilation Stage Budget
 
-| Stage | Duration |
+| Stage | Target Budget |
 | :--- | :--- |
-| **XML Parsing & Validation** | 42 ms |
-| **FEEL AST Construction** | 15 ms |
-| **Semantic Analysis & Type Inference** | 12 ms |
-| **IR Optimization Passes** | 8 ms |
-| **Code Generation** | 20 ms |
+| **XML Parsing & Validation** | ~40 ms |
+| **FEEL AST Construction** | ~15 ms |
+| **Semantic Analysis & Type Inference** | ~12 ms |
+| **IR Optimization Passes** | ~8 ms |
+| **Code Generation** | ~20 ms |
 
-### Runtime Metrics
+### Illustrative Runtime Target Profile
 
 | Metric | Target Profile |
 | :--- | :--- |
 | **Decision Model** | `TrafficViolation` |
-| **Throughput** | 1,000,000 evaluations / sec |
-| **Mean Latency** | 4 µs |
-| **P99 Latency** | 12 µs |
-| **Hot Path Allocations** | 0 bytes |
+| **Throughput** | ~1,000,000 evaluations / sec |
+| **Mean Latency** | ~4 µs |
+| **P99 Latency** | ~12 µs |
+| **Hot Path Allocations** | Minimal / near-zero per call |
 
 ------------------------------------------------------------------------
 <a id="contents-section-22"></a>

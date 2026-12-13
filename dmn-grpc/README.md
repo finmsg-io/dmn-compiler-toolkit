@@ -85,20 +85,19 @@ when running protoc; it defines dynamic FEEL values used for ANY/open fields and
 invalid-input validation.
 
 Typed TCK coverage is measured separately with `-Dtck.backend=typed-grpc`; the
-generic API's result is not substituted for typed execution. The replacement
-passed **3,391/3,391 official cases (100%)**, with **3,494 actual typed RPC attempts
-and completed responses**, zero failures/errors/unsupported/compilation errors.
-Several decisions may be requested by one case. The old schema's 55.53% baseline
-remains retained separately. See the
-[typed conformance evidence](../docs/tck-conformance.md#typed-grpc-checkpoint-2026-10-29).
+generic API's result is not substituted for typed execution. On pinned TCK
+revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, the typed backend passed
+**3,437/3,437 official cases (100.00%)**, with **3,540 completed typed RPCs**,
+zero failures/errors/unsupported/compilation errors. Several decisions may be
+requested by one case. See the [TCK Conformance Record](../docs/tck-conformance.md).
 
 ---
 
 ## Integration Testing
 - Verified using pure `InProcessServerBuilder` and `InProcessChannelBuilder` with zero network socket overhead.
 - The official TCK runner's opt-in `tck.backend=grpc` uses real loopback HTTP/2,
-  protobuf serialization and generated production handlers. All **3,391/3,391**
-  official cases passed on 2026-10-27, with 3,391 RPC attempts and completed
-  responses, zero failures/errors/blocks, and no interpreter fallback. See the
-  [conformance record](../docs/tck-conformance.md#generic-grpc-checkpoint-2026-10-27)
+  protobuf serialization and generated production handlers. All **3,437/3,437**
+  official cases passed on pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`,
+  with 3,437 RPC attempts and completed responses, zero failures/errors/blocks,
+  and no interpreter fallback. See the [TCK Conformance Record](../docs/tck-conformance.md)
   for pinned inventory, configuration, retained evidence and scope.

@@ -122,7 +122,7 @@ The command builds the default reactor and runs its unit/integration tests. Addi
 explicit:
 
 ```bash
-mvn -Ptck verify          # optimized interpreter, generated Java and Spark SQL TCK
+mvn -Ptck -Dtck.backend=all -Dtck.requireFull=true verify # all configured TCK backends
 mvn -Ptck -Dtck.backend=grpc -Dtck.timeoutSeconds=120 verify # generic gRPC TCK
 mvn -Pbenchmarks verify   # benchmark support modules
 ```
