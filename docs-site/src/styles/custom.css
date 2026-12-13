@@ -81,15 +81,6 @@
   align-items: stretch;
 }
 
-#dmn-wasm-playground .dmn-pg-panel code,
-#dmn-wasm-playground .dmn-pg-table code {
-  background: #0b1120;
-  color: #e2e8f0;
-  padding: 0.15rem 0.45rem;
-  border-radius: 0.35rem;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-}
-
 #dmn-wasm-playground .dmn-pg-drop code {
   background: rgba(15, 23, 42, 0.08);
   color: inherit;

@@ -1,0 +1,11 @@
+// Reusable Financial Threshold & Fee BKM Library (IDEA-014 Pattern Catalog Seed)
+model CommonThresholds
+namespace "urn:finmsg:patterns:common-thresholds"
+
+// Applies a basis-point fee rate (e.g., 25 bps = 0.25%) to a principal amount.
+bkm ApplyBpsFee(amount: number, bps: number): number
+  = amount * bps / 10000
+
+// Clamps a monetary value between an inclusive floor and cap.
+bkm ClampAmount(val: number, minVal: number, maxVal: number): number
+  = if val < minVal then minVal else if val > maxVal then maxVal else val

@@ -200,6 +200,67 @@
       "decisionFile": "big-ch11-loan-origination.decision",
       "dmnirFile": "big-ch11-loan-origination.dmnir",
       "dmnirBytes": 40403
+    },
+    {
+      "id": "multifile-payment-routing",
+      "tier": "Multi-File",
+      "title": "Payment Routing & Fees (3 files)",
+      "description": "Composable 3-file DMN model importing shared BKM libraries (common-thresholds + iso-validation-lib) for payment routing and exact bps fee calculation.",
+      "source": "examples/pattern-catalog/payment-routing-and-fees.decision",
+      "wasmFile": "multifile-payment-routing.wasm",
+      "schemaFile": "multifile-payment-routing.schema.json",
+      "dmnFile": "multifile-payment-routing-dmn.zip",
+      "decisionFile": "multifile-payment-routing-decision.zip",
+      "dmnFiles": [
+        "multifile-payment-routing/model-0000.dmn",
+        "multifile-payment-routing/model-0001.dmn",
+        "multifile-payment-routing/model-0002.dmn"
+      ],
+      "decisionFiles": [
+        "multifile-payment-routing/payment-routing-and-fees.decision",
+        "multifile-payment-routing/common-thresholds.decision",
+        "multifile-payment-routing/iso-validation-lib.decision"
+      ],
+      "dmnirFile": "multifile-payment-routing.dmnir",
+      "dmnirBytes": 7975,
+      "wasmBytes": 150986,
+      "inputCount": 1,
+      "decisionCount": 5,
+      "presets": [
+        {
+          "name": "Retail EUR SEPA Instant",
+          "inputs": {
+            "Order": {
+              "Amount": 500,
+              "Currency": "EUR",
+              "Country": "DE",
+              "Segment": "RETAIL"
+            }
+          }
+        },
+        {
+          "name": "Corporate USD Wire",
+          "inputs": {
+            "Order": {
+              "Amount": 200000,
+              "Currency": "USD",
+              "Country": "US",
+              "Segment": "CORPORATE"
+            }
+          }
+        },
+        {
+          "name": "Institutional Compliance Hold",
+          "inputs": {
+            "Order": {
+              "Amount": 6000000,
+              "Currency": "EUR",
+              "Country": "DE",
+              "Segment": "INSTITUTIONAL"
+            }
+          }
+        }
+      ]
     }
   ]
 }

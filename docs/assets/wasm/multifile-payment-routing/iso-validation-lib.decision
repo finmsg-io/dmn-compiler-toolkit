@@ -1,0 +1,19 @@
+// Reusable ISO Currency, Country & Monetary Validation BKM Library
+model IsoValidationLib
+namespace "urn:finmsg:patterns:iso-validation"
+
+// Checks whether a 3-letter ISO currency code is in the supported settlement list.
+bkm IsSupportedCurrency id "bkm_IsSupportedCurrency"(currency: string): boolean
+  = currency = "EUR" or currency = "USD" or currency = "GBP" or currency = "CHF"
+
+// Checks whether a 2-letter ISO country code belongs to the SEPA settlement zone.
+bkm IsSepaCountry id "bkm_IsSepaCountry"(country: string): boolean
+  = country = "DE" or country = "FR" or country = "NL" or country = "ES" or country = "IT" or country = "AT"
+
+// Flags jurisdictions requiring enhanced compliance review.
+bkm IsEnhancedReviewCountry id "bkm_IsEnhancedReviewCountry"(country: string): boolean
+  = country = "XX" or country = "YY" or country = "ZZ"
+
+// Verifies that a monetary amount is strictly positive.
+bkm IsPositiveAmount id "bkm_IsPositiveAmount"(amount: number): boolean
+  = amount > 0

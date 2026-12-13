@@ -1,0 +1,91 @@
+// Multi-File Composable Payment Routing & Fee Engine
+// Imports two shared BKM libraries (common-thresholds + iso-validation-lib).
+model PaymentRoutingAndFees
+namespace "urn:finmsg:patterns:payment-routing"
+
+import Common from "common-thresholds.decision" namespace "urn:finmsg:patterns:common-thresholds"
+import Iso from "iso-validation-lib.decision" namespace "urn:finmsg:patterns:iso-validation"
+
+type tPaymentOrder {
+  Amount: number constraint > 0
+  Currency: string
+  Country: string
+  Segment: string
+}
+
+input Order: tPaymentOrder
+
+decision ValidOrder: boolean
+  requires Order
+  uses Iso.IsSupportedCurrency#bkm_IsSupportedCurrency, Iso.IsPositiveAmount#bkm_IsPositiveAmount
+  = Iso.IsSupportedCurrency(Order.Currency) and Iso.IsPositiveAmount(Order.Amount)
+
+decision EnhancedReviewRequired: boolean
+  requires Order
+  uses Iso.IsEnhancedReviewCountry#bkm_IsEnhancedReviewCountry
+  = Iso.IsEnhancedReviewCountry(Order.Country) or Order.Amount >= 500000
+
+decision FeeBps: number
+  requires Order
+  table FIRST {
+    when Order.Segment: string | Order.Amount: number => FeeBps: number
+    | "INSTITUTIONAL" | >= 1000000 => 5
+    | "INSTITUTIONAL" | < 1000000 => 10
+    | "CORPORATE" | >= 100000 => 15
+    | "CORPORATE" | < 100000 => 25
+    | - | - => 40
+  }
+
+decision SettlementFee: number
+  requires Order, FeeBps, ValidOrder
+  uses Common.ApplyBpsFee#bkm_ApplyBpsFee, Common.ClampAmount#bkm_ClampAmount
+  = if ValidOrder then Common.ClampAmount(Common.ApplyBpsFee(Order.Amount, FeeBps), 5, 2500) else 0
+
+decision RoutingChannel: string
+  requires Order, ValidOrder, EnhancedReviewRequired
+  uses Iso.IsSepaCountry#bkm_IsSepaCountry
+  = if not(ValidOrder) then "REJECTED"
+    else if EnhancedReviewRequired then "COMPLIANCE_HOLD"
+    else if Order.Currency = "EUR" and Iso.IsSepaCountry(Order.Country) and Order.Amount <= 100000 then "SEPA_INSTANT"
+    else "SWIFT_WIRE"
+
+test "retail EUR SEPA payment routes via SEPA_INSTANT with minimum fee floor" {
+  given Order = { Amount: 500, Currency: "EUR", Country: "DE", Segment: "RETAIL" }
+  expect ValidOrder = true
+  expect EnhancedReviewRequired = false
+  expect FeeBps = 40
+  expect SettlementFee = 5
+  expect RoutingChannel = "SEPA_INSTANT"
+}
+
+test "corporate USD wire calculates exact bps fee" {
+  given Order = { Amount: 200000, Currency: "USD", Country: "US", Segment: "CORPORATE" }
+  expect ValidOrder = true
+  expect EnhancedReviewRequired = false
+  expect FeeBps = 15
+  expect SettlementFee = 300
+  expect RoutingChannel = "SWIFT_WIRE"
+}
+
+test "institutional large ticket triggers compliance hold and fee cap" {
+  given Order = { Amount: 6000000, Currency: "EUR", Country: "DE", Segment: "INSTITUTIONAL" }
+  expect ValidOrder = true
+  expect EnhancedReviewRequired = true
+  expect FeeBps = 5
+  expect SettlementFee = 2500
+  expect RoutingChannel = "COMPLIANCE_HOLD"
+}
+
+test "enhanced review jurisdiction triggers compliance hold" {
+  given Order = { Amount: 10000, Currency: "EUR", Country: "XX", Segment: "CORPORATE" }
+  expect ValidOrder = true
+  expect EnhancedReviewRequired = true
+  expect RoutingChannel = "COMPLIANCE_HOLD"
+}
+
+test "unsupported currency is rejected with zero fee" {
+  given Order = { Amount: 5000, Currency: "JPY", Country: "JP", Segment: "CORPORATE" }
+  expect ValidOrder = false
+  expect SettlementFee = 0
+  expect RoutingChannel = "REJECTED"
+}

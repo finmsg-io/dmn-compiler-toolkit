@@ -4,19 +4,34 @@ import { loadDmnWasm } from "./dmn_wasm_host.mjs";
 
 const STYLES = `
 .dmn-pg {
-  --pg-bg: var(--md-default-bg-color, #0f172a);
-  --pg-surface: var(--md-code-bg-color, #1e293b);
+  --pg-bg: #0f172a;
+  --pg-surface: #1e293b;
   --pg-border: rgba(148, 163, 184, 0.28);
-  --pg-text: var(--md-default-fg-color, #f8fafc);
-  --pg-muted: var(--md-default-fg-color--light, #94a3b8);
-  --pg-accent: var(--md-accent-fg-color, #0284c7);
+  --pg-text: #f8fafc;
+  --pg-muted: #94a3b8;
+  --pg-accent: #0284c7;
   --pg-accent-text: #ffffff;
+  --pg-code-bg: #0b1120;
+  --pg-code-text: #e2e8f0;
   --pg-ok: #16a34a;
   --pg-err: #dc2626;
-  font-family: var(--md-text-font-family, system-ui, -apple-system, sans-serif);
+  font-family: var(--sl-font, var(--md-text-font-family, system-ui, -apple-system, sans-serif));
   color: var(--pg-text);
   display: grid;
   gap: 0.9rem;
+}
+.dmn-pg[data-pg-theme="light"] {
+  --pg-bg: #ffffff;
+  --pg-surface: #f8fafc;
+  --pg-border: #cbd5e1;
+  --pg-text: #0f172a;
+  --pg-muted: #475569;
+  --pg-accent: #0284c7;
+  --pg-accent-text: #ffffff;
+  --pg-code-bg: #f1f5f9;
+  --pg-code-text: #0f172a;
+  --pg-ok: #15803d;
+  --pg-err: #b91c1c;
 }
 .dmn-pg * { box-sizing: border-box; }
 .dmn-pg-bar {
@@ -151,22 +166,32 @@ const STYLES = `
 .dmn-pg-table td code {
   font-size: 0.82rem;
   word-break: break-word;
-  background: #0b1120;
-  color: #e2e8f0;
+  background: var(--pg-code-bg);
+  color: var(--pg-code-text);
   padding: 0.15rem 0.45rem;
   border-radius: 0.35rem;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--pg-border);
 }
 .dmn-pg-pre {
   margin: 0;
-  background: var(--pg-bg);
+  background: var(--pg-code-bg);
+  color: var(--pg-code-text);
   border: 1px solid var(--pg-border);
   border-radius: 6px;
   padding: 0.7rem;
   overflow: auto;
   max-height: 300px;
-  font-family: var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace);
+  font-family: var(--sl-font-mono, var(--md-code-font-family, ui-monospace, SFMono-Regular, monospace));
   font-size: 0.82rem;
+}
+.dmn-pg-select {
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  border: 1px solid var(--pg-border);
+  border-radius: 6px;
+  padding: 0.32rem 0.55rem;
+  font-size: 0.82rem;
+  font-family: inherit;
 }
 .dmn-pg-source-pre {
   max-height: 380px;
@@ -263,6 +288,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
             Load custom .wasm
             <input type="file" accept=".wasm" hidden data-testid="wasm-file-input" />
           </label>
+          <button type="button" class="dmn-pg-btn" data-testid="btn-theme" title="Toggle Light / Dark theme">&#x2600; Light</button>
           <button type="button" class="dmn-pg-btn" data-testid="btn-maximize" title="Expand playground to full screen (Esc to restore)">&#x26F6; Maximize</button>
         </div>
       </div>
@@ -293,6 +319,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
           <div class="dmn-pg-group">
             <button type="button" class="dmn-pg-btn primary" data-testid="btn-eval" disabled>Evaluate</button>
             <button type="button" class="dmn-pg-btn" data-testid="btn-bench" disabled>Run 1,000x Benchmark</button>
+            <button type="button" class="dmn-pg-btn" data-testid="btn-bench-1m" disabled>Run 1,000,000 Benchmark</button>
           </div>
         </section>
         <section class="dmn-pg-card">
@@ -316,6 +343,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
             <button type="button" class="dmn-pg-btn active" data-testid="src-tab-decision">.decision DSL</button>
             <button type="button" class="dmn-pg-btn" data-testid="src-tab-dmn">.dmn XML</button>
             <button type="button" class="dmn-pg-btn" data-testid="src-tab-schema">Schema JSON</button>
+            <select class="dmn-pg-select" data-testid="src-file-select" hidden></select>
           </div>
           <div class="dmn-pg-group">
             <button type="button" class="dmn-pg-btn" data-testid="btn-copy-source">Copy</button>
@@ -333,6 +361,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   const q = (testId) => rootEl.querySelector(`[data-testid="${testId}"]`);
   const pgEl = q("dmn-playground");
   const switcherEl = q("model-switcher");
+  const btnThemeEl = q("btn-theme");
   const btnMaximizeEl = q("btn-maximize");
   const descEl = q("model-description");
   const nsEl = q("model-namespace");
@@ -350,11 +379,13 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   const tabJsonEl = q("tab-json");
   const btnEvalEl = q("btn-eval");
   const btnBenchEl = q("btn-bench");
+  const btnBench1mEl = q("btn-bench-1m");
   const tableBodyEl = q("output-table").querySelector("tbody");
   const outputJsonEl = q("output-json");
   const srcTabDecisionEl = q("src-tab-decision");
   const srcTabDmnEl = q("src-tab-dmn");
   const srcTabSchemaEl = q("src-tab-schema");
+  const srcFileSelectEl = q("src-file-select");
   const btnCopySourceEl = q("btn-copy-source");
   const dlDecisionEl = q("dl-decision");
   const dlDmnEl = q("dl-dmn");
@@ -369,7 +400,33 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   let schema = null;
   let mode = "form";
   let sourceTab = "decision";
+  let activeSourceFile = null;
+  let bench1mCancelled = false;
+  let bench1mRunning = false;
   const sourceCache = new Map();
+
+  function detectHostTheme() {
+    const dt = document.documentElement.dataset.theme;
+    if (dt === "light" || dt === "dark") return dt;
+    return "light";
+  }
+
+  function applyPgTheme(theme) {
+    pgEl.dataset.pgTheme = theme;
+    btnThemeEl.innerHTML = theme === "light" ? "&#x263E; Dark" : "&#x2600; Light";
+    btnThemeEl.title = theme === "light" ? "Switch to Dark theme" : "Switch to Light theme";
+  }
+
+  applyPgTheme(detectHostTheme());
+  new MutationObserver(() => {
+    const dt = document.documentElement.dataset.theme;
+    if (dt === "light" || dt === "dark") applyPgTheme(dt);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  btnThemeEl.addEventListener("click", () => {
+    const next = pgEl.dataset.pgTheme === "light" ? "dark" : "light";
+    applyPgTheme(next);
+  });
 
   function renderFields(container, items, values, pathPrefix) {
     for (const item of items) {
@@ -499,6 +556,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     benchEl.textContent = "1,000x: —";
     btnEvalEl.disabled = false;
     btnBenchEl.disabled = false;
+    btnBench1mEl.disabled = false;
 
     presetBarEl.innerHTML = "";
     const presets = meta.presets || [];
@@ -529,7 +587,8 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     updateArtifactsPanel(activeModelMeta);
   }
 
-  function setDownloadLink(el, fileName) {
+  function setDownloadLink(el, fileName, labelText) {
+    if (labelText) el.textContent = labelText;
     if (fileName) {
       el.href = new URL(`./${fileName}`, import.meta.url).href;
       el.download = fileName;
@@ -540,28 +599,62 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     }
   }
 
+  function sourceFilesForTab() {
+    if (sourceTab === "decision") {
+      if (Array.isArray(activeModelMeta?.decisionFiles) && activeModelMeta.decisionFiles.length) {
+        return activeModelMeta.decisionFiles;
+      }
+      return activeModelMeta?.decisionFile ? [activeModelMeta.decisionFile] : [];
+    }
+    if (sourceTab === "dmn") {
+      if (Array.isArray(activeModelMeta?.dmnFiles) && activeModelMeta.dmnFiles.length) {
+        return activeModelMeta.dmnFiles;
+      }
+      return activeModelMeta?.dmnFile ? [activeModelMeta.dmnFile] : [];
+    }
+    return [];
+  }
+
   async function renderSourceView() {
     srcTabDecisionEl.classList.toggle("active", sourceTab === "decision");
     srcTabDmnEl.classList.toggle("active", sourceTab === "dmn");
     srcTabSchemaEl.classList.toggle("active", sourceTab === "schema");
 
     if (sourceTab === "schema") {
+      srcFileSelectEl.hidden = true;
       sourceViewerEl.textContent = schema
         ? JSON.stringify(schema, null, 2)
         : "No schema loaded.";
       return;
     }
 
-    const fileName = sourceTab === "decision"
-      ? activeModelMeta?.decisionFile
-      : activeModelMeta?.dmnFile;
-
-    if (!fileName) {
+    const files = sourceFilesForTab();
+    if (!files.length) {
+      srcFileSelectEl.hidden = true;
       sourceViewerEl.textContent =
         "Source files (.decision / .dmn) are bundled for the showcase models. For custom .wasm uploads, view the embedded Schema JSON tab.";
       return;
     }
 
+    if (files.length > 1) {
+      srcFileSelectEl.hidden = false;
+      if (!activeSourceFile || !files.includes(activeSourceFile)) {
+        activeSourceFile = files[0];
+      }
+      srcFileSelectEl.innerHTML = "";
+      for (const f of files) {
+        const opt = document.createElement("option");
+        opt.value = f;
+        opt.textContent = f.split("/").pop();
+        opt.selected = f === activeSourceFile;
+        srcFileSelectEl.appendChild(opt);
+      }
+    } else {
+      srcFileSelectEl.hidden = true;
+      activeSourceFile = files[0];
+    }
+
+    const fileName = activeSourceFile;
     if (sourceCache.has(fileName)) {
       sourceViewerEl.textContent = sourceCache.get(fileName);
       return;
@@ -573,10 +666,7 @@ export async function mountDmnPlayground(rootEl, options = {}) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       sourceCache.set(fileName, text);
-      if (
-        (sourceTab === "decision" && activeModelMeta?.decisionFile === fileName) ||
-        (sourceTab === "dmn" && activeModelMeta?.dmnFile === fileName)
-      ) {
+      if (activeSourceFile === fileName) {
         sourceViewerEl.textContent = text;
       }
     } catch (err) {
@@ -585,10 +675,21 @@ export async function mountDmnPlayground(rootEl, options = {}) {
   }
 
   function updateArtifactsPanel(meta) {
-    setDownloadLink(dlDecisionEl, meta?.decisionFile);
-    setDownloadLink(dlDmnEl, meta?.dmnFile);
-    setDownloadLink(dlDmnirEl, meta?.dmnirFile);
-    setDownloadLink(dlWasmEl, meta?.wasmFile);
+    const decCount = Array.isArray(meta?.decisionFiles) ? meta.decisionFiles.length : 1;
+    const dmnCount = Array.isArray(meta?.dmnFiles) ? meta.dmnFiles.length : 1;
+    setDownloadLink(
+      dlDecisionEl,
+      meta?.decisionFile,
+      decCount > 1 ? `\u2B07 .decision (ZIP · ${decCount} files)` : "\u2B07 .decision"
+    );
+    setDownloadLink(
+      dlDmnEl,
+      meta?.dmnFile,
+      dmnCount > 1 ? `\u2B07 .dmn (ZIP · ${dmnCount} files)` : "\u2B07 .dmn"
+    );
+    setDownloadLink(dlDmnirEl, meta?.dmnirFile, "\u2B07 .dmnir");
+    setDownloadLink(dlWasmEl, meta?.wasmFile, "\u2B07 .wasm");
+    activeSourceFile = null;
     if (!meta?.decisionFile && sourceTab !== "schema") {
       sourceTab = "schema";
     }
@@ -637,14 +738,21 @@ export async function mountDmnPlayground(rootEl, options = {}) {
 
   srcTabDecisionEl.addEventListener("click", () => {
     sourceTab = "decision";
+    activeSourceFile = null;
     renderSourceView();
   });
   srcTabDmnEl.addEventListener("click", () => {
     sourceTab = "dmn";
+    activeSourceFile = null;
     renderSourceView();
   });
   srcTabSchemaEl.addEventListener("click", () => {
     sourceTab = "schema";
+    activeSourceFile = null;
+    renderSourceView();
+  });
+  srcFileSelectEl.addEventListener("change", () => {
+    activeSourceFile = srcFileSelectEl.value;
     renderSourceView();
   });
   btnCopySourceEl.addEventListener("click", async () => {
@@ -682,6 +790,49 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     const ops = Math.round(1000 / (ms / 1000));
     const avgUs = (ms * 1000) / 1000;
     benchEl.textContent = `1,000x: ${ms.toFixed(2)} ms (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`;
+  });
+
+  btnBench1mEl.addEventListener("click", async () => {
+    if (!engine) return;
+    if (bench1mRunning) {
+      bench1mCancelled = true;
+      return;
+    }
+    bench1mRunning = true;
+    bench1mCancelled = false;
+    btnBenchEl.disabled = true;
+    btnEvalEl.disabled = true;
+    btnBench1mEl.textContent = "Stop 1,000,000 Benchmark";
+
+    const total = 1_000_000;
+    const chunk = 10_000;
+    const payload = getPayload();
+    for (let i = 0; i < 50; i++) engine.evaluate(payload);
+
+    let done = 0;
+    let computeMs = 0;
+    while (done < total && !bench1mCancelled) {
+      const batch = Math.min(chunk, total - done);
+      const t0 = performance.now();
+      for (let i = 0; i < batch; i++) engine.evaluate(payload);
+      computeMs += performance.now() - t0;
+      done += batch;
+      const opsSoFar = Math.round(done / Math.max(computeMs / 1000, 0.0001));
+      benchEl.textContent = `1,000,000x: ${done.toLocaleString()} / 1,000,000 (${opsSoFar.toLocaleString()} evals/s)...`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    const ms = Math.max(computeMs, 0.001);
+    const ops = Math.round(done / (ms / 1000));
+    const avgUs = (ms * 1000) / Math.max(done, 1);
+    benchEl.textContent = bench1mCancelled
+      ? `Stopped at ${done.toLocaleString()}: ${(ms / 1000).toFixed(2)} s (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`
+      : `1,000,000x: ${(ms / 1000).toFixed(2)} s (${ops.toLocaleString()} evals/s · ${avgUs.toFixed(1)} µs/eval)`;
+
+    bench1mRunning = false;
+    btnBench1mEl.textContent = "Run 1,000,000 Benchmark";
+    btnBenchEl.disabled = false;
+    btnEvalEl.disabled = false;
   });
 
   tabFormEl.addEventListener("click", () => {
