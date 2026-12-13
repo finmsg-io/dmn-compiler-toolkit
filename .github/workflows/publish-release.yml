@@ -93,7 +93,7 @@ jobs:
         run: mvn --batch-mode -Pformat,release,tck -Dtck.backend=all -Dtck.requireFull=true clean verify
 
       - name: Verify complete Apache Flink SQL TCK gate
-        run: mvn --batch-mode -pl dmn-tck-runner -Ptck-flink -Dtck.requireFull=true verify
+        run: mvn --batch-mode -Ptck,tck-flink -pl dmn-tck-runner -am -Dtest=OfficialTckSuiteTest -DfailIfNoTests=false -Dtck.requireFull=true test
 
       - name: Upload Flink SQL TCK accounting report
         uses: actions/upload-artifact@v7
