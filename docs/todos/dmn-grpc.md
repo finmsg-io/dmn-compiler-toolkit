@@ -23,7 +23,7 @@ Typed conformance completed, 2026-10-29: **3,391/3,391 actual expected-result
 passes**, with **3,494 typed RPC attempts and completed responses**, zero failures,
 execution errors, unsupported cases or compilation errors. The user explicitly
 authorized replacing the typed contract directly; regenerate typed clients and
-servers. See the [passing checkpoint](../tck-conformance.md#typed-grpc-checkpoint-2026-10-29).
+servers. See the [passing checkpoint](../tck-conformance.md).
 
 Generated bundles now include the Java engine and typed service handler. The
 handler denies external Java by default and accepts a host-owned policy. Actual
@@ -40,7 +40,7 @@ passed 2/3 cases and recorded one unsupported direct invocation, with two actual
 RPC attempts/responses. Full measurement finished: **1,883/3,391 passed (55.53%)**,
 1,369 failed assertions, 125 execution/decoding errors, 11 unsupported cases and
 three schema compilation errors. RPC attempts/responses: 3,461/3,454. See the
-[coverage record](../tck-conformance.md#typed-grpc-coverage-2026-10-28) and
+[coverage record](../tck-conformance.md) and
 [historical ledger](../assets/tck-accounting-typed-grpc-baseline.json). These figures
 describe the original contract, not the replacement's current pass rate.
 
@@ -71,7 +71,7 @@ from interpreter/Java/Spark evidence; SQL native/fallback metrics are N/A here.
 
 Completion: **3,391/3,391 cases passed**, with 3,391 RPC attempts and completed
 responses, zero failures, compilation blocks or execution errors. All eleven
-direct-invocation cases executed. See the [public conformance record](../tck-conformance.md#generic-grpc-checkpoint-2026-10-27)
+direct-invocation cases executed. See the [public conformance record](../tck-conformance.md)
 and [retained per-case evidence](../assets/tck-accounting-grpc.json).
 
 Original full baseline: **1,881 passed, 1,498 failed, 12 execution errors** out of

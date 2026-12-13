@@ -30,9 +30,14 @@ class GenerateChecksumsTest(unittest.TestCase):
             file1.write_bytes(b"mock jar binary")
             file2 = base_dir / "pom.xml"
             file2.write_text("<project></project>", encoding="utf-8")
+            vsix_dir = base_dir / "editors" / "vscode"
+            vsix_dir.mkdir(parents=True, exist_ok=True)
+            file3 = vsix_dir / "dmn-decision-dsl-1.5.0.vsix"
+            file3.write_bytes(b"mock vsix archive")
 
             artifacts = generate_checksums.find_release_artifacts(base_dir)
-            self.assertEqual(2, len(artifacts))
+            self.assertEqual(3, len(artifacts))
+            self.assertIn(file3, artifacts)
 
             checksum_text = generate_checksums.generate_checksum_file(artifacts, base_dir, "sha256")
             checksum_file = base_dir / "checksums.sha256"

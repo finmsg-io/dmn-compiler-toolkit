@@ -53,6 +53,9 @@ jobs:
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
 
+      - name: Install Node.js for mandatory WebAssembly execution tests
+        run: apt-get update && apt-get install -y --no-install-recommends nodejs
+
       - name: Verify artifact-only generation and offline execution
         env:
           CARGO_NET_OFFLINE: "true"

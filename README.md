@@ -1,13 +1,23 @@
 # DMN Compiler Toolkit
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=blue)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
+[![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
+[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(8%20Backends)-16a34a)](docs/tck-conformance.md)
+[![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
+[![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
+[![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
+[![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](docs/guides/flink-sql-developer-guide.md)
+[![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/sparksql-architecture.md)
+[![gRPC](https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white)](docs/architecture/backend-parity-matrix.md)
+[![Docs](https://img.shields.io/badge/Docs-Astro_Starlight-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
+[![Live WASM Playground](https://img.shields.io/badge/Playground-WASM_Live-teal.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%201.5%20TCK-100%25-brightgreen.svg)](docs/tck-conformance.md)
 
 
 High-performance compiler infrastructure for Decision Model and Notation (DMN).
 
 The project compiles DMN models into an internal semantic representation that can later be validated, optimized, and translated into efficient runtime code.
+
+**Documentation:** [https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/) · **Live WebAssembly Playground:** [https://finmsg-io.github.io/dmn-compiler-toolkit/playground/](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
 
 <a id="contents-section-1"></a>
 ## Status
@@ -34,11 +44,12 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 7 execution backends** (**3,437 / 3,437** pinned official OMG DMN TCK cases each on revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+- **100.00% self-verified conformance across all 8 execution backends** (**3,437 / 3,437** pinned official OMG DMN TCK cases each on revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
   - **Portable DMNIR Java (`dmnir -> java`)**: **3,437 / 3,437 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
   - **Standalone Rust (`dmnir -> rust`)**: **3,437 / 3,437 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
   - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,437 / 3,437 (100.00%)** each
   - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
+  - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
   - **Generic gRPC (`optimized-generated-grpc`)**: **3,437 / 3,437 (100.00%)** over real HTTP/2 and binary Protobuf
   - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,437 / 3,437 (100.00%)** across 3,540 completed typed RPCs
 - **Verified Cross-Provider Benchmarks (Java, Rust & Spark SQL)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries) and [Executive PDF Report](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf):
@@ -86,14 +97,13 @@ The architecture separates parsing, semantic analysis, optimization, and runtime
 | `dmn-lsp` | Pure-Java LSP 3.17 language server (`dmn-lsp-*-server.jar`) powering the bounded VS Code extension (`editors/vscode`) |
 | `dmn-generator-java` | High-performance Java source code generator directly from Runtime IR |
 | `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,437 pinned official TCK cases |
+| `dmn-generator-flinksql` | Apache Flink SQL pure-CTE generator with verified native execution of all 3,437 pinned official TCK cases |
 | `dmn-grpc` | Generic and strongly-typed Protobuf schema & gRPC service adapter generator |
 | `dmn-smoke-test` | Downstream consumer integration smoke tests |
-| `dmn-generator-rust` | Standalone Rust crate generating zero-JVM Rust code directly from `.dmnir` (3,437/3,437 TCK cases) with canonical SHA-256 parity |
-| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 7 backends (3,437 cases) |
+| `dmn-generator-rust` | Standalone Rust & WebAssembly (`wasm32`) crate generating zero-JVM code directly from `.dmnir` (3,437/3,437 TCK cases) with canonical SHA-256 parity |
+| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 8 backends (3,437 cases) |
 | `dmn-benchmarks` | Opt-in JMH microbenchmarks & DataFaker reference model workloads |
 | `dmn-models` | Opt-in benchmark models and streaming ingestion fixtures |
-
-Planned modules include Go and C++ code generators.
 
 <a id="contents-section-4"></a>
 ## Requirements
@@ -165,7 +175,7 @@ Example dependency:
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler</artifactId>
-    <version>1.5.0</version>
+    <version>1.5.1</version>
 </dependency>
 ```
 
@@ -220,45 +230,39 @@ Feature branch versions use a branch-specific suffix, for example:
 <a id="contents-section-11"></a>
 ## Documentation
 
-The documentation site is located in the `docs` directory and is built with MkDocs.
+The documentation site is built with Astro Starlight and published at **[https://finmsg-io.github.io/dmn-compiler-toolkit/](https://finmsg-io.github.io/dmn-compiler-toolkit/)** (including the **[Live WebAssembly Playground](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)**). Canonical Markdown sources live in `docs/`.
 
-Key references are the [architecture overview](docs/architecture.md), the normative
-[architecture specification](docs/architecture/architecture-spec.md), the
-[ADR index](docs/architecture/adr/generall-adr.md), and the project
-[glossary](docs/glossary.md).
+Key entry points:
+- [Getting Started](docs/getting-started.md) and [User Manual](docs/guides/user-manual.md)
+- [Architecture Overview](docs/architecture.md), [Architecture Specification](docs/architecture/architecture-spec.md), and [ADR Index](docs/architecture/adr/generall-adr.md)
+- [TCK Conformance](docs/tck-conformance.md), [Performance & Benchmarks](docs/guides/performance-and-benchmarks.md), and [Glossary](docs/glossary.md)
 
-For commercial strategy, market sizing, and the Strategyzer Business Model Canvas (v2.0), see [`dmn-compiler-toolkit-business-model-canvas`](https://github.com/finmsg-io/dmn-compiler-toolkit-business-model-canvas). For incubation tracks and research proposals, see [`dmn-compiler-toolkit-ideation`](https://github.com/finmsg-io/dmn-compiler-toolkit-ideation).
-
-Install MkDocs:
+Run the documentation site locally:
 
 ```bash
-pip install mkdocs mkdocs-material
+npm --prefix docs-site ci
+npm --prefix docs-site run dev
 ```
 
-Run locally:
+Build the static site and verify documentation links/facts:
 
 ```bash
-mkdocs serve
-```
-
-Build the static site:
-
-```bash
-mkdocs build
+python tools/verify_documentation.py
+npm --prefix docs-site run build
 ```
 
 <a id="contents-section-12"></a>
-- [x] Add compiler facade and import model resolver (`dmn-compiler`)
-- [x] Lower FEEL expressions and decision tables into Runtime IR instructions (`dmn-runtime-ir`)
-- [x] Implement static optimizer passes (`dmn-optimizer`)
-- [x] Generate optimized Java code (`dmn-generator-java`)
-- [x] Add performance benchmarks & DataFaker realistic workloads (`dmn-benchmarks`)
-- [x] Generate pure Spark / Databricks SQL CTE queries (`dmn-generator-sparksql`)
-- [x] Generate dynamic and strongly-typed gRPC services (`dmn-grpc`)
-- [x] Add multi-file DMN sample suites and Java streaming ingestion API (`dmn-models`)
-- [x] Add portable Protobuf DMNIR (`dmn-ir-protobuf`, `dmn-ir-codec`), DMN 1.3/1.5/1.6 XML regeneration, and standalone Rust generator (`dmn-generator-rust`, 3,407/3,407 TCK cases)
-- [x] Add `.decision` Authoring DSL (`dmn-frontend-dsl`), inline tests, and standalone CLI (`dmn-compiler-1.2.0-cli.jar`)
-- [ ] Add additional native language backends (Go, C++) and IDE/LSP plugins
+## Roadmap highlights
+
+- [x] Compiler facade and multi-file model resolver (`dmn-compiler`)
+- [x] Runtime IR lowering (`dmn-runtime-ir`) and static optimization (`dmn-optimizer`)
+- [x] Optimized Java code generation (`dmn-generator-java`) and JMH benchmarks (`dmn-benchmarks`)
+- [x] Pure-CTE Apache Spark SQL (`dmn-generator-sparksql`) and Apache Flink SQL (`dmn-generator-flinksql`) generators
+- [x] Dynamic and strongly-typed gRPC services (`dmn-grpc`)
+- [x] Portable Protobuf DMNIR v1.0 (`dmn-ir-protobuf`, `dmn-ir-codec`) and DMN 1.3 / 1.5 / 1.6 XML export
+- [x] Standalone zero-JVM Rust & WebAssembly generator (`dmn-generator-rust`, `wasm32`)
+- [x] `.decision` Authoring DSL (`dmn-frontend-dsl`), `dmnc` CLI, VS Code extension (`dmn-lsp`), and bounded MCP server + Workbench
+- [ ] Interpreter tracing & explainability, bounded policy replay diff, and end-to-end adoption walkthrough (`v1.6.0`)
 
 <a id="contents-section-13"></a>
 ## License
@@ -268,7 +272,4 @@ This project is licensed under the [Apache License 2.0](LICENSE).
 <a id="contents-section-14"></a>
 ## Project
 
-Developed under the `finmsg.io` GitHub organization.
-
-- **Commercial Strategy & Business Model Canvas:** [`dmn-compiler-toolkit-business-model-canvas`](https://github.com/finmsg-io/dmn-compiler-toolkit-business-model-canvas)
-- **Product Ideation & Research Proposals:** [`dmn-compiler-toolkit-ideation`](https://github.com/finmsg-io/dmn-compiler-toolkit-ideation)
+Maintained under the `finmsg-io` GitHub organization.

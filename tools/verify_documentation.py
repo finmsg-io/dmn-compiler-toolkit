@@ -44,8 +44,8 @@ def validate_spark_evidence(data: dict, page: str) -> list[str]:
         # This published checkpoint specifically claims every case executed natively.
         if any(o["status"] != "PASSED" or o["diagnostic"] != "NATIVE" for o in outcomes):
             raise ValueError("all-native achievement requires every case to pass with NATIVE routing")
-        block = page.split("### Native Spark SQL checkpoint - 2026-12-03\n", 1)[1]
-        block = block.split("### Native Spark SQL checkpoint - 2026-11-24", 1)[0]
+        block = page.split("### Native Spark SQL\n", 1)[1]
+        block = re.split(r"\n#{2,3}\s+", block, maxsplit=1)[0]
         expected = {"Native passed": (denominator, "100.00%"), "Fallback passed": (0, "0.00%"),
                     "Failed": (0, "0.00%"), "Compilation blocked": (0, "0.00%"),
                     "Execution / compilation errors": (0, "0.00%"), "Unknown routes": (0, "0.00%")}

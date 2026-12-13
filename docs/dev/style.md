@@ -58,7 +58,7 @@ Packages use lower case.
 
 Example
 
-```
+```text
 io.finmsg.dmn.model
 io.finmsg.dmn.frontend
 io.finmsg.dmn.feel
@@ -76,7 +76,7 @@ Avoid abbreviations.
 
 Classes
 
-```
+```text
 Decision
 DecisionTable
 RuntimeExpression
@@ -85,7 +85,7 @@ TypeResolver
 
 Interfaces
 
-```
+```text
 ExpressionVisitor
 CompilerPass
 CodeGenerator
@@ -93,7 +93,7 @@ CodeGenerator
 
 Enums
 
-```
+```text
 HitPolicy
 BuiltinType
 BinaryOperator
@@ -101,7 +101,7 @@ BinaryOperator
 
 Methods
 
-```
+```text
 compile()
 parse()
 resolveTypes()
@@ -111,7 +111,7 @@ evaluate()
 
 Variables
 
-```
+```text
 decision
 expression
 runtimeModel
@@ -119,7 +119,7 @@ runtimeModel
 
 Constants
 
-```
+```text
 DEFAULT_NAMESPACE
 MAX_RULES
 EMPTY_CONTEXT
@@ -134,7 +134,7 @@ EMPTY_CONTEXT
 
 Good
 
-```
+```text
 Decision
 InputData
 DecisionTable
@@ -142,7 +142,7 @@ DecisionTable
 
 Avoid
 
-```
+```text
 DecisionOrInput
 GenericNode
 ```
@@ -154,13 +154,13 @@ GenericNode
 
 Correct
 
-```
+```protobuf
 message Decision
 ```
 
 Not
 
-```
+```protobuf
 message Decisions
 ```
 
@@ -171,7 +171,7 @@ message Decisions
 
 Correct
 
-```
+```protobuf
 repeated Decision decisions = 1;
 repeated Rule rules = 2;
 ```
@@ -183,7 +183,7 @@ repeated Rule rules = 2;
 
 Every DMN element contains
 
-```
+```protobuf
 string id = 1;
 ```
 
@@ -192,7 +192,7 @@ string id = 1;
 <a id="contents-section-6"></a>
 ## Names
 
-```
+```protobuf
 string name = 2;
 ```
 
@@ -201,7 +201,7 @@ string name = 2;
 <a id="contents-section-7"></a>
 ## Labels
 
-```
+```protobuf
 string label = 3;
 ```
 
@@ -210,7 +210,7 @@ string label = 3;
 <a id="contents-section-8"></a>
 ## Documentation
 
-```
+```protobuf
 Documentation documentation = 10;
 ```
 
@@ -219,7 +219,7 @@ Documentation documentation = 10;
 <a id="contents-section-9"></a>
 ## Extension Elements
 
-```
+```protobuf
 ExtensionElements extension_elements = 11;
 ```
 
@@ -230,7 +230,7 @@ ExtensionElements extension_elements = 11;
 
 Reserve numbers by responsibility.
 
-```
+```text
 1-9
 Identity
 10-19
@@ -254,7 +254,7 @@ Always prefix enum constants.
 
 Correct
 
-```
+```text
 HIT_POLICY_FIRST
 HIT_POLICY_ANY
 BINARY_OPERATOR_ADD
@@ -263,7 +263,7 @@ BUILTIN_TYPE_STRING
 
 Never
 
-```
+```text
 FIRST
 ANY
 ADD
@@ -351,7 +351,7 @@ Diagnostics contain
 
 Example
 
-```
+```text
 DMN-1004
 Unknown decision "RiskScore"
 Line 43
@@ -481,13 +481,13 @@ Avoid
 
 Indentation
 
-```
+```text
 4 spaces
 ```
 
 Maximum line length
 
-```
+```text
 120
 ```
 
@@ -503,19 +503,19 @@ One public class per file.
 
 Main branch
 
-```
+```text
 main
 ```
 
 Development
 
-```
+```text
 develop
 ```
 
 Feature branches
 
-```
+```text
 feature/xml-reader
 feature/runtime-ir
 feature/java-generator
@@ -527,7 +527,7 @@ feature/java-generator
 
 Examples
 
-```
+```text
 Add Runtime IR builder
 
 Implement FEEL parser
@@ -537,7 +537,7 @@ Optimize dependency graph generation
 
 Avoid
 
-```
+```text
 fix
 changes
 update
@@ -550,13 +550,13 @@ misc
 
 Semantic Versioning
 
-```
+```text
 Major.Minor.Patch
 ```
 
 Example
 
-```
+```text
 1.0.0
 1.1.0
 1.1.1

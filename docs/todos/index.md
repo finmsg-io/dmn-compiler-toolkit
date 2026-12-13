@@ -47,12 +47,12 @@ records the cause, retained diagnostics and final typed rerun.
   passes (100%)**, 3,494 completed typed RPCs, zero failed/error/unsupported/blocked
   cases. The directly replaced typed contract requires regenerated clients and
   servers. The old 55.53% baseline is retained separately; see the
-  [passing typed record](../tck-conformance.md#typed-grpc-checkpoint-2026-10-29).
+  [passing typed record](../tck-conformance.md).
 
 - Generic gRPC Evaluate TCK goal achieved locally (2026-10-27): **3,391/3,391**
   expected-result passes, 3,391 RPC attempts and completed responses through
   generated Java handlers over HTTP/2/protobuf. Zero failures/errors/blocks;
-  typed services remain separate. See the [conformance record](../tck-conformance.md#generic-grpc-checkpoint-2026-10-27).
+  typed services remain separate. See the [conformance record](../tck-conformance.md).
 
 - DOC-01 documentation drift remediation completed (2026-10-26, commit `256715d`): public
   claims/evidence refreshed; current links and publication/orphan roles enforced;

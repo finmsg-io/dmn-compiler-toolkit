@@ -6,7 +6,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-const app = new App({ name: "dmn-workbench", version: "1.5.0" }, {});
+const app = new App({ name: "dmn-workbench", version: "1.5.1" }, {});
 
 let currentPath = "";
 let currentDrg = null;

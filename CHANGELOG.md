@@ -9,6 +9,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-13
+
+### Added
+
+- **Astro Starlight Documentation Site & Live WebAssembly Playground Upgrades (`R151-06`):**
+  - Migrated the GitHub Pages documentation site to **Astro Starlight** (`docs-site/`, `.github/workflows/deploy-docs.yml`) with deterministic sync from `docs/`, Mermaid v11 rendering, Pagefind search, and `.decision` / FEEL syntax highlighting (`editors/vscode/syntaxes/decision.tmLanguage.json`).
+  - Upgraded the Live WebAssembly Playground (`docs/playground.md`) with a full-screen Maximize/Restore portal, Light/Dark theme toggle, `.dmn` / `.decision` / `.dmnir` / `.wasm` artifact viewer and downloads, a 3-file **Payment Routing & Fees** multi-file ZIP showcase, and content-hash cache busting.
+- **Release Evidence & CI Hardening (`R151-01`..`R151-05`):**
+  - Added an explicit Apache Flink SQL TCK release gate (`-Ptck-flink -Dtck.requireFull=true`) and accounting artifact retention (`tck-accounting-optimized-flinksql-hybrid.json`) inside `verify-release` in `.github/workflows/publish-release.yml`.
+  - Expanded `dmn-generator-rust/tests/wasm_abi.rs` across `0001`, `0087`, and `0014` fixtures (strings, nulls, nested records, booleans, exact `DECIMAL128`, lists, error envelopes), made missing `node` fail when `CI=true`, and wired Node.js `.wasm` ABI verification into `.github/workflows/rust-ci.yml`.
+  - Added early `editors/vscode` TypeScript compile and `.vsix` packaging validation inside `verify-release` (before Maven Central deploy) and in `.github/workflows/ci.yml`, committed `editors/vscode/package-lock.json` for deterministic `npm ci`, and included `editors/vscode/*.vsix` in `checksums.sha256` (`tools/generate_checksums.py`).
+
+### Changed
+
+- **Documentation Refinement & Conformance Alignment (`R151-04`, `R151-07`):**
+  - Restructured Starlight navigation and landing cards by adopter persona, removed internal Proposals, Module TODOs, and ideation/BMC links from the published site, and moved Performance & Benchmarks to Start Here.
+  - Updated `docs/capabilities.md`, `docs/tck-conformance.md`, `docs/architecture/backend-parity-matrix.md`, `docs/roadmap.md`, `docs/modules.md`, `docs/guides/architect-guide.md`, and `README.md` to reflect all **8 execution backends** (`27,496 / 27,496` TCK outcomes including Apache Flink SQL) and exact `wasm_abi` parity scope.
+- Release reactor, `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, and `docs-site` versions bumped to `1.5.1`.
+
 ## [1.5.0] — 2026-12-10
 
 ### Added

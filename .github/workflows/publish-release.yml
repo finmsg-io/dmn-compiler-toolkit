@@ -92,6 +92,29 @@ jobs:
       - name: Clean release and complete optimized TCK verification once
         run: mvn --batch-mode -Pformat,release,tck -Dtck.backend=all -Dtck.requireFull=true clean verify
 
+      - name: Verify complete Apache Flink SQL TCK gate
+        run: mvn --batch-mode -pl dmn-tck-runner -Ptck-flink -Dtck.requireFull=true verify
+
+      - name: Upload Flink SQL TCK accounting report
+        uses: actions/upload-artifact@v7
+        with:
+          name: flinksql-tck-accounting-${{ env.RELEASE_TAG }}
+          path: dmn-tck-runner/target/tck-accounting-optimized-flinksql-hybrid.json
+          if-no-files-found: error
+
+      - name: Set up Node.js for early VS Code VSIX validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate VS Code extension compile and VSIX packaging before publication
+        shell: bash
+        run: |
+          bash scripts/install-vscode-plugin.sh --skip-maven-build --skip-install
+          VERSION="${RELEASE_TAG#v}"
+          test -s "editors/vscode/dmn-decision-dsl-${VERSION}.vsix"
+          rm -rf editors/vscode/server editors/vscode/out editors/vscode/dmn-decision-dsl-*.vsix
+
       - name: Generate release notes and artifact checksums
         run: |
           python tools/generate_release_notes.py --tag "$RELEASE_TAG" --output release-notes.md

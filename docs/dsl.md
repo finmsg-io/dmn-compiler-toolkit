@@ -17,7 +17,7 @@ A multi-file model consists of a reusable library (`rates.decision`) and a polic
 
 ### `rates.decision`
 
-```text
+```decision
 model "Rates Library"
 namespace "urn:example:dsl:rates"
 id "rates-lib"
@@ -28,7 +28,7 @@ bkm MonthlyRate id "bkm_MonthlyRate"(annualRate: number): number
 
 ### `loan-underwriting.decision`
 
-```text
+```decision
 model "Loan Underwriting"
 namespace "urn:example:dsl:policy"
 id "loan-underwriting"
@@ -123,7 +123,7 @@ This produces `dmn-compiler/target/dmn-compiler-<version>-cli.jar` without modif
 ### CLI commands
 
 ```bash
-CLI="dmn-compiler/target/dmn-compiler-1.5.0-cli.jar"
+CLI="dmn-compiler/target/dmn-compiler-1.5.1-cli.jar"
 
 # 1. Parse, resolve imports, and compile
 java -jar "$CLI" check dmn-frontend-dsl/src/test/resources/examples/loan-underwriting.decision

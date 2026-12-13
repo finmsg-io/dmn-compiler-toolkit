@@ -12,7 +12,18 @@ const TARGET_ASSETS = path.join(SITE_ROOT, 'src', 'assets');
 const TARGET_PUBLIC = path.join(SITE_ROOT, 'public');
 const BASE_PATH = '/dmn-compiler-toolkit';
 
-const EXCLUDED_DIRS = new Set(['ideation', 'data', 'javascripts', 'stylesheets', 'assets', 'reports', 'examples']);
+const EXCLUDED_DIRS = new Set([
+  'ideation',
+  'data',
+  'javascripts',
+  'stylesheets',
+  'assets',
+  'reports',
+  'examples',
+  'improvements',
+  'todos',
+]);
+const GITHUB_DOCS_BLOB_BASE = 'https://github.com/finmsg-io/dmn-compiler-toolkit/blob/main/docs';
 
 function toSlugSegment(segment) {
   return segment
@@ -121,6 +132,10 @@ function rewriteLinks(content, sourceRelPosix, fileMap) {
         const suffixHash = hashPart ? `#${hashPart}` : '';
         return `${prefix}${BASE_PATH}/${resolved}${suffixHash}${suffix}`;
       }
+      if (resolved.startsWith('improvements/') || resolved.startsWith('todos/')) {
+        const suffixHash = hashPart ? `#${hashPart}` : '';
+        return `${prefix}${GITHUB_DOCS_BLOB_BASE}/${resolved}${suffixHash}${suffix}`;
+      }
       const mapped = fileMap.get(resolved);
       if (mapped) {
         const suffixHash = hashPart ? `#${hashPart}` : '';
@@ -194,14 +209,18 @@ function main() {
     }
 
     let frontmatter;
+    let outFull = targetFull;
+    let outBody = body.trimStart();
+
     if (f.rel === 'index.md') {
+      outFull = targetFull.replace(/\.md$/, '.mdx');
       frontmatter = [
         '---',
         `title: ${yamlEscape(title)}`,
-        'description: High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL & gRPC.',
+        'description: Open-source, multi-backend compiler for DMN 1.3 / 1.5 / 1.6 targeting Java, Rust, WebAssembly, Spark SQL, Flink SQL, and gRPC.',
         'hero:',
         '  title: DMN Compiler Toolkit',
-        '  tagline: High-performance DMN 1.3 / 1.5 / 1.6 compiler targeting Java, Standalone Rust, WebAssembly, Apache Spark SQL, Apache Flink SQL, and gRPC — 3,437 / 3,437 official OMG TCK conformance.',
+        '  tagline: Compile DMN 1.3 / 1.5 / 1.6 XML and .decision DSL once into verified Java, standalone Rust, WebAssembly, Spark SQL, Flink SQL, or gRPC — grounded in 3,437 / 3,437 official OMG TCK conformance.',
         '  image:',
         '    file: ../../assets/finmsg-logo.svg',
         '  actions:',
@@ -213,11 +232,54 @@ function main() {
         `      link: ${BASE_PATH}/playground/`,
         '      icon: laptop',
         '      variant: secondary',
-        '    - text: Benchmarks',
+        '    - text: TCK & Benchmarks',
         `      link: ${BASE_PATH}/guides/performance-and-benchmarks/`,
-        '      variant: minimal',
+        '      icon: open-book',
+        '      variant: secondary',
         '---',
       ].join('\n');
+
+      const badgeAndAssetPanels = [
+        "import { CardGrid, LinkCard } from '@astrojs/starlight/components';",
+        '',
+        '<div class="dmn-badge-strip not-content">',
+        '  <a href="https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central" alt="Maven Central" /></a>',
+        `  <a href="${BASE_PATH}/tck-conformance/"><img src="https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(8%20Backends)-16a34a" alt="OMG DMN TCK 100% across 8 backends" /></a>`,
+        `  <a href="${BASE_PATH}/guides/performance-and-benchmarks/"><img src="https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9" alt="High Performance" /></a>`,
+        `  <a href="${BASE_PATH}/guides/developer-guide/"><img src="https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white" alt="Java 25+" /></a>`,
+        `  <a href="${BASE_PATH}/guides/rust-generator-guide/"><img src="https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black" alt="Rust and WebAssembly" /></a>`,
+        `  <a href="${BASE_PATH}/guides/flink-sql-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white" alt="Apache Flink SQL" /></a>`,
+        `  <a href="${BASE_PATH}/sparksql-architecture/"><img src="https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white" alt="Apache Spark SQL" /></a>`,
+        `  <a href="${BASE_PATH}/architecture/backend-parity-matrix/"><img src="https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white" alt="gRPC" /></a>`,
+        '  <a href="https://github.com/finmsg-io/dmn-compiler-toolkit/blob/main/LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0284c7" alt="License: Apache 2.0" /></a>',
+        '</div>',
+        '',
+        '## Key Assets',
+        '',
+        '<CardGrid>',
+        `  <LinkCard title="TCK Compliance" description="3,437 / 3,437 (100.00%) official OMG DMN TCK cases verified across all 8 execution backends (27,496 / 27,496 outcomes)." href="${BASE_PATH}/tck-conformance/" />`,
+        `  <LinkCard title="Performance Benchmark Results" description="Verified cross-provider JMH, standalone Rust (68.99M–263.2M ops/s), Arrow FFI, Spark SQL, and Flink SQL benchmarks." href="${BASE_PATH}/guides/performance-and-benchmarks/" />`,
+        `  <LinkCard title="WebAssembly Playground" description="Execute zero-dependency .wasm DMN models live in your browser with interactive inputs, benchmarks, and artifact downloads." href="${BASE_PATH}/playground/" />`,
+        `  <LinkCard title="Compatibility Matrix" description="Exact backend capabilities, execution semantics, and parity boundaries across JVM, Rust, WASM, Spark, Flink, and gRPC." href="${BASE_PATH}/architecture/backend-parity-matrix/" />`,
+        '</CardGrid>',
+        '',
+        '## Choose Your Path',
+        '',
+        '<CardGrid>',
+        `  <LinkCard title="DMN Modeler & Analyst" description="Author readable .decision models with inline tests, scenario synthesis, and VS Code support." href="${BASE_PATH}/guides/modeler-guide/" />`,
+        `  <LinkCard title="Java & JVM Developer" description="Embed the compiler, interpreter, or generated Java classes; run dmnc on JVM or GraalVM Native." href="${BASE_PATH}/guides/developer-guide/" />`,
+        `  <LinkCard title="Rust & WebAssembly Developer" description="Compile portable DMNIR v1.0 into zero-dependency Rust crates, Arrow FFI, or browser/edge .wasm." href="${BASE_PATH}/guides/rust-generator-guide/" />`,
+        `  <LinkCard title="Data & Streaming Engineer" description="Compile DMN into pure-CTE Apache Spark SQL and Apache Flink SQL with zero UDFs." href="${BASE_PATH}/guides/flink-sql-developer-guide/" />`,
+        `  <LinkCard title="Enterprise Architect" description="Review architecture specs, ADRs, backend parity boundaries, and TCK conformance evidence." href="${BASE_PATH}/guides/architect-guide/" />`,
+        `  <LinkCard title="IDE & AI Tooling Integrator" description="Connect VS Code (dmn-lsp) or agentic workflows via the workspace-sandboxed MCP server." href="${BASE_PATH}/guides/mcp-server-tutorial/" />`,
+        '</CardGrid>',
+      ].join('\n');
+
+      // Replace the plain-Markdown Choose Your Path table with badges, Key Assets panels, and persona LinkCards
+      outBody = outBody.replace(
+        /## Choose Your Path[\s\S]*?(?=\n---\n)/,
+        badgeAndAssetPanels
+      );
     } else if (f.rel === 'playground.md') {
       frontmatter = [
         '---',
@@ -231,7 +293,7 @@ function main() {
       frontmatter = `---\ntitle: ${yamlEscape(title)}\n---`;
     }
 
-    fs.writeFileSync(targetFull, `${frontmatter}\n\n${body.trimStart()}`, 'utf8');
+    fs.writeFileSync(outFull, `${frontmatter}\n\n${outBody}`, 'utf8');
   }
 
   console.log(`Synced ${files.length} Markdown docs and static assets to docs-site/`);

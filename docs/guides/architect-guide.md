@@ -1,6 +1,6 @@
 # Enterprise Architect Guide
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-13
 
 This guide provides technical decision-makers and enterprise system architects with an evaluation framework for embedding and operating the **DMN Compiler Toolkit** within mission-critical architectures.
 
@@ -14,25 +14,28 @@ The **DMN Compiler Toolkit** adopts an ahead-of-time (AOT) compiler architecture
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
-flowchart LR
-    A["DMN 1.3/1.5/1.6 XML\nor .decision DSL"] --> B["Frontends\n(VTD-XML / ANTLR4)"]
-    B --> C["Protobuf Semantic Model\n& FEEL AST"]
-    C --> D["Semantic Analysis\n& Static Optimizer"]
-    D --> E["Portable DMNIR v1.0\n(.dmnir + SHA-256)"]
-    D --> F["Runtime IR"]
-    F --> G["Generated Java\n(dmn-generator-java)"]
-    F --> H["Spark SQL CTEs\n(dmn-generator-sparksql)"]
-    F --> I["Generic & Typed gRPC\n(dmn-grpc)"]
-    E --> J["Standalone Rust / Arrow FFI\n& WebAssembly (--target wasm)"]
-    E --> K["DMN 1.3/1.5/1.6 XML Export"]
+flowchart TB
+    A["DMN 1.3/1.5/1.6 XML or .decision DSL"] --> B["Frontends (VTD-XML / ANTLR4)"]
+    B --> C["Protobuf Semantic Model & FEEL AST"]
+    C --> D["Semantic Analysis & Static Optimizer"]
+    D --> E["Portable DMNIR v1.0 (.dmnir + SHA-256)"]
+    D --> F["Immutable Runtime IR"]
+    F --> G1["Java Interpreter (dmn-runtime)"]
+    F --> G2["Generated Java (dmn-generator-java)"]
+    F --> G3["Spark SQL CTEs (dmn-generator-sparksql)"]
+    F --> G4["Flink SQL CTEs (dmn-generator-flinksql)"]
+    F --> G5["Generic & Typed gRPC (dmn-grpc / native)"]
+    E --> H1["Standalone Rust / Arrow FFI (dmn-generator-rust)"]
+    E --> H2["WebAssembly (--target wasm)"]
+    E --> H3["DMN 1.3/1.5/1.6 XML Export"]
 ```
 
 ### Key Architectural Advantages
 
-1. **Single Source of Truth (`DMNIR v1.0`):** Models authored in DMN XML or `.decision` DSL compile once into a canonical, SHA-256-digested `.dmnir` artifact that targets JVM, native Rust, Apache Arrow FFI, WebAssembly, Spark SQL, and gRPC without hand-rewriting rules per platform.
+1. **Single Source of Truth (`DMNIR v1.0`):** Models authored in DMN XML or `.decision` DSL compile once into a canonical, SHA-256-digested `.dmnir` artifact that targets JVM, native Rust, Apache Arrow FFI, WebAssembly, Spark SQL, Flink SQL, and gRPC without hand-rewriting rules per platform.
 2. **Zero-Reflection Generated Hot Paths:** Generated Java classes (`dmn-generator-java`) use flat `int`-indexed slots, hoisted `static final` `RuntimeType` and `BigDecimal` pools, and direct method calls ([ADR-0013](../architecture/adr/adr-0013-no-reflection-in-generated-code.md), [ADR-0017](../architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md)). Model-defined external Java calls remain gated behind an explicit default-deny `ExternalJavaPolicy`.
 3. **Immutable, Thread-Safe Execution:** Compiled models, Runtime IR, and generated Java/Rust/Wasm engines are immutable and lock-free. 16-thread isolation across backends and distinct `ExternalJavaPolicy` instances is verified by `DmnRuntimeAndBackendConcurrencyTest`.
-4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,437 / 3,437` official OMG DMN TCK cases verified across all 7 backends).
+4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,437 / 3,437` official OMG DMN TCK cases verified across all 8 backends).
 
 ---
 
@@ -44,7 +47,7 @@ flowchart LR
 | **2. Standalone Native Rust / Arrow FFI** | `dmn-generator-rust` (`pub mod typed`, `pub mod arrow_ffi`) | Linux/macOS/Windows native binary, Python (PyArrow/Polars), DuckDB, Panama FFM | Zero JVM, zero external crates, zero GC pauses; `68.99M` Small / `263.2M` Medium batch / `1.21M–1.38M` Big ops/s (`495k` ops/s on 100k unique worst-case payloads); `757k` Big rows/s via Arrow FFI. |
 | **3. Browser, Edge & Polyglot Wasm** | `dmn-generator-rust --target wasm` | Node.js, Browsers, Cloudflare Workers, Wasmtime | `~60 KB` zero-dependency `.wasm` binary + `dmn_wasm_host.mjs`; see [WebAssembly Usage Guide](webassembly-guide.md). |
 | **4. Polyglot gRPC Service** | `dmn-grpc` | Container / Kubernetes / Service Mesh | Generic `Evaluate` and model-specific typed Protobuf/gRPC over Netty HTTP/2 (`3,437 / 3,437` TCK verified); network/IPC latency applies. |
-| **5. Distributed Lakehouse SQL** | `dmn-generator-sparksql` | Apache Spark `4.2.0` (Delta Lake, Iceberg, Parquet) | 100% native pure-CTE SQL (`0` UDFs, `0` fallback across `3,437 / 3,437` TCK cases); `946k` Small / `358k` Medium / `52k` Big rows/s on measured host. |
+| **5. Distributed Lakehouse & Streaming SQL** | `dmn-generator-sparksql`, `dmn-generator-flinksql` | Apache Spark `4.2.0` & Apache Flink `2.3.1` | 100% native pure-CTE SQL (`0` UDFs, `0` fallback across `3,437 / 3,437` TCK cases on both Spark and Flink); `946k` Small / `358k` Medium / `52k` Big Spark rows/s on measured host. |
 | **6. Developer & Agentic Authoring** | `dmn-lsp`, `editors/vscode`, `dmnc` CLI | VS Code, CI/CD, AI coding agents (`--mcp`) | Live FEEL diagnostics, DRG previews, scenario witness synthesis (`synthesize`), and workspace-sandboxed read-only-by-default MCP server; see [LSP, VS Code & MCP Guide](lsp-and-vscode-guide.md). |
 
 *Note: All throughput numbers above reflect the measured 4-physical-core host and 3-model benchmark corpus; see [Performance & Benchmarks](performance-and-benchmarks.md) for methodology, amortized cost vs. latency distinctions, and interface-overhead boundaries.*
@@ -57,10 +60,10 @@ The toolkit enforces strict boundaries between build-time compilation and untrus
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
-flowchart LR
+flowchart TB
     subgraph TrustedZone["Trusted Build / CI Pipeline"]
         SRC["DMN XML / .decision"] --> Comp["Compiler Toolkit & Analyzer"]
-        Comp --> Artifact["Verified .dmnir / Java / Rust / Wasm"]
+        Comp --> Artifact["Verified .dmnir / Java / SQL / Rust / Wasm"]
     end
     subgraph ExecutionZone["Production Runtime"]
         Artifact --> Engine["Runtime Engine"]
@@ -77,7 +80,7 @@ flowchart LR
 
 ## 4. Standards Conformance, Performance & Governance
 
-- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,437 / 3,437` pinned official CL2/CL3 test cases** on all 7 execution backends (`24,059 / 24,059` outcomes; revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), locked by `tools/verify_tck_ratchet.py`.
+- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,437 / 3,437` pinned official CL2/CL3 test cases** on all 8 execution backends (`27,496 / 27,496` outcomes; revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
 - **Transparent Benchmarks & Claim Discipline:** Full cross-provider results, optimization phases (`JAVA-OPT-01/02`, `RUST-OPT-01..03`, Pure-CTE Spark SQL), and methodology boundaries are maintained in the [Performance & Benchmarks Guide](performance-and-benchmarks.md).
 - **Zero Silent Failures:** All parsing, semantic analysis, and lowering diagnostics are captured in first-class `DiagnosticSink` objects ([ADR-0012](../architecture/adr/adr-0012-diagnostics-as-first-class-objects.md)).
 - **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0028`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).

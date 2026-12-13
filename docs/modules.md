@@ -20,10 +20,11 @@
 - [dmn-grpc](#contents-section-11)
 - [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
-- [Opt-in: dmn-tck-runner](#contents-section-13)
+- [Opt-in: dmn-tck & dmn-tck-runner](#contents-section-13)
 - [Opt-in: dmn-benchmarks](#contents-section-14)
 - [Opt-in: dmn-models](#contents-section-15)
-- [Planned modules](#contents-section-16)
+- [Standalone: dmn-generator-rust](#contents-section-16)
+- [Editors & MCP App](#editors-and-mcp-app)
 <!-- generated-toc:end -->
 
 
@@ -52,35 +53,16 @@ model.proto
 <a id="portable-dmnir"></a>
 ## `dmn-ir-protobuf`
 
-Owns the experimental portable DMNIR schema `dmnir/v0/dmnir.proto` and generated Java bindings
-in `io.finmsg.dmn.dmnir.proto.v0`. Its only production dependency is `protobuf-java`; it does
-not depend on semantic protobuf, XML, FEEL parsing, semantic analysis or Runtime IR.
+Owns the frozen portable **`DMNIR v1.0`** Protobuf schema (with retained legacy `v0` `0.0`–`0.11` read compatibility) and generated Java bindings. Its only production dependency is `protobuf-java`; it does not depend on semantic protobuf, XML, FEEL parsing, semantic analysis, or Runtime IR.
 
-The first slice represents scalar models, declarations and variables, bundled import aliases,
-namespace-qualified references, evaluation order, exact decimals and explicit null/boolean/string
-literals. Binary round-trip tests cover identity preservation, decimals beyond binary64 precision,
-signed scale, default-valued literal presence and version/capability metadata.
-Schema 0.1 adds typed unary/binary/conditional trees with explicit operator numbers and an exact
-version/capability profile; schema 0.0 remains supported.
-Schema 0.2 adds named acyclic records and resolved field access while preserving source type
-identity, optional field IDs and declaration order. Runtime field indexes remain derived locally.
-
-Schema 0.3 adds ordered boxed contexts and decision-local binding identities, with runtime slots
-derived by consumers. Schema 0.4 adds Gregorian dates, 0.5 adds typed decision tables, 0.6 adds scalar field constraints, 0.7 adds named scalar collections, 0.8 adds boolean filters, 0.9 adds built-in calls, 0.10 adds named FEEL BKMs, and 0.11 adds inline FEEL closures and temporal/collection/boxed-expression coverage across all 3,407 pinned official TCK cases.
-The separate codec validates profiles 0.0 through 0.11, and the compiler layer adapts verified artifacts to Runtime IR (`dmnir -> java`), feeds standalone Rust generation (`dmn-generator-rust`), and synthesizes conforming DMN 1.3/1.5/1.6 XML (`DmnIrScalarDmnExporter`, default DMN 1.6). The `v0` namespace remains pre-`v1` and does not yet establish stable `v1` wire compatibility or canonical content hashing.
-See [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md) for the accepted architecture.
+Covers full DMN 1.3/1.5/1.6 models across all 3,437 pinned official TCK cases: scalar and exact `DECIMAL128` literals, named acyclic records, boxed contexts, Gregorian dates/temporals/durations, typed decision tables, field constraints, collections, filters, built-in calls, named FEEL BKMs, inline closures, and bundled imports. See [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md).
 
 <a id="portable-dmnir-codec"></a>
 ## `dmn-ir-codec`
 
-Bounded reader and verifier for portable DMNIR schemas 0.0 through 0.11. Its production dependencies
-are `dmn-ir-protobuf` and `protobuf-java`; existing execution modules do not depend on it.
-The reader performs an allocation-bounded wire scan, generated decoding and semantic graph
-checks before returning an immutable verified-artifact wrapper. Imports are resolved only
-against bundled models; location hints are never fetched.
+Allocation-bounded wire reader, verifier, and deterministic canonical-wire SHA-256 digester (`DmnIrCanonicalizer`) for portable `DMNIR v1.0` (plus legacy `v0` `0.0`–`0.11`) artifacts. Its production dependencies are `dmn-ir-protobuf` and `protobuf-java`; execution runtimes do not depend on it.
 
-See the [portable DMNIR guide](dmnir.md) for the public API, exact default budgets,
-strict compatibility policy, typing rules, diagnostics and limitations.
+Performs bounded wire scanning, capability-gate validation (fail-closed on unknown capabilities or unsupported major versions), semantic graph verification, and bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity. Imports are resolved only against bundled models; location hints are never fetched. See the [portable DMNIR guide](dmnir.md).
 
 <a id="contents-section-2"></a>
 ## `dmn-frontend-xml`
@@ -116,7 +98,7 @@ Definitions model = new DmnDslReader().read(dslSource);
 String formatted = new DmnDslReader().format(dslSource);
 ```
 
-Supports models, namespaces, imports, record/collection/constrained item definitions, inputs, BKMs, literal decisions, decision tables, and inline `test` blocks with bounded parsing and source-positioned diagnostics. Because it produces the same `Definitions` protobuf as `dmn-frontend-xml`, `.decision` sources flow directly through `DmnCompiler`, `DmnFeelParser`, `DmnModelSetSemanticAnalyzer`, `DmnOptimizer`, portable DMNIR, Java/Rust/Spark/gRPC backends, and DMN 1.3/1.5/1.6 XML export. See the [Authoring DSL guide](dsl.md) for syntax, inline tests, and the runnable CLI (`dmn-compiler-*-cli.jar`).
+Supports models, namespaces, imports, record/collection/constrained item definitions, inputs, BKMs, literal decisions, decision tables, and inline `test` blocks with bounded parsing, comment-preserving canonical formatting (`DmnDslFormatter`), UTF-16 `SourceSpan` / `FeelSourceMap` tracking, and `.dmn`/`.dmnir` → `.decision` conversion (`DmnDslEmitter`). Because it produces the same `Definitions` protobuf as `dmn-frontend-xml`, `.decision` sources flow directly through `DmnCompiler`, `DmnFeelParser`, `DmnModelSetSemanticAnalyzer`, `DmnOptimizer`, portable `DMNIR v1.0`, Java/Rust/WebAssembly/Spark/Flink/gRPC backends, and DMN 1.3/1.5/1.6 XML export. See the [Authoring DSL guide](dsl.md).
 
 
 <a id="contents-section-3"></a>
@@ -182,35 +164,14 @@ Provides constant folding (`ConstantFoldingPass`), algebraic identity simplifica
 <a id="contents-section-8"></a>
 ## `dmn-compiler`
 
-The experimental `DmnIrRuntimeAdapter` also accepts verified scalar portable DMNIR, derives local
-Runtime IR and preserves namespace-qualified identity bindings. Its evaluation entry point uses
-the existing runtime and returns decisions by stable element ID. This path does not parse DMN or
-FEEL. The compiler depends on the dedicated codec and wire schema; the execution runtime does not.
-`DmnIrScalarProducer` uses the source compiler pipeline to emit verified scalar artifacts with
-stable identities and bundled imports. Unsupported features are rejected explicitly.
-`DmnIrScalarDmnExporter` synthesizes an immutable DMN 1.6 XML bundle from an admitted scalar
-artifact subset without original sources or external writes.
-Profile 0.2 additionally retains named record identity before structural lowering, derives verified
-field layouts and exports named record declarations with namespace-correct type references.
-See the [DMNIR guide](dmnir.md) for producer and adapter scope and API.
+Owns public compiler orchestration (`DmnCompiler`), resolver-independent source-loading contracts (root-confined filesystem, classpath, and in-memory resolvers), whole-model-set semantic analysis, inline `test` execution (`DmnDslTestRunner`), Decision Scenario Synthesis (`DmnScenarioSynthesizer`), and the standalone CLI (`DmnDslCli` — packaged as `dmn-compiler-*-cli.jar` and GraalVM Native Image `dmnc` via `-Pnative-cli`).
 
-Owns public compiler orchestration and resolver-independent source-loading contracts.
-The current source layer defines stable source identities, immutable source bytes, import
-requests, deterministic resolution results, and root-confined filesystem, classpath, and
-in-memory resolvers. Its bounded transitive loader parses each stable source identity once
-and returns an immutable, deterministically ordered set of loaded models, import edges, and
-import-structure diagnostics. Missing, ambiguous, duplicate, and cyclic imports invalidate the
-result without discarding the safely loaded partial graph. The shared compiler diagnostic contract
-adds type-safe severity and phase, stable string codes, source and optional model identity, import
-context, related sources, and canonical cycle paths. Only `ERROR` diagnostics invalidate results.
-The whole-model-set semantic analyzer applies explicit load and FEEL phase gates, analyzes every
-valid parsed model against the complete repository, and returns source-addressable semantic models
-with per-model compilation order and bindings. FEEL and semantic failures are adapted to the shared
-compiler diagnostic contract.
-`DmnCompiler` is the supported one-call facade. Immutable options carry graph limits; the
-compilation result retains loaded and semantic stage evidence, authoritative diagnostics, and an
-optional optimized linked Runtime IR model. Error diagnostics gate later phases, and expected
-lowering failures are normalized at the compiler boundary.
+Also provides the portable `DMNIR v1.0` compiler bridge:
+- `DmnIrScalarProducer` emits verified `.dmnir` artifacts with stable identities, canonical SHA-256 digests, and bundled imports.
+- `DmnIrRuntimeAdapter` adapts verified `.dmnir` artifacts directly to Runtime IR without re-parsing DMN XML or FEEL.
+- `DmnIrScalarDmnExporter` synthesizes conforming DMN 1.3, 1.5, or 1.6 XML bundles solely from `.dmnir` artifacts (`10,311 / 10,311` TCK round-trip parity).
+
+See the [DMNIR guide](dmnir.md), [User Manual](guides/user-manual.md), and [GraalVM Native Image & `dmnc` CLI Guide](guides/graalvm-native-guide.md).
 
 
 <a id="contents-section-9"></a>
@@ -244,13 +205,16 @@ Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR
 <a id="contents-section-11"></a>
 ## `dmn-grpc`
 
-Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), and bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead.
+Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`), and a standalone/GraalVM Native Image gRPC sidecar (`dmn-grpc-*-sidecar.jar` / `dmn-grpc-native`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead; verified at `3,437 / 3,437` TCK on both generic and typed gRPC.
 
 
 <a id="dmn-lsp"></a>
 ## `dmn-lsp`
 
-Provides a pure-Java Language Server Protocol (LSP 3.17) server over stdio JSON-RPC 2.0 (`DmnLspServerMain`, packaged as `dmn-lsp-*-server.jar`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, and `DmnDslTestRunner`. Supports unsaved in-memory document overlays, versioned stale-result cancellation/discard, live compiler and DSL diagnostics with UTF-16 `SourceSpan` ranges, comment-preserving canonical formatting, bounded deterministic symbol/field/built-in completions, and inline `test` execution (`dmn.runTests`) powering the bounded VS Code extension in `editors/vscode`.
+Provides a pure-Java Language Server Protocol (LSP 3.17) server and bounded workspace-sandboxed MCP server (`DmnLspServerMain`, packaged as `dmn-lsp-*-server.jar` and GraalVM Native Image `dmn-lsp`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, `DmnDslTestRunner`, and `DmnScenarioSynthesizer`.
+
+- **LSP mode (default):** Unsaved in-memory overlays, versioned cancellation, live diagnostics with UTF-16 `SourceSpan` ranges, hover, cross-file go-to-definition, document symbols, code lenses, comment-preserving formatting, completions, DRG graph preview (`dmn/drgGraph`), `.dmn`/`.dmnir` → `.decision` conversion, and inline test execution (`dmn.runTests`).
+- **MCP mode (`--mcp --workspace <dir> [--allow-write]`):** Exposes 11 bounded tools (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_workbench`), pruned resources, authoring prompts, and the embedded single-file DMN Workbench MCP App (`ui://dmn/workbench.html`). See the [LSP & VS Code Guide](guides/lsp-and-vscode-guide.md) and [MCP Server Tutorial](guides/mcp-server-tutorial.md).
 
 
 <a id="contents-section-12"></a>
@@ -260,38 +224,16 @@ Provides downstream consumer integration smoke tests validating packaged artifac
 
 
 <a id="contents-section-13"></a>
-## Opt-in: `dmn-tck-runner`
+## Opt-in: `dmn-tck` & `dmn-tck-runner`
 
-Provides a conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases.
-`DmnToolkitTckEngine` decodes TCK test case definitions (`TckTestCaseReader`), feeds input values into `DmnCompiler` and `DmnRuntime` / `DmnJavaGenerator`, and asserts spec conformance across decision tables, expressions, and model relationships.
-
-Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) (`https://github.com/dmn-tck/tck.git`) as a submodule:
-- **Current executed set**: 3,437 cases across 172 deduplicated `.dmnir` `v1.0` / XML test models (revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), evaluated across all 7 backends (24,059 passing backend outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (10,311 additional passing executions).
-- **Accounting**: every terminal outcome is retained in the machine-readable report; only
-  `PASSED` counts toward conformance. The authoritative revision and detailed evidence are
-  maintained in the [TCK conformance record](tck-conformance.md).
+- **`dmn-tck`**: Pre-compiled `DMNIR v1.0` archive (`172` deduplicated `.dmnir` artifacts) backing portable DMNIR Java and standalone Rust TCK verification.
+- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 CL2/CL3 cases**) and verifies all **8 execution backends** (`27,496 / 27,496` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,311 / 10,311`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
 
 
 <a id="contents-section-14"></a>
 ## Opt-in: `dmn-benchmarks`
 
-Provides JMH microbenchmarks and reference model workloads comparing `DmnRuntime` vs `dmn-generator-java`. Uses DataFaker (`net.datafaker:datafaker`) to generate realistic input payloads and includes `ReferenceModelRegistry` for pluggable DMN model discovery (`credit-approval.dmn`, `traffic-violation.dmn`, `dq-field-validation.dmn`, `dq-cross-field-consistency.dmn`, `dq-scoring.dmn`).
-
-### Reproducible internal benchmark baseline (2026-12-04, JDK 25.0.2+10-LTS, JMH 1.37)
-
-Recorded on `feature/release-1.3` (`9850a94`, Windows x86_64, OpenJDK 25.0.2+10-LTS, single-threaded, `-bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s`, machine-readable output in `docs/assets/jmh-baseline-1.3.json`). These figures are a bounded internal regression baseline, not a cross-vendor claim.
-
-```bash
-java -jar dmn-benchmarks/target/benchmarks.jar "(ScalarArithmeticBenchmark|TrafficViolationBenchmark|CreditApprovalBenchmark)" -bm thrpt -tu s -f 1 -wi 2 -i 3 -w 1s -r 1s -rf json -rff docs/assets/jmh-baseline-1.3.json
-```
-
-| Workload | `generatedDirect` (ops/s) | `generatedEndToEnd` (ops/s) | `interpreterCore` (ops/s) | Direct vs Interpreter |
-| --- | ---: | ---: | ---: | ---: |
-| **Traffic Violation** (decision table) | 3,436,967 | 2,914,120 | 572,490 | **6.0x** |
-| **Credit Approval** (multi-decision DRG) | 1,770,670 | 1,416,573 | 326,013 | **5.4x** |
-| **Scalar Arithmetic** (`age + 1`) | 7,992,201 | — | 3,690,361 | **2.2x** |
-
-See [benchmark evidence plan](improvements/benchmark-evidence-and-scalability.md) for multi-threaded scalability methodology and limitations.
+Provides JMH 1.37 microbenchmarks, DataFaker reference model workloads, and cross-provider benchmark harnesses (`benchmarks/cross-provider/`) comparing Toolkit backends (Interpreter, Generated Java, Standalone Rust / Arrow FFI, Spark SQL, Flink SQL) against external DMN engines. See the [Performance & Benchmarks Guide](guides/performance-and-benchmarks.md) for current measured results, host configuration, and methodology boundaries.
 
 
 <a id="contents-section-15"></a>
@@ -301,12 +243,19 @@ Provides structured multi-file DMN model directory suites (`loan-approval`, `ord
 
 
 <a id="contents-section-16"></a>
-## Standalone & Planned modules
+## Standalone: `dmn-generator-rust`
 
-- **Implemented standalone crate (`dmn-generator-rust`)**: Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts (`v1.0` + legacy `v0`) without any JVM runtime dependency; verified at **3,437 / 3,437 (100.00%)** pinned official TCK cases, cross-language canonical-wire SHA-256 parity, and standalone offline tarball packaging (`tools/package_rust_generator.py`).
-- **Planned modules**:
+Standalone Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts (`v1.0` + legacy `v0`) with zero JVM runtime dependency and zero external crates in generated code:
 
-```text
-dmn-generator-go
-dmn-generator-cpp
-```
+- **Native Rust (`evaluate(&BTreeMap)`):** Verified at **3,437 / 3,437 (100.00%)** pinned official TCK cases with bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity and offline tarball packaging (`tools/package_rust_generator.py`).
+- **Typed & Arrow FFI (`pub mod typed`, `pub mod arrow_ffi`):** Stack-inline `DECIMAL128`, `evaluate_batch`, and zero-copy Apache Arrow C Data Interface FFI.
+- **WebAssembly (`--target wasm` / `wasm32-unknown-unknown`):** Standalone zero-dependency `.wasm` binaries (`pub mod wasm_abi`), `dmn_schema.json`, and `dmn_wasm_host.mjs` powering the [Live WASM Playground](playground.md).
+
+See the [Standalone Rust Generator Guide](guides/rust-generator-guide.md) and [WebAssembly Usage Guide](guides/webassembly-guide.md).
+
+
+<a id="editors-and-mcp-app"></a>
+## Editors & MCP App
+
+- **`editors/vscode`:** Self-contained VS Code extension (`.vsix`) providing TextMate syntax highlighting for `.decision` / FEEL, stdio LSP client, Test Explorer integration, DRG Webview preview, `.dmn`/`.dmnir` → `.decision` conversion, and compile/export commands.
+- **`editors/mcp-app`:** Single-file **DMN Workbench** MCP App (`ui://dmn/workbench.html`, `@modelcontextprotocol/ext-apps`) bundled into `dmn-lsp` for interactive DRG visualization, live evaluation, diagnostics/tests, and DSL conversion inside MCP-capable hosts.

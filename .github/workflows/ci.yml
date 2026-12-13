@@ -84,6 +84,13 @@ jobs:
         if: steps.impact.outputs.heavy == 'true'
         run: node tools/test_mcp_stdio.mjs
 
+      - name: Verify VS Code extension TypeScript compilation
+        if: steps.impact.outputs.heavy == 'true'
+        working-directory: editors/vscode
+        run: |
+          npm ci --no-audit --no-fund
+          npm run compile
+
       - name: Verify tracked sources remain unchanged
         run: git diff --check && git diff --exit-code
 
