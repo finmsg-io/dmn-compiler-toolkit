@@ -6,6 +6,11 @@ import io.finmsg.dmn.compiler.diff.SimpleJsonParser;
 import io.finmsg.dmn.compiler.dmnir.DmnIrProductionException;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnFixture;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
+import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
+import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
 import io.finmsg.dmn.frontend.dsl.DmnDslParseException;
@@ -27,18 +32,26 @@ import java.util.*;
  * machine-readable structured diagnostics with full {@link SourceSpan} ranges.
  *
  * <p>
- * Exit codes:
+ * Exit codes ({@code dmn.outcome/1}):
  * <ul>
- * <li>{@code 0}: success</li>
- * <li>{@code 1}: parse, semantic, compile, test, or export failure</li>
- * <li>{@code 2}: CLI usage / argument error</li>
+ * <li>{@code 0}: success ({@link DmnOutcomeStatus#OK})</li>
+ * <li>{@code 1}: regression, test, format check, or runtime evaluation failure
+ * ({@link DmnOutcomeStatus#REGRESSION_OR_TEST_FAILURE})</li>
+ * <li>{@code 2}: parse, semantic, or compile error
+ * ({@link DmnOutcomeStatus#COMPILE_ERROR})</li>
+ * <li>{@code 3}: malformed fixture/dataset or CLI usage/argument error
+ * ({@link DmnOutcomeStatus#MALFORMED_FIXTURE_OR_USAGE})</li>
+ * <li>{@code 4}: target capability unsupported
+ * ({@link DmnOutcomeStatus#TARGET_UNSUPPORTED})</li>
  * </ul>
  */
 public final class DmnDslCli {
 
-	public static final int EXIT_OK = 0;
-	public static final int EXIT_FAILURE = 1;
-	public static final int EXIT_USAGE = 2;
+	public static final int EXIT_OK = DmnOutcomeStatus.OK.exitCode();
+	public static final int EXIT_FAILURE = DmnOutcomeStatus.REGRESSION_OR_TEST_FAILURE.exitCode();
+	public static final int EXIT_COMPILE_ERROR = DmnOutcomeStatus.COMPILE_ERROR.exitCode();
+	public static final int EXIT_USAGE = DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.exitCode();
+	public static final int EXIT_TARGET_UNSUPPORTED = DmnOutcomeStatus.TARGET_UNSUPPORTED.exitCode();
 
 	public static final String CLI_VERSION = "1.6.0";
 	private final PrintStream out;
@@ -102,6 +115,8 @@ public final class DmnDslCli {
 				showVersion = true;
 			} else if (arg.equals("-h") || arg.equals("--help")) {
 				showHelp = true;
+			} else if (arg.equals("--next-step")) {
+				// Hints are emitted by default on failures; accept explicit flag.
 			} else {
 				positional.add(arg);
 			}
@@ -138,10 +153,13 @@ public final class DmnDslCli {
 				case "export" -> runExport(cleanArgs, json, importPath);
 				default -> {
 					if (json) {
-						out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":2,\"error\":"
-								+ jsonStr("Unknown command: " + cmd) + "}");
+						out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_USAGE
+								+ ",\"outcomeSchema\":" + jsonStr(DmnOutcomeStatus.SCHEMA_VERSION) + ",\"outcome\":"
+								+ jsonStr(DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code()) + ",\"error\":"
+								+ jsonStr("Unknown command: " + cmd) + ",\"nextStep\":\"dmnc --help\"}");
 					} else {
 						err.println("Unknown command: " + cmd);
+						err.println("Next step: dmnc --help");
 						printUsage();
 					}
 					yield EXIT_USAGE;
@@ -178,14 +196,16 @@ public final class DmnDslCli {
 		DmnCompilationResult result = new DmnCompiler().compile(src, resolver, DmnCompilerOptions.optimized());
 		boolean failed = !result.isSuccess() || (strict && !result.diagnostics().isEmpty());
 		if (failed) {
+			String nextStep = "dmnc check " + file + " --format json";
 			if (json) {
-				out.println(formatCompilerDiagnosticsJson("check", file, result.diagnostics()));
+				out.println(formatCompilerDiagnosticsJson("check", file, result.diagnostics(), nextStep));
 			} else {
 				for (var diag : result.diagnostics()) {
 					err.println(formatDiagnosticText(diag));
 				}
+				err.println("Next step: " + nextStep);
 			}
-			return EXIT_FAILURE;
+			return EXIT_COMPILE_ERROR;
 		}
 		int modelCount = result.loadedModels().models().size();
 		if (json) {
@@ -379,14 +399,16 @@ public final class DmnDslCli {
 		DmnCompilationResult compiled = new DmnCompiler().compile(src, resolverFor(file, importPath),
 				DmnCompilerOptions.optimized());
 		if (!compiled.isSuccess()) {
+			String nextStep = "dmnc check " + file + " --format json";
 			if (json) {
-				out.println(formatCompilerDiagnosticsJson("inspect", file, compiled.diagnostics()));
+				out.println(formatCompilerDiagnosticsJson("inspect", file, compiled.diagnostics(), nextStep));
 			} else {
 				for (var diag : compiled.diagnostics()) {
 					err.println(formatDiagnosticText(diag));
 				}
+				err.println("Next step: " + nextStep);
 			}
-			return EXIT_FAILURE;
+			return EXIT_COMPILE_ERROR;
 		}
 		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
 		if (json) {
@@ -540,38 +562,102 @@ public final class DmnDslCli {
 	}
 
 	private int usageError(String cmd, boolean json, String message) {
+		return usageError(cmd, json, message, "dmnc " + cmd + " --help");
+	}
+
+	private int usageError(String cmd, boolean json, String message, String nextStep) {
 		if (json) {
-			out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":2,\"error\":" + jsonStr(message)
-					+ "}");
+			out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_USAGE
+					+ ",\"outcomeSchema\":" + jsonStr(DmnOutcomeStatus.SCHEMA_VERSION) + ",\"outcome\":"
+					+ jsonStr(DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code()) + ",\"error\":" + jsonStr(message)
+					+ ",\"nextStep\":" + jsonStr(nextStep) + "}");
 		} else {
 			err.println(message);
+			if (nextStep != null && !nextStep.isBlank()) {
+				err.println("Next step: " + nextStep);
+			}
+		}
+		return EXIT_USAGE;
+	}
+
+	private int fixtureError(String cmd, boolean json, DmnFixtureException fe, String nextStep) {
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":").append(jsonStr(cmd)).append(",\"ok\":false,\"exitCode\":").append(EXIT_USAGE)
+					.append(",\"outcomeSchema\":").append(jsonStr(DmnOutcomeStatus.SCHEMA_VERSION))
+					.append(",\"outcome\":").append(jsonStr(DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code()))
+					.append(",\"error\":").append(jsonStr(fe.getMessage())).append(",\"fixtureError\":{\"file\":")
+					.append(jsonStr(fe.file()));
+			fe.recordIndex().ifPresent(idx -> sb.append(",\"recordIndex\":").append(idx));
+			sb.append(",\"fieldPath\":").append(jsonStr(fe.fieldPath())).append("},\"nextStep\":")
+					.append(jsonStr(nextStep)).append('}');
+			out.println(sb);
+		} else {
+			err.println(fe.getMessage());
+			if (nextStep != null && !nextStep.isBlank()) {
+				err.println("Next step: " + nextStep);
+			}
 		}
 		return EXIT_USAGE;
 	}
 
 	private int failureFromException(String cmd, String fileArg, boolean json, Exception e) {
+		if (e instanceof DmnFixtureException fe) {
+			return fixtureError(cmd, json, fe, "Validate fixture against docs/assets/fixture-v1.schema.json");
+		}
 		DmnDslParseException dslParse = findDslParseException(e);
 		DmnIrProductionException irProd = findIrProductionException(e);
-		if (json) {
-			if (dslParse != null) {
+		if (dslParse != null) {
+			String nextStep = fileArg != null ? "dmnc check " + fileArg + " --format json" : "dmnc --help";
+			if (json) {
 				String sourceUri = fileArg == null
 						? ""
 						: Path.of(fileArg).toAbsolutePath().normalize().toUri().toString();
-				out.println(formatDslDiagnosticsJson(cmd, sourceUri, dslParse.diagnostics()));
-			} else if (irProd != null && !irProd.diagnostics().isEmpty()) {
-				Path p = fileArg == null ? Path.of("") : Path.of(fileArg).toAbsolutePath().normalize();
-				out.println(formatCompilerDiagnosticsJson(cmd, p, irProd.diagnostics()));
+				out.println(formatDslDiagnosticsJson(cmd, sourceUri, dslParse.diagnostics(), nextStep));
 			} else {
-				out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":1,\"diagnostics\":[{"
-						+ "\"severity\":\"ERROR\",\"phase\":\"CLI\",\"code\":\"CLI_ERROR\",\"message\":"
-						+ jsonStr(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + "}]}");
+				err.println("Error: " + dslParse.getMessage());
+				err.println("Next step: " + nextStep);
 			}
-		} else if (irProd != null && !irProd.diagnostics().isEmpty()) {
-			for (var diag : irProd.diagnostics()) {
-				err.println(formatDiagnosticText(diag));
+			return EXIT_COMPILE_ERROR;
+		}
+		if (irProd != null && !irProd.diagnostics().isEmpty()) {
+			String nextStep = fileArg != null ? "dmnc check " + fileArg + " --format json" : "dmnc --help";
+			if (json) {
+				Path p = fileArg == null ? Path.of("") : Path.of(fileArg).toAbsolutePath().normalize();
+				out.println(formatCompilerDiagnosticsJson(cmd, p, irProd.diagnostics(), nextStep));
+			} else {
+				for (var diag : irProd.diagnostics()) {
+					err.println(formatDiagnosticText(diag));
+				}
+				err.println("Next step: " + nextStep);
 			}
+			return EXIT_COMPILE_ERROR;
+		}
+		if (e instanceof UnsupportedOperationException) {
+			String nextStep = "Check target capability matrix in docs/architecture/backend-parity-matrix.md";
+			if (json) {
+				out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_TARGET_UNSUPPORTED
+						+ ",\"outcomeSchema\":" + jsonStr(DmnOutcomeStatus.SCHEMA_VERSION) + ",\"outcome\":"
+						+ jsonStr(DmnOutcomeStatus.TARGET_UNSUPPORTED.code()) + ",\"error\":"
+						+ jsonStr(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+						+ ",\"nextStep\":" + jsonStr(nextStep) + "}");
+			} else {
+				err.println("Unsupported target capability: " + e.getMessage());
+				err.println("Next step: " + nextStep);
+			}
+			return EXIT_TARGET_UNSUPPORTED;
+		}
+		String nextStep = fileArg != null ? "dmnc check " + fileArg : "dmnc --help";
+		if (json) {
+			out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_FAILURE
+					+ ",\"outcomeSchema\":" + jsonStr(DmnOutcomeStatus.SCHEMA_VERSION) + ",\"outcome\":"
+					+ jsonStr(DmnOutcomeStatus.REGRESSION_OR_TEST_FAILURE.code()) + ",\"diagnostics\":[{"
+					+ "\"severity\":\"ERROR\",\"phase\":\"CLI\",\"code\":\"CLI_ERROR\",\"message\":"
+					+ jsonStr(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+					+ "}],\"nextStep\":" + jsonStr(nextStep) + "}");
 		} else {
 			err.println("Error: " + e.getMessage());
+			err.println("Next step: " + nextStep);
 		}
 		return EXIT_FAILURE;
 	}
@@ -606,10 +692,12 @@ public final class DmnDslCli {
 		return diag.toString();
 	}
 
-	private static String formatCompilerDiagnosticsJson(String cmd, Path file,
-			List<DmnCompilerDiagnostic> diagnostics) {
+	private static String formatCompilerDiagnosticsJson(String cmd, Path file, List<DmnCompilerDiagnostic> diagnostics,
+			String nextStep) {
 		StringBuilder sb = new StringBuilder();
-		sb.append("{\"command\":").append(jsonStr(cmd)).append(",\"ok\":false,\"exitCode\":1,\"file\":")
+		sb.append("{\"command\":").append(jsonStr(cmd)).append(",\"ok\":false,\"exitCode\":").append(EXIT_COMPILE_ERROR)
+				.append(",\"outcomeSchema\":").append(jsonStr(DmnOutcomeStatus.SCHEMA_VERSION)).append(",\"outcome\":")
+				.append(jsonStr(DmnOutcomeStatus.COMPILE_ERROR.code())).append(",\"file\":")
 				.append(jsonStr(file.toString())).append(",\"diagnostics\":[");
 		for (int i = 0; i < diagnostics.size(); i++) {
 			if (i > 0) {
@@ -617,7 +705,7 @@ public final class DmnDslCli {
 			}
 			appendCompilerDiagJson(sb, diagnostics.get(i));
 		}
-		sb.append("]}");
+		sb.append("],\"nextStep\":").append(jsonStr(nextStep)).append("}");
 		return sb.toString();
 	}
 
@@ -633,9 +721,12 @@ public final class DmnDslCli {
 		sb.append('}');
 	}
 
-	private static String formatDslDiagnosticsJson(String cmd, String sourceUri, List<DmnDslDiagnostic> diagnostics) {
+	private static String formatDslDiagnosticsJson(String cmd, String sourceUri, List<DmnDslDiagnostic> diagnostics,
+			String nextStep) {
 		StringBuilder sb = new StringBuilder();
-		sb.append("{\"command\":").append(jsonStr(cmd)).append(",\"ok\":false,\"exitCode\":1,\"diagnostics\":[");
+		sb.append("{\"command\":").append(jsonStr(cmd)).append(",\"ok\":false,\"exitCode\":").append(EXIT_COMPILE_ERROR)
+				.append(",\"outcomeSchema\":").append(jsonStr(DmnOutcomeStatus.SCHEMA_VERSION)).append(",\"outcome\":")
+				.append(jsonStr(DmnOutcomeStatus.COMPILE_ERROR.code())).append(",\"diagnostics\":[");
 		for (int i = 0; i < diagnostics.size(); i++) {
 			if (i > 0) {
 				sb.append(',');
@@ -647,7 +738,7 @@ public final class DmnDslCli {
 			appendSpanJson(sb, d.span());
 			sb.append('}');
 		}
-		sb.append("]}");
+		sb.append("],\"nextStep\":").append(jsonStr(nextStep)).append("}");
 		return sb.toString();
 	}
 
@@ -721,23 +812,31 @@ public final class DmnDslCli {
 					? Files.readString(Path.of(inputSpec.substring(1)), StandardCharsets.UTF_8)
 					: inputSpec;
 		}
-		Object parsed = SimpleJsonParser.parse(rawJson);
-		if (!(parsed instanceof Map<?, ?> rawMap)) {
-			return usageError("eval", json, "--input must be a JSON object");
+		Object parsed;
+		try {
+			parsed = SimpleJsonParser.parse(rawJson);
+		} catch (RuntimeException ex) {
+			return usageError("eval", json, "Malformed --input JSON: " + ex.getMessage(),
+					"dmnc eval " + file + " --input '{\"Key\":1}' --trace");
 		}
-		Map<String, Object> inputs = new LinkedHashMap<>();
-		rawMap.forEach((k, v) -> inputs.put(String.valueOf(k), v));
+		if (!(parsed instanceof Map<?, ?> rawMap)) {
+			return usageError("eval", json, "--input must be a JSON object",
+					"dmnc eval " + file + " --input '{\"Key\":1}' --trace");
+		}
+		Map<String, Object> inputs = (Map<String, Object>) DmnValueCodec.decode(rawMap, "$");
 
 		Path baseDir = importPath != null ? importPath : file.getParent();
 		DmnCompilationResult compiled = new DmnCompiler().compile(readSource(file),
 				new FilesystemDmnModelResolver(baseDir), DmnCompilerOptions.optimized());
 		if (!compiled.isSuccess()) {
+			String nextStep = "dmnc check " + file + " --format json";
 			if (json) {
-				out.println(formatCompilerDiagnosticsJson("eval", file, compiled.diagnostics()));
+				out.println(formatCompilerDiagnosticsJson("eval", file, compiled.diagnostics(), nextStep));
 			} else {
 				compiled.diagnostics().forEach(d -> err.println(d.message()));
+				err.println("Next step: " + nextStep);
 			}
-			return EXIT_FAILURE;
+			return EXIT_COMPILE_ERROR;
 		}
 		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
 		DmnNamedTracedResult traced = trace ? model.evaluateWithTrace(inputs) : null;
@@ -818,43 +917,39 @@ public final class DmnDslCli {
 				new FilesystemDmnModelResolver(importPath != null ? importPath : baselineFile.getParent()),
 				DmnCompilerOptions.optimized());
 		if (!baseComp.isSuccess()) {
+			String nextStep = "dmnc check " + baselineFile + " --format json";
 			if (json) {
-				out.println(formatCompilerDiagnosticsJson("diff", baselineFile, baseComp.diagnostics()));
+				out.println(formatCompilerDiagnosticsJson("diff", baselineFile, baseComp.diagnostics(), nextStep));
 			} else {
 				err.println("Baseline compilation failed:");
 				baseComp.diagnostics().forEach(d -> err.println("  " + d.message()));
+				err.println("Next step: " + nextStep);
 			}
-			return EXIT_FAILURE;
+			return EXIT_COMPILE_ERROR;
 		}
 		DmnCompilationResult candComp = compiler.compile(readSource(candidateFile),
 				new FilesystemDmnModelResolver(importPath != null ? importPath : candidateFile.getParent()),
 				DmnCompilerOptions.optimized());
 		if (!candComp.isSuccess()) {
+			String nextStep = "dmnc check " + candidateFile + " --format json";
 			if (json) {
-				out.println(formatCompilerDiagnosticsJson("diff", candidateFile, candComp.diagnostics()));
+				out.println(formatCompilerDiagnosticsJson("diff", candidateFile, candComp.diagnostics(), nextStep));
 			} else {
 				err.println("Candidate compilation failed:");
 				candComp.diagnostics().forEach(d -> err.println("  " + d.message()));
+				err.println("Next step: " + nextStep);
 			}
-			return EXIT_FAILURE;
+			return EXIT_COMPILE_ERROR;
 		}
 
-		Object parsed = SimpleJsonParser.parse(Files.readString(datasetFile, StandardCharsets.UTF_8));
-		if (!(parsed instanceof List<?> rawList)) {
-			return usageError("diff", json, "Dataset file must contain a JSON array of {id, inputs} entries");
+		DmnFixture fixture;
+		try {
+			fixture = DmnFixtureLoader.load(datasetFile);
+		} catch (DmnFixtureException fe) {
+			return fixtureError("diff", json, fe,
+					"Fix " + fe.fieldPath() + " in " + datasetFile.getFileName() + " and re-run dmnc diff");
 		}
-		List<DmnPolicyDiff.ReplayCase> cases = new ArrayList<>(rawList.size());
-		for (int i = 0; i < rawList.size(); i++) {
-			if (!(rawList.get(i) instanceof Map<?, ?> entry)) {
-				return usageError("diff", json, "Dataset entry " + i + " must be a JSON object");
-			}
-			String id = entry.get("id") instanceof String s && !s.isBlank() ? s : "case-" + (i + 1);
-			Map<String, Object> inMap = new LinkedHashMap<>();
-			if (entry.get("inputs") instanceof Map<?, ?> m) {
-				m.forEach((k, v) -> inMap.put(String.valueOf(k), v));
-			}
-			cases.add(new DmnPolicyDiff.ReplayCase(id, inMap));
-		}
+		List<DmnPolicyDiff.ReplayCase> cases = fixture.toReplayCases();
 
 		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseComp.compiledModel().orElseThrow(),
 				candComp.compiledModel().orElseThrow(), cases);
@@ -865,11 +960,16 @@ public final class DmnDslCli {
 		if (json) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"command\":\"diff\",\"ok\":").append(ok).append(",\"exitCode\":").append(exitCode)
-					.append(",\"totalCases\":").append(report.totalCases()).append(",\"unchangedCases\":")
-					.append(report.unchangedCases()).append(",\"outputChangedCases\":")
-					.append(report.outputChangedCases()).append(",\"traceChangedOnlyCases\":")
-					.append(report.traceChangedOnlyCases()).append(",\"errorCases\":").append(report.errorCases())
-					.append(",\"scopeDisclaimer\":").append(jsonStr(report.scopeDisclaimer())).append(",\"cases\":[");
+					.append(",\"outcomeSchema\":").append(jsonStr(DmnOutcomeStatus.SCHEMA_VERSION))
+					.append(",\"outcome\":")
+					.append(jsonStr(
+							ok ? DmnOutcomeStatus.OK.code() : DmnOutcomeStatus.REGRESSION_OR_TEST_FAILURE.code()))
+					.append(",\"fixtureSchema\":").append(jsonStr(fixture.schemaVersion())).append(",\"totalCases\":")
+					.append(report.totalCases()).append(",\"unchangedCases\":").append(report.unchangedCases())
+					.append(",\"outputChangedCases\":").append(report.outputChangedCases())
+					.append(",\"traceChangedOnlyCases\":").append(report.traceChangedOnlyCases())
+					.append(",\"errorCases\":").append(report.errorCases()).append(",\"scopeDisclaimer\":")
+					.append(jsonStr(report.scopeDisclaimer())).append(",\"cases\":[");
 			for (int i = 0; i < report.cases().size(); i++) {
 				if (i > 0)
 					sb.append(',');
@@ -920,34 +1020,7 @@ public final class DmnDslCli {
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {
-		if (value == null) {
-			sb.append("null");
-		} else if (value instanceof Boolean || value instanceof Number) {
-			sb.append(value);
-		} else if (value instanceof String s) {
-			sb.append(jsonStr(s));
-		} else if (value instanceof List<?> list) {
-			sb.append('[');
-			for (int i = 0; i < list.size(); i++) {
-				if (i > 0)
-					sb.append(',');
-				appendJsonValue(sb, list.get(i));
-			}
-			sb.append(']');
-		} else if (value instanceof Map<?, ?> map) {
-			sb.append('{');
-			boolean first = true;
-			for (var e : map.entrySet()) {
-				if (!first)
-					sb.append(',');
-				first = false;
-				sb.append(jsonStr(String.valueOf(e.getKey()))).append(':');
-				appendJsonValue(sb, e.getValue());
-			}
-			sb.append('}');
-		} else {
-			sb.append(jsonStr(value.toString()));
-		}
+		DmnValueCodec.appendJson(sb, DmnValueCodec.toExactJsonObject(value));
 	}
 
 	private static DmnSource readSource(Path file) throws Exception {

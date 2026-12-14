@@ -44,6 +44,8 @@ final class JsonCodec {
 			writeString(sb, s);
 		} else if (value instanceof Boolean b) {
 			sb.append(b.booleanValue());
+		} else if (value instanceof BigDecimal bd) {
+			sb.append(bd.toPlainString());
 		} else if (value instanceof Number n) {
 			sb.append(n);
 		} else if (value instanceof Map<?, ?> map) {

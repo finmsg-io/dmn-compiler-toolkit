@@ -15,6 +15,10 @@ Baseline: `v1.5.1` (`main` `34e1afb0`).
 | `R16-09` | Medium | Done | Added realistic Apache Flink 2.3.1 append-only streaming enrichment example (`examples/flink-streaming-enrichment/payment-enrichment-v1.decision`, `README.md`) and CI-verified `FlinkStreamingEnrichmentExampleTest` covering valid rows, null handling, malformed inputs, and explicit `model_version` boundary |
 | `R16-10` | Medium | Done | Added executable CI-tested end-to-end adoption walkthrough (`examples/adoption-walkthrough/README.md`, `AdoptionWalkthroughEndToEndTest`) proving `check -> test -> synthesize -> eval --trace -> diff -> compile (.dmnir) + DmnJavaGenerator` |
 | `R16-11` | Medium | Done | **Pre-release documentation rerun (Pass 2):** Normalized fenced code block spacing across 13 maintained docs, unified Expressive Code framing in `docs-site/src/styles/custom.css`, documented `dmnc eval --trace`, `dmnc diff`, `dmn_diff_policy` (12 MCP tools), Flink streaming example, and E2E walkthrough across Starlight guides; `verify_documentation.py` and `npm --prefix docs-site run build` (`93` pages) passed |
+| `R16-12` | High | Done | **IDEA-027 `C0` contracts & golden vectors:** Froze `docs/assets/fixture-v1.schema.json`, `docs/assets/exact-value-codec-vectors-v1.json`, `docs/specs/decision-devx-contracts-v1.md`, and implemented shared `DmnOutcomeStatus` (`dmn.outcome/1`), `DmnValueCodec`, `DmnFixture`, `DmnFixtureLoader`, and `DmnFixtureException` (`DmnFixtureAndCodecTest` 3/3 passed) |
+| `R16-13` | High | Done | **IDEA-027 `P0` CLI & starter:** Hardened `dmnc diff --dataset` and MCP `dmn_diff_policy` with shared `DmnFixtureLoader` (rejecting missing/non-object `inputs` with `file`/`recordIndex`/`fieldPath`), standardized `dmn.outcome/1` exit codes (`0`–`4`) + `--next-step` hints, and added CI-verified `examples/starter-workspace/` (`StarterWorkspaceEndToEndTest`, `DmnDslSpanAndCliJsonTest`, `DmnTracingAndPolicyDiffTest`, `DmnMcpServerTest`) |
+| `R16-14` | High | Done | **IDEA-027 `P0` VS Code loop:** Added `dmn/evaluateDecision` (DRG-derived required inputs, trace, null-origin summary) and `dmn/compareScenario` (duplicate-and-compare + threshold diff) in `dmn-lsp`, plus `editors/vscode/src/tryDecisionPanel.ts` (`dmn.tryDecision` with useful empty states, preserved inputs on error, and `WorkspaceEdit`-backed reviewed case save; `npm --prefix editors/vscode run compile` and `DmnDevxLspAndCodexSmokeTest` passed) |
+| `R16-15` | High | Done | **IDEA-027 `P0` Codex MCP smoke:** Added plain-MCP setup & review-guardrail guide (`docs/guides/codex-mcp-setup.md`, non-blocking fallback documented for hosts without custom plugin packaging) and CI-verified stdio JSON-RPC 2.0 smoke test (`DmnDevxLspAndCodexSmokeTest` covering `initialize`, 12-tool discovery, `dmn_check`, `dmn_evaluate --trace`, `fixture/v1` `dmn_diff_policy`, and malformed-fixture recovery) |
 
 ---
 
@@ -44,7 +48,21 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
 
 ---
 
-## 2. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
+## 2. Unified Decision DevX MVP (IDEA-027 `C0 + P0`, `R16-12`..`R16-15`)
+
+Primary persona: a developer modifying an existing decision policy and proving its impact.
+`P1–P3` items from IDEA-027 are explicitly deferred until `R16-12`–`R16-15` are implemented and piloted.
+
+| Slice | Scope | Exit gate |
+| --- | --- | --- |
+| **R16-12** (`C0`) | Freeze `fixture/v1` JSON schema + migration/deprecation rules, exact-value codec golden vectors (decimals, null/missing, nested lists, temporals), `dmn.outcome/1` status codes, and verify Codex MCP host discovery | Example files, compatibility rules, golden vectors and Codex host discovery ratified before client work |
+| **R16-13** (`P0` CLI & starter) | Harden `diff --dataset` validation (file/record/field errors instead of defaulting missing `inputs` to `{}`), implement shared JSON fixture loader, standardized CLI exit codes + `--next-step` hints, and add minimal CI-verified starter workspace | Identical fixtures produce equivalent outputs/errors across CLI and MCP; starter runs check/eval/diff cleanly in CI |
+| **R16-14** (`P0` VS Code loop) | “Try this decision” panel (useful empty states, DRG-derived required inputs, preserved inputs on error) → trace + null-origin summary → `WorkspaceEdit`-backed reviewed case save → duplicate-and-compare + threshold diff | One model completes try → inspect trace/null origin → save reviewed expectation → compare threshold change in VS Code without losing inputs on error |
+| **R16-15** (`P0` Codex MCP smoke) | Plain-MCP smoke workflow + setup doc for one pinned Codex host (separate model-patch vs. expectation-update review) | Verified Codex host completes check, fixture eval, policy diff and error recovery over plain MCP tools (non-blocking fallback: ship plain MCP docs if host packaging is unstable) |
+
+---
+
+## 3. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
 
 - **Deferred until concrete external adopter pull:** KQL (`IDEA-012`), ONNX (`IDEA-018`), SHACL compiler (`IDEA-020`), repository split (`IDEA-017`, deferred by `ADR-0028`), Flow Level 2, and BPMN TCK.
 - **Bounded pilots only (require representative domain data & acceptance cases):** Policy Optimizer (`IDEA-002`), Payment Optimization (`IDEA-013`), and Sanctions Triage (`IDEA-019`).

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "fixture/v1",
+  "description": "Reviewed policy-change regression suite for PaymentLimitPolicy",
+  "model": "policy-v1.decision",
+  "cases": [
+    {
+      "id": "standard-small",
+      "description": "Well below standard auto-approval limit",
+      "inputs": {
+        "Amount": 5000,
+        "CustomerTier": "STANDARD"
+      },
+      "expected": {
+        "ApprovalAction": "AUTO_APPROVE"
+      },
+      "tags": ["smoke", "standard"],
+      "provenance": {
+        "source": "reviewed",
+        "rationale": "Baseline low-value standard payment"
+      }
+    },
+    {
+      "id": "standard-threshold-change",
+      "description": "Flips from MANUAL_REVIEW in v1 to AUTO_APPROVE in v2 when threshold rises from 10000 to 20000",
+      "inputs": {
+        "Amount": 15000,
+        "CustomerTier": "STANDARD"
+      },
+      "expected": {
+        "ApprovalAction": "MANUAL_REVIEW"
+      },
+      "tags": ["threshold", "standard"],
+      "provenance": {
+        "source": "reviewed",
+        "rationale": "Boundary case verifying standard threshold change impact"
+      }
+    },
+    {
+      "id": "vip-high-escalate",
+      "description": "High-value payment escalates regardless of tier",
+      "inputs": {
+        "Amount": 75000.50,
+        "CustomerTier": "VIP"
+      },
+      "expected": {
+        "ApprovalAction": "ESCALATE"
+      },
+      "tags": ["high-value", "vip"],
+      "provenance": {
+        "source": "reviewed",
+        "rationale": "Escalation guardrail above 50000"
+      }
+    }
+  ]
+}

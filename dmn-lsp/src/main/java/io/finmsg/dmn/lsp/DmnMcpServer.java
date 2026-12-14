@@ -6,6 +6,11 @@ import io.finmsg.dmn.compiler.cli.DmnScenarioSynthesizer;
 import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnFixture;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
+import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
+import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
 import io.finmsg.dmn.frontend.dsl.DmnDslEmitter;
@@ -15,7 +20,6 @@ import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
 import io.finmsg.dmn.frontend.xml.dmn.DmnXmlReader;
 import io.finmsg.dmn.model.Definitions;
 import java.io.*;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
@@ -178,6 +182,23 @@ public final class DmnMcpServer {
 			}
 		} catch (SecurityException se) {
 			sendResult(id, toolError("SANDBOX_VIOLATION", se.getMessage()));
+		} catch (DmnFixtureException fe) {
+			Map<String, Object> errPayload = new LinkedHashMap<>();
+			errPayload.put("ok", false);
+			errPayload.put("outcomeSchema", DmnOutcomeStatus.SCHEMA_VERSION);
+			errPayload.put("outcome", DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code());
+			errPayload.put("errorCode", DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code());
+			errPayload.put("error", fe.getMessage());
+			Map<String, Object> detail = new LinkedHashMap<>();
+			detail.put("file", fe.file());
+			fe.recordIndex().ifPresent(idx -> detail.put("recordIndex", idx));
+			detail.put("fieldPath", fe.fieldPath());
+			errPayload.put("fixtureError", detail);
+			Map<String, Object> res = new LinkedHashMap<>();
+			res.put("content", List.of(Map.of("type", "text", "text", JsonCodec.stringify(errPayload))));
+			res.put("structuredContent", errPayload);
+			res.put("isError", true);
+			sendResult(id, res);
 		} catch (Exception e) {
 			sendResult(id,
 					toolError("TOOL_ERROR", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
@@ -365,9 +386,9 @@ public final class DmnMcpServer {
 			throw new IllegalArgumentException("Candidate model failed to compile: " + candCompiled.diagnostics());
 		}
 
-		List<?> rawDataset;
-		if (args.get("dataset") instanceof List<?> list) {
-			rawDataset = list;
+		DmnFixture fixture;
+		if (args.get("dataset") != null) {
+			fixture = DmnFixtureLoader.fromParsedObject(args.get("dataset"), "<inline-dataset>");
 		} else {
 			String datasetPath = stringArg(args, "datasetPath");
 			if (datasetPath == null || datasetPath.isBlank()) {
@@ -378,28 +399,10 @@ public final class DmnMcpServer {
 				throw new SecurityException("Path escapes workspace root: " + datasetPath);
 			}
 			assertRealPathWithinWorkspace(resolved, datasetPath);
-			Object parsed = JsonCodec.parse(Files.readString(resolved, StandardCharsets.UTF_8));
-			if (!(parsed instanceof List<?> list)) {
-				throw new IllegalArgumentException("Dataset JSON must be an array of {id, inputs} objects");
-			}
-			rawDataset = list;
+			fixture = DmnFixtureLoader.parse(Files.readString(resolved, StandardCharsets.UTF_8), datasetPath);
 		}
 
-		List<DmnPolicyDiff.ReplayCase> cases = new ArrayList<>(rawDataset.size());
-		for (int i = 0; i < rawDataset.size(); i++) {
-			if (!(rawDataset.get(i) instanceof Map<?, ?> item)) {
-				throw new IllegalArgumentException("Dataset entry " + i + " must be a JSON object");
-			}
-			String caseId = item.get("id") instanceof String s && !s.isBlank() ? s : "case-" + (i + 1);
-			Map<String, Object> rawInputs = item.get("inputs") instanceof Map<?, ?> m
-					? (Map<String, Object>) m
-					: Map.of();
-			Map<String, Object> feelInputs = new LinkedHashMap<>();
-			for (var e : rawInputs.entrySet()) {
-				feelInputs.put(e.getKey(), toFeelValue(e.getValue()));
-			}
-			cases.add(new DmnPolicyDiff.ReplayCase(caseId, feelInputs));
-		}
+		List<DmnPolicyDiff.ReplayCase> cases = fixture.toReplayCases();
 
 		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseCompiled.compiledModel().orElseThrow(),
 				candCompiled.compiledModel().orElseThrow(), cases);
@@ -433,6 +436,12 @@ public final class DmnMcpServer {
 
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("ok", true);
+		out.put("outcomeSchema", DmnOutcomeStatus.SCHEMA_VERSION);
+		out.put("outcome",
+				report.errorCases() > 0
+						? DmnOutcomeStatus.REGRESSION_OR_TEST_FAILURE.code()
+						: DmnOutcomeStatus.OK.code());
+		out.put("fixtureSchema", fixture.schemaVersion());
 		out.put("totalCases", report.totalCases());
 		out.put("unchangedCases", report.unchangedCases());
 		out.put("outputChangedCases", report.outputChangedCases());
@@ -444,65 +453,11 @@ public final class DmnMcpServer {
 	}
 
 	private static Object toFeelValue(Object value) {
-		if (value == null || value instanceof Boolean || value instanceof String || value instanceof BigDecimal) {
-			return value;
-		}
-		if (value instanceof Number n) {
-			if (n instanceof Long || n instanceof Integer || n instanceof Short || n instanceof Byte) {
-				return BigDecimal.valueOf(n.longValue());
-			}
-			return new BigDecimal(n.toString());
-		}
-		if (value instanceof List<?> list) {
-			List<Object> converted = new ArrayList<>(list.size());
-			for (Object item : list) {
-				converted.add(toFeelValue(item));
-			}
-			return converted;
-		}
-		if (value instanceof Map<?, ?> map) {
-			Map<String, Object> converted = new LinkedHashMap<>();
-			for (var e : map.entrySet()) {
-				converted.put(String.valueOf(e.getKey()), toFeelValue(e.getValue()));
-			}
-			return converted;
-		}
-		return value;
+		return DmnValueCodec.decode(value, "$");
 	}
 
 	private static Object toJsonValue(Object value) {
-		if (value == null || value instanceof Boolean || value instanceof String) {
-			return value;
-		}
-		if (value instanceof BigDecimal bd) {
-			BigDecimal stripped = bd.stripTrailingZeros();
-			if (stripped.scale() <= 0) {
-				try {
-					return stripped.longValueExact();
-				} catch (ArithmeticException ignored) {
-					return stripped.toPlainString();
-				}
-			}
-			return stripped.doubleValue();
-		}
-		if (value instanceof Number n) {
-			return n;
-		}
-		if (value instanceof List<?> list) {
-			List<Object> converted = new ArrayList<>(list.size());
-			for (Object item : list) {
-				converted.add(toJsonValue(item));
-			}
-			return converted;
-		}
-		if (value instanceof Map<?, ?> map) {
-			Map<String, Object> converted = new LinkedHashMap<>();
-			for (var e : map.entrySet()) {
-				converted.put(String.valueOf(e.getKey()), toJsonValue(e.getValue()));
-			}
-			return converted;
-		}
-		return value.toString();
+		return DmnValueCodec.toExactJsonObject(value);
 	}
 
 	private Map<String, Object> runDrgGraph(Map<String, Object> args) throws IOException {

@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { DrgGraph, DrgPreviewController } from "./drgPreview";
+import { TryDecisionController } from "./tryDecisionPanel";
 
 interface JsonRpcMessage {
   jsonrpc: "2.0";
@@ -245,7 +246,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     output
   );
-  context.subscriptions.push(drgPreview);
+  const tryDecision = new TryDecisionController(
+    async (uri, decision, inputs) =>
+      (await client?.request("dmn/evaluateDecision", { textDocument: { uri }, decision, inputs })) ?? {
+        ok: false,
+        error: "dmn-lsp not connected"
+      },
+    async (uri, baselineInputs, candidateInputs, baselineSource) =>
+      (await client?.request("dmn/compareScenario", {
+        textDocument: { uri },
+        baselineInputs,
+        candidateInputs,
+        baselineSource
+      })) ?? { ok: false, error: "dmn-lsp not connected" },
+    output
+  );
+  context.subscriptions.push(drgPreview, tryDecision);
 
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(syncOpen),
@@ -500,6 +516,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }
       }
       vscode.window.showInformationMessage("DMN language server restarted.");
+    }),
+    vscode.commands.registerCommand("dmn.tryDecision", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to try a decision.");
+        return;
+      }
+      await tryDecision.show(doc);
     }),
     vscode.commands.registerCommand("dmn.runTests", (uriStr?: string) =>
       runHandler(new vscode.TestRunRequest(), typeof uriStr === "string" ? uriStr : undefined)

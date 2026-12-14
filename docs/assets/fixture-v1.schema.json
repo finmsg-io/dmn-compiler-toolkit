@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finmsg.io/schemas/dmn/fixture/v1.schema.json",
+  "title": "FinMsg DMN Shared Fixture Format (fixture/v1)",
+  "description": "Versioned JSON fixture and regression case format shared across dmnc CLI, VS Code, and dmn-lsp MCP tools.",
+  "type": "object",
+  "required": ["schemaVersion", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "fixture/v1",
+      "description": "Frozen contract identifier for fixture/v1."
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional human-readable description of this fixture suite."
+    },
+    "model": {
+      "type": "string",
+      "description": "Optional relative path to the primary .decision or .dmn model."
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/fixtureCase"
+      }
+    }
+  },
+  "$defs": {
+    "fixtureCase": {
+      "type": "object",
+      "required": ["id", "inputs"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable, unique case identifier within this fixture file."
+        },
+        "description": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "object",
+          "description": "Required FEEL input context. Missing inputs are never silently defaulted to {}."
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Optional subset of decision names to evaluate; omit to evaluate all decisions."
+        },
+        "expected": {
+          "type": "object",
+          "description": "Optional map of decision name -> expected FEEL value (marks this case as a reviewed regression assertion)."
+        },
+        "expectedError": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional expected runtime error substring for negative test cases."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": ["authored", "synthesized", "captured", "reviewed"]
+            },
+            "reviewedBy": {
+              "type": "string"
+            },
+            "reviewedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "rationale": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

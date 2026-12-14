@@ -100,6 +100,8 @@ public final class DmnLspServer {
 			case "textDocument/documentSymbol" -> handleDocumentSymbol(id, params);
 			case "textDocument/codeLens" -> handleCodeLens(id, params);
 			case "dmn/drgGraph" -> handleDrgGraph(id, params);
+			case "dmn/evaluateDecision" -> handleEvaluateDecision(id, params);
+			case "dmn/compareScenario" -> handleCompareScenario(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -349,6 +351,58 @@ public final class DmnLspServer {
 			return;
 		}
 		sendResult(id, graph.map(DmnLspServer::toDrgGraphMap).orElse(null));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleEvaluateDecision(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td != null ? (String) td.get("uri") : (params == null ? null : (String) params.get("uri"));
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		Map<String, Object> inputs = params != null && params.get("inputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		Map<String, Object> res = workspace.evaluateDecision(uri, decision, inputs, () -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		sendResult(id, res);
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCompareScenario(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td != null ? (String) td.get("uri") : (params == null ? null : (String) params.get("uri"));
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> baseInputs = params != null && params.get("baselineInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		Map<String, Object> candInputs = params != null && params.get("candidateInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: null;
+		String baseSource = params != null && params.get("baselineSource") instanceof String s ? s : null;
+		Map<String, Object> res = workspace.compareScenario(uri, baseInputs, candInputs, baseSource,
+				() -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		sendResult(id, res);
 	}
 
 	@SuppressWarnings("unchecked")

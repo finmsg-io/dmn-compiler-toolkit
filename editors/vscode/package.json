@@ -43,6 +43,11 @@
     ],
     "commands": [
       {
+        "command": "dmn.tryDecision",
+        "title": "DMN: Try This Decision",
+        "icon": "$(play)"
+      },
+      {
         "command": "dmn.runTests",
         "title": "DMN: Run Inline Tests",
         "icon": "$(testing-run-icon)"
@@ -71,6 +76,11 @@
     ],
     "menus": {
       "editor/title": [
+        {
+          "command": "dmn.tryDecision",
+          "when": "resourceLangId == decision",
+          "group": "navigation"
+        },
         {
           "command": "dmn.runTests",
           "when": "resourceLangId == decision",

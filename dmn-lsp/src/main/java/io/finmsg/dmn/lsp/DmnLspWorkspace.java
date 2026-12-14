@@ -2,8 +2,10 @@ package io.finmsg.dmn.lsp;
 
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
+import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.*;
 import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
@@ -756,6 +758,273 @@ public final class DmnLspWorkspace {
 			}
 			return lastGoodModels.get(uri);
 		}
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> evaluateDecision(String uri, String decisionName, Map<String, Object> rawInputs,
+			BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		List<Map<String, Object>> requiredInputs = deriveRequiredInputs(uri, decisionName, cancelled);
+		if (!compiled.isSuccess()) {
+			String msg = compiled.diagnostics().isEmpty()
+					? "Model failed to compile"
+					: compiled.diagnostics().getFirst().message();
+			Map<String, Object> err = new LinkedHashMap<>();
+			err.put("ok", false);
+			err.put("error", msg);
+			err.put("requiredInputs", requiredInputs);
+			return err;
+		}
+		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
+		List<String> decisions = new ArrayList<>(model.decisionSlots().keySet());
+		Map<String, Object> feelInputs = rawInputs == null
+				? Map.of()
+				: (Map<String, Object>) DmnValueCodec.decode(rawInputs, "$");
+
+		DmnNamedTracedResult traced;
+		try {
+			traced = model.evaluateWithTrace(feelInputs);
+		} catch (RuntimeException ex) {
+			Map<String, Object> err = new LinkedHashMap<>();
+			err.put("ok", false);
+			err.put("modelName", model.modelName());
+			err.put("decisions", decisions);
+			err.put("requiredInputs", requiredInputs);
+			err.put("error", ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+			return err;
+		}
+
+		Map<String, Object> results = new LinkedHashMap<>();
+		if (decisionName != null && !decisionName.isBlank()) {
+			if (!model.decisionSlots().containsKey(decisionName)) {
+				return Map.of("ok", false, "error", "Unknown decision '" + decisionName + "'. Available: " + decisions,
+						"decisions", decisions, "requiredInputs", requiredInputs);
+			}
+			results.put(decisionName, DmnValueCodec.toExactJsonObject(traced.outputs().get(decisionName)));
+		} else {
+			traced.outputs().forEach((k, v) -> results.put(k, DmnValueCodec.toExactJsonObject(v)));
+		}
+
+		List<Map<String, Object>> traceList = new ArrayList<>();
+		for (DmnNamedDecisionTrace dt : traced.decisions()) {
+			Map<String, Object> entry = new LinkedHashMap<>();
+			entry.put("decision", dt.decisionName());
+			entry.put("decisionId", dt.decisionId());
+			entry.put("overridden", dt.overridden());
+			entry.put("result", DmnValueCodec.toExactJsonObject(dt.result()));
+			entry.put("evaluatedDependencies", dt.evaluatedDependencies());
+			dt.hitPolicy().ifPresent(hp -> entry.put("hitPolicy", hp.name()));
+			entry.put("matchedRuleIds", dt.matchedRuleIds());
+			entry.put("selectedRuleIds", dt.selectedRuleIds());
+			entry.put("usedDefaultOutput", dt.usedDefaultOutput());
+			traceList.add(entry);
+		}
+
+		List<Map<String, Object>> nullOrigins = summarizeNullOrigins(traced, feelInputs, requiredInputs);
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("modelName", model.modelName());
+		out.put("decisions", decisions);
+		out.put("selectedDecision", decisionName == null ? "" : decisionName);
+		out.put("requiredInputs", requiredInputs);
+		out.put("results", results);
+		out.put("trace", traceList);
+		out.put("nullOrigins", nullOrigins);
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> compareScenario(String uri, Map<String, Object> baselineInputs,
+			Map<String, Object> candidateInputs, String baselineSourceText, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnModelResolver resolver = resolverFor(uri);
+		DmnSource candSrc = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult candComp = compiler.compile(candSrc, resolver, DmnCompilerOptions.optimized());
+		if (!candComp.isSuccess()) {
+			return Map.of("ok", false, "error",
+					"Candidate model failed to compile: " + candComp.diagnostics().getFirst().message());
+		}
+		DmnCompiledModel candModel = candComp.compiledModel().orElseThrow();
+		DmnCompiledModel baseModel = candModel;
+		if (baselineSourceText != null && !baselineSourceText.isBlank()) {
+			DmnSource baseSrc = new DmnSource(DmnSourceId.of(uri + "#baseline"),
+					baselineSourceText.getBytes(StandardCharsets.UTF_8));
+			DmnCompilationResult baseComp = compiler.compile(baseSrc, resolver, DmnCompilerOptions.optimized());
+			if (!baseComp.isSuccess()) {
+				return Map.of("ok", false, "error",
+						"Baseline snapshot failed to compile: " + baseComp.diagnostics().getFirst().message());
+			}
+			baseModel = baseComp.compiledModel().orElseThrow();
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		Map<String, Object> baseFeel = baselineInputs == null
+				? Map.of()
+				: (Map<String, Object>) DmnValueCodec.decode(baselineInputs, "$.baselineInputs");
+		Map<String, Object> candFeel = candidateInputs == null
+				? baseFeel
+				: (Map<String, Object>) DmnValueCodec.decode(candidateInputs, "$.candidateInputs");
+
+		DmnNamedTracedResult baseRes;
+		DmnNamedTracedResult candRes;
+		try {
+			baseRes = baseModel.evaluateWithTrace(baseFeel);
+			candRes = candModel.evaluateWithTrace(candFeel);
+		} catch (RuntimeException ex) {
+			return Map.of("ok", false, "error",
+					ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+		}
+
+		Set<String> allDecisions = new LinkedHashSet<>();
+		allDecisions.addAll(baseModel.decisionSlots().keySet());
+		allDecisions.addAll(candModel.decisionSlots().keySet());
+
+		List<Map<String, Object>> deltas = new ArrayList<>();
+		for (String dec : allDecisions) {
+			Object bv = baseRes.outputs().get(dec);
+			Object cv = candRes.outputs().get(dec);
+			boolean outChanged = !DmnPolicyDiff.feelEquals(bv, cv);
+			List<Integer> bSel = baseRes.decision(dec).map(DmnNamedDecisionTrace::selectedRuleIds).orElse(List.of());
+			List<Integer> cSel = candRes.decision(dec).map(DmnNamedDecisionTrace::selectedRuleIds).orElse(List.of());
+			boolean traceChanged = !bSel.equals(cSel);
+			Map<String, Object> dm = new LinkedHashMap<>();
+			dm.put("decision", dec);
+			dm.put("baselineValue", DmnValueCodec.toExactJsonObject(bv));
+			dm.put("candidateValue", DmnValueCodec.toExactJsonObject(cv));
+			dm.put("outputChanged", outChanged);
+			dm.put("traceChanged", traceChanged);
+			dm.put("baselineSelectedRules", bSel);
+			dm.put("candidateSelectedRules", cSel);
+			deltas.add(dm);
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("mode",
+				(baselineSourceText != null && !baselineSourceText.isBlank())
+						? "threshold_diff"
+						: "duplicate_and_compare");
+		out.put("deltas", deltas);
+		return out;
+	}
+
+	private List<Map<String, Object>> deriveRequiredInputs(String uri, String decisionName, BooleanSupplier cancelled) {
+		Optional<DrgGraph> graphOpt = drgGraph(uri, cancelled);
+		if (graphOpt.isEmpty()) {
+			return List.of();
+		}
+		DrgGraph graph = graphOpt.get();
+		Map<String, DrgNode> byId = new LinkedHashMap<>();
+		for (DrgNode n : graph.nodes()) {
+			byId.put(n.id(), n);
+		}
+		Set<String> reachableInputIds = new LinkedHashSet<>();
+		if (decisionName != null && !decisionName.isBlank()) {
+			String startId = null;
+			for (DrgNode n : graph.nodes()) {
+				if ("decision".equals(n.kind()) && decisionName.equals(n.name())) {
+					startId = n.id();
+					break;
+				}
+			}
+			if (startId != null) {
+				Deque<String> queue = new ArrayDeque<>();
+				Set<String> visited = new HashSet<>();
+				queue.add(startId);
+				visited.add(startId);
+				while (!queue.isEmpty()) {
+					String cur = queue.poll();
+					DrgNode node = byId.get(cur);
+					if (node != null && ("input".equals(node.kind()) || "imported_input".equals(node.kind()))) {
+						reachableInputIds.add(node.id());
+					}
+					for (DrgEdge e : graph.edges()) {
+						if (cur.equals(e.to()) && visited.add(e.from())) {
+							queue.add(e.from());
+						}
+					}
+				}
+			}
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		for (DrgNode n : graph.nodes()) {
+			boolean isInput = "input".equals(n.kind()) || "imported_input".equals(n.kind());
+			if (isInput && (reachableInputIds.isEmpty() || reachableInputIds.contains(n.id()))) {
+				Map<String, Object> m = new LinkedHashMap<>();
+				m.put("name", n.name());
+				m.put("typeRef", n.typeRef() == null ? "Any" : n.typeRef());
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	private static List<Map<String, Object>> summarizeNullOrigins(DmnNamedTracedResult traced,
+			Map<String, Object> inputs, List<Map<String, Object>> requiredInputs) {
+		List<Map<String, Object>> origins = new ArrayList<>();
+		Map<String, Object> outputsByName = traced.outputs();
+		for (DmnNamedDecisionTrace dt : traced.decisions()) {
+			if (dt.result() != null) {
+				continue;
+			}
+			String reason;
+			String detail;
+			String missingInput = null;
+			String explicitNullInput = null;
+			for (Map<String, Object> req : requiredInputs) {
+				String reqName = String.valueOf(req.get("name"));
+				if (!inputs.containsKey(reqName)) {
+					missingInput = reqName;
+					break;
+				}
+				if (inputs.get(reqName) == null) {
+					explicitNullInput = reqName;
+				}
+			}
+			String nullDep = null;
+			for (String dep : dt.evaluatedDependencies()) {
+				if (outputsByName.containsKey(dep) && outputsByName.get(dep) == null) {
+					nullDep = dep;
+					break;
+				}
+			}
+			if (dt.hitPolicy().isPresent() && dt.matchedRuleIds().isEmpty()) {
+				reason = "NO_MATCH_WITHOUT_DEFAULT";
+				detail = "Decision table '" + dt.decisionName()
+						+ "' matched 0 rules and has no non-null default output.";
+			} else if (nullDep != null) {
+				reason = "PROPAGATED_NULL";
+				detail = "Upstream dependency '" + nullDep + "' evaluated to null.";
+			} else if (explicitNullInput != null) {
+				reason = "EXPLICIT_NULL_INPUT";
+				detail = "Input '" + explicitNullInput + "' was explicitly provided as null.";
+			} else if (missingInput != null) {
+				reason = "MISSING_INPUT";
+				detail = "Required input '" + missingInput + "' was not supplied.";
+			} else {
+				reason = "FEEL_NULL_RESULT";
+				detail = "FEEL expression for '" + dt.decisionName() + "' evaluated to null.";
+			}
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("decision", dt.decisionName());
+			m.put("reason", reason);
+			m.put("detail", detail);
+			origins.add(m);
+		}
+		return origins;
 	}
 
 	private DmnModelResolver resolverFor(String uri) {

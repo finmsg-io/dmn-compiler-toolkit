@@ -230,6 +230,8 @@ export default defineConfig({
             { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
             { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
             { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },
+            { label: 'Codex Plain-MCP Setup', slug: 'guides/codex-mcp-setup' },
+            { label: 'Decision DevX Contracts (v1)', slug: 'specs/decision-devx-contracts-v1' },
           ],
         },
         {

@@ -1,6 +1,6 @@
 # MCP Server & DMN Workbench App — Step-by-Step Tutorial
 
-The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context Protocol (MCP)** stdio server inside `dmn-lsp-*-server.jar` (`--mcp`), complete with 11 compiler-backed tools, workspace resources, authoring prompts, and an interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
+The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context Protocol (MCP)** stdio server inside `dmn-lsp-*-server.jar` (`--mcp`), complete with 12 compiler-backed tools, workspace resources, authoring prompts, and an interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
 
 ---
 
@@ -13,7 +13,7 @@ The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context 
   mvn -pl dmn-lsp -am package -DskipTests
   ```
 
-  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.5.1-server.jar`.
+  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.6.0-server.jar`.
 
 ---
 
@@ -54,7 +54,7 @@ Antigravity automatically discovers plugins placed under `~/.gemini/config/plugi
          "command": "java",
          "args": [
            "-jar",
-           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.5.1-server.jar",
+           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.6.0-server.jar",
            "--mcp",
            "--workspace",
            "C:/00-finmsg.io/dmn-compiler-toolkit"
@@ -78,7 +78,7 @@ Add the same stdio command to your client's `mcpServers` JSON configuration:
       "command": "java",
       "args": [
         "-jar",
-        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.1-server.jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.6.0-server.jar",
         "--mcp",
         "--workspace",
         "/ABSOLUTE/PATH/TO/YOUR/DMN/WORKSPACE"
@@ -87,6 +87,10 @@ Add the same stdio command to your client's `mcpServers` JSON configuration:
   }
 }
 ```
+
+### Option C: Codex (Plain-MCP Setup)
+
+For Codex stdio MCP configuration, `fixture/v1` policy-diff verification, and the model-patch vs. expectation-update review guardrail, see the [Codex Plain-MCP Setup & Smoke Workflow](codex-mcp-setup.md).
 
 ---
 
