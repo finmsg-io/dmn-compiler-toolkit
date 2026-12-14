@@ -156,7 +156,7 @@ Downstream Spring Boot, Quarkus, Micronaut, or plain Java applications that depe
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-runtime</artifactId>
-    <version>1.5.1</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 

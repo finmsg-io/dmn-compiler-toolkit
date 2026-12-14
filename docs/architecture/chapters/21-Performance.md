@@ -467,7 +467,7 @@ Redundant identical subexpressions within a decision scope are computed once:
 
 Before:
 
-```text
+```feel
 customer.age > 18
 ...
 customer.age > 18
@@ -475,8 +475,8 @@ customer.age > 18
 
 After:
 
-```text
-isAdult = customer.age > 18
+```java
+boolean isAdult = customer.age() > 18;
 // Reuse isAdult across all downstream rules
 ```
 

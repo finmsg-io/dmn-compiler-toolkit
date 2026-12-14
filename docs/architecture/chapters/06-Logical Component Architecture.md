@@ -97,15 +97,11 @@ Read and write DMN XML documents.
 
 ### Input
 
-```text
-DMN XML
-```
+DMN XML (`*.dmn`)
 
 ### Output
 
-```text
-Semantic Model
-```
+Semantic Model (`Definitions`)
 
 ------------------------------------------------------------------------
 
@@ -140,8 +136,8 @@ Convert FEEL source code into an Abstract Syntax Tree.
 
 ### Input
 
-```text
-"a+b*c"
+```feel
+a + b * c
 ```
 
 ### Output

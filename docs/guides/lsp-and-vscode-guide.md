@@ -30,15 +30,24 @@ flowchart LR
 
 ```bash
 # 1. Build the shaded dmn-lsp server JAR
-mvn -pl dmn-lsp -am package -DskipTests
+mvn -pl dmn-lsp -am -DskipTests package
 
-# 2. Build the VS Code extension
+# 2. Bundle the shaded server JAR into the extension
+mkdir -p editors/vscode/server
+rm -f editors/vscode/server/dmn-lsp-*.jar
+cp dmn-lsp/target/dmn-lsp-*-server.jar editors/vscode/server/
+
+# 3. Build the VS Code extension
 cd editors/vscode
-npm install
+npm ci
 npm run compile
+
+# 4. (Optional) Package and install as a .vsix
+npx --yes @vscode/vsce package
+code --install-extension dmn-decision-dsl-*.vsix --force
 ```
 
-Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), or package a `.vsix` with `npx vsce package` and install it via `code --install-extension *.vsix`.
+Alternatively, run the one-command installer script (`./scripts/install-vscode-plugin.sh` on Linux/macOS or `.\scripts\install-vscode-plugin.ps1` on Windows), or open `editors/vscode` in VS Code and press **F5** (Extension Development Host).
 
 ### Configuration Settings
 

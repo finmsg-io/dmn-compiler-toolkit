@@ -188,9 +188,7 @@ Generated class:
 
 ```java
 public final class TrafficViolationDecision {
-    public Result evaluate(
-        Input input
-    ) {
+    public Result evaluate(Input input) {
         // ...
     }
 }
@@ -205,13 +203,8 @@ The generated API should be simple.
 Example:
 
 ```java
-TrafficViolationDecision decision =
-    new TrafficViolationDecision();
-
-Penalty result =
-    decision.evaluate(
-        input
-    );
+TrafficViolationDecision decision = new TrafficViolationDecision();
+Penalty result = decision.evaluate(input);
 ```
 
 No runtime framework required.
@@ -445,9 +438,7 @@ Extension point:
 
 ```java
 public interface DmnFunction {
-    Object invoke(
-        Object[] args
-    );
+    Object invoke(Object[] args);
 }
 ```
 
@@ -455,11 +446,7 @@ public interface DmnFunction {
 Generated code:
 
 ```java
-functions.substring(
-    name,
-    1,
-    3
-);
+functions.substring(name, 1, 3);
 ```
 
 ------------------------------------------------------------------------
@@ -471,8 +458,7 @@ Generated code should use domain exceptions.
 Example:
 
 ```java
-public class DecisionExecutionException
-extends RuntimeException {
+public class DecisionExecutionException extends RuntimeException {
 }
 ```
 
@@ -480,9 +466,7 @@ extends RuntimeException {
 Example:
 
 ```java
-throw new DecisionExecutionException(
-    "Invalid input"
-);
+throw new DecisionExecutionException("Invalid input");
 ```
 
 ------------------------------------------------------------------------
@@ -502,9 +486,7 @@ target/generated-sources/dmn/
 Maven integration:
 
 ```xml
-<generatedSources>
-    target/generated-sources/dmn
-</generatedSources>
+<generatedSources>target/generated-sources/dmn</generatedSources>
 ```
 
 ------------------------------------------------------------------------
@@ -515,12 +497,8 @@ The compiler can expose:
 
 ```xml
 <plugin>
-    <groupId>
-        io.finmsg.dmn
-    </groupId>
-    <artifactId>
-        dmn-maven-plugin
-    </artifactId>
+    <groupId>io.finmsg.dmn</groupId>
+    <artifactId>dmn-maven-plugin</artifactId>
 </plugin>
 ```
 
@@ -588,17 +566,7 @@ flowchart TD
 
 ### Golden Source Tests
 
-Input:
-
-```text
-Runtime IR
-```
-
-Expected:
-
-```java
-Generated Java
-```
+Input: `Runtime IR` -> Expected: `Generated Java` source snapshot.
 
 ------------------------------------------------------------------------
 ### Compilation Tests
@@ -764,9 +732,7 @@ Generated Java:
 
 ```java
 public final class DeterminePenalty {
-    public Penalty evaluate(
-        TrafficInput input
-    ) {
+    public Penalty evaluate(TrafficInput input) {
         if (input.speed() > 100) {
             return Penalty.HIGH;
         }

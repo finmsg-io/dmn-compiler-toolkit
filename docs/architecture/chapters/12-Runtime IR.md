@@ -127,17 +127,17 @@ Example:
 Forbidden:
 
 ```java
-RuntimeExpression {
-    String feelExpression;
+class RuntimeExpression {
+    String feelExpression; // forbidden: carries unparsed FEEL source
 }
 ```
 
 Correct:
 
 ```java
-RuntimeExpression {
-    opcode;
-    operands;
+class RuntimeExpression {
+    Opcode opcode;
+    int[] operands;
 }
 ```
 
@@ -649,17 +649,12 @@ Runtime IR:
 A simple interpreter:
 
 ```java
-while(true){
-    Instruction instruction =
-        code[ip++];
+while (true) {
+    Instruction instruction = code[ip++];
 
-    switch(instruction.opcode()){
+    switch (instruction.opcode()) {
         case LOAD_CONSTANT:
-            stack.push(
-              constants.get(
-                instruction.argument()
-              )
-            );
+            stack.push(constants.get(instruction.argument()));
             break;
 
         case ADD:
@@ -744,8 +739,8 @@ Runtime IR becomes:
 ### 12.19.1 Java
 
 ```java
-if(speed > 100){
- return HIGH;
+if (speed > 100) {
+    return HIGH;
 }
 ```
 
@@ -775,14 +770,14 @@ if speed > 100 {
 
 Runtime IR avoids:
 
-  Traditional Engine   Runtime IR
-  -------------------- -----------------
-  XML parsing          none
-  FEEL parsing         none
-  reflection           none
-  string lookup        integer IDs
-  dynamic dispatch     opcode dispatch
-  object graphs        compact arrays
+| Traditional Engine | Runtime IR |
+| :--- | :--- |
+| XML parsing | none |
+| FEEL parsing | none |
+| reflection | none |
+| string lookup | integer IDs |
+| dynamic dispatch | opcode dispatch |
+| object graphs | compact arrays |
 
 ------------------------------------------------------------------------
 

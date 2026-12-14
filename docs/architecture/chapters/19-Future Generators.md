@@ -327,7 +327,7 @@ flowchart TD
 Generated example:
 DMN Decision:
 
-```text
+```feel
 if speed > 100
 then "HIGH"
 else "LOW"
@@ -431,7 +431,7 @@ COMPARE_GT
 
 LLVM IR:
 
-```text
+```llvm
 define i32 @evaluate_penalty(i32 %speed) {
 entry:
   %cmp = icmp sgt i32 %speed, 100

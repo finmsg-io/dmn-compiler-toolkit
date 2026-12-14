@@ -13,19 +13,17 @@
 <a id="contents-section-1"></a>
 ## 20.1 Current test layers
 
-```text
 1. FEEL grammar conformance tests
-2. FeelParserFacade tests
-3. FeelAstBuilder structure tests
-4. DmnFeelParser traversal and idempotency tests
-5. model-aware multi-error diagnostic tests
+2. `FeelParserFacade` tests
+3. `FeelAstBuilder` structure tests
+4. `DmnFeelParser` traversal and idempotency tests
+5. Model-aware multi-error diagnostic tests
 6. XML semantic round-trip tests
 7. XML multi-version, namespace, malformed-input, DTD/XXE, and depth-limit tests
 8. Traffic Violation XML-to-FEEL integration test
-9. semantic-analysis unit and cross-model tests
+9. Semantic-analysis unit and cross-model tests
 10. Traffic Violation full frontend-to-semantic-analysis test
-11. structural Runtime IR lowering tests
-```
+11. Structural Runtime IR lowering tests
 
 <a id="contents-section-2"></a>
 ## 20.2 Traffic Violation pipeline

@@ -14,14 +14,14 @@ Add the toolkit core and runtime dependencies to your `pom.xml`:
     <dependency>
         <groupId>io.finmsg.dmn</groupId>
         <artifactId>dmn-runtime</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.6.0</version>
     </dependency>
 
     <!-- Optional: Toolkit Compiler (for compiling DMN XML to Java or IR) -->
     <dependency>
         <groupId>io.finmsg.dmn</groupId>
         <artifactId>dmn-compiler</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.6.0</version>
         <scope>test</scope> <!-- Or compile-time build step -->
     </dependency>
 </dependencies>
