@@ -27,6 +27,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - **Replay Bundle, PR Review Card & CI Gates (`R16-18`):** Added `DmnPrReviewCard` (`dmnc diff --format pr-md`), `DmnEvidenceReport` (`--evidence .dmn-evidence.json`), `DmnReplayBundle` (`--bundle-out`), and `--fail-on-output-change` / `--fail-on-trace-change` CI regression gates.
   - **Session Recovery, Payload Sanitizer & Searchable Navigation (`R16-19`):** Added `DmnPayloadSanitizer` (`dmnc sanitize` redacting PII and flagging float-precision risks into `fixture/v1`), VS Code `workspaceState` session restore, redacted case export, and `dmn.searchDecisionSymbols`.
   - **Targeted Synthesis & Hit-Policy Overlap Explainer (`R16-20`):** Added `DmnTargetedSynthesizer` (honest `RUNTIME_CONFIRMED` / `NOT_FOUND_WITHIN_BUDGET` / `UNSUPPORTED_TARGET` status + `FIRST` vs. `UNIQUE` overlap explainer) and `dmn/synthesizeTarget` / `dmn/explainOverlaps` LSP & VS Code commands.
+- **Unified Decision DevX `P2` Extension (`R16-21`..`R16-22`):**
+  - **Onboarding & LSP Authoring (`R16-21`):** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), plus LSP and VS Code `signatureHelp`, `references`, cross-overlay safe `rename`, and diagnostic `codeAction` quick fixes.
+  - **Watch, Affected Tests, Linting & Build Profiles (`R16-22`):** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` findings from `HEURISTIC` recommendations), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 digest), and `dmnc watch`.
 
 ### Changed
 

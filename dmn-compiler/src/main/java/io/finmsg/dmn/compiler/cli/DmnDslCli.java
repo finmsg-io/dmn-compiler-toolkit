@@ -6,13 +6,17 @@ import io.finmsg.dmn.compiler.diff.SimpleJsonParser;
 import io.finmsg.dmn.compiler.dmnir.DmnIrProductionException;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnAffectedTestSelector;
+import io.finmsg.dmn.compiler.fixture.DmnBuildProfile;
 import io.finmsg.dmn.compiler.fixture.DmnEvidenceReport;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
+import io.finmsg.dmn.compiler.fixture.DmnModelLinter;
 import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
 import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
 import io.finmsg.dmn.compiler.fixture.DmnPrReviewCard;
+import io.finmsg.dmn.compiler.fixture.DmnProjectScaffolder;
 import io.finmsg.dmn.compiler.fixture.DmnReplayBundle;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
@@ -165,6 +169,11 @@ public final class DmnDslCli {
 				case "eval" -> runEval(cleanArgs, json, importPath);
 				case "diff" -> runDiff(cleanArgs, json, prMd, importPath);
 				case "sanitize" -> runSanitize(cleanArgs, json, importPath);
+				case "init" -> runInit(cleanArgs, json);
+				case "doctor" -> runDoctor(cleanArgs, json);
+				case "lint" -> runLint(cleanArgs, json);
+				case "build" -> runBuild(cleanArgs, json);
+				case "watch" -> runWatch(cleanArgs, json, importPath);
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
 				default -> {
@@ -306,13 +315,50 @@ public final class DmnDslCli {
 	}
 
 	private int runTest(String[] args, boolean json, Path importPath) throws Exception {
-		if (args.length != 2) {
-			return usageError("test", json, "Usage: test <file.decision> [-I <dir>] [--format text|json]");
+		Path file = null;
+		Set<String> affectedDecisions = new LinkedHashSet<>();
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--affected") && i + 1 < args.length) {
+				for (String part : args[++i].split(",")) {
+					if (!part.isBlank()) {
+						affectedDecisions.add(part.trim());
+					}
+				}
+			} else if (a.startsWith("--affected=")) {
+				for (String part : a.substring("--affected=".length()).split(",")) {
+					if (!part.isBlank()) {
+						affectedDecisions.add(part.trim());
+					}
+				}
+			} else if (file == null && !a.startsWith("-")) {
+				file = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("test", json,
+						"Usage: test <file.decision> [--affected <dec1,dec2>] [-I <dir>] [--format text|json]");
+			}
 		}
-		Path file = Path.of(args[1]).toAbsolutePath().normalize();
+		if (file == null) {
+			return usageError("test", json,
+					"Usage: test <file.decision> [--affected <dec1,dec2>] [-I <dir>] [--format text|json]");
+		}
+		DmnAffectedTestSelector.Selection selection = null;
+		if (!affectedDecisions.isEmpty()) {
+			selection = DmnAffectedTestSelector.select(Files.readString(file, StandardCharsets.UTF_8),
+					affectedDecisions);
+		}
 		DmnSource src = readSource(file);
 		DmnModelResolver resolver = resolverFor(file, importPath);
-		DmnDslTestRunner.TestReport report = new DmnDslTestRunner().run(src, resolver);
+		DmnDslTestRunner.TestReport fullReport = new DmnDslTestRunner().run(src, resolver);
+		DmnDslTestRunner.TestReport report = fullReport;
+		if (selection != null && !selection.fallbackToFullRun()) {
+			Set<String> keep = new HashSet<>(selection.selectedTestNames());
+			List<DmnDslTestRunner.CaseResult> filtered = fullReport.results().stream()
+					.filter(r -> keep.contains(r.testName())).toList();
+			int passed = (int) filtered.stream().filter(DmnDslTestRunner.CaseResult::passed).count();
+			int failed = filtered.size() - passed;
+			report = new DmnDslTestRunner.TestReport(filtered.size(), passed, failed, filtered);
+		}
 		if (json) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"command\":\"test\",\"ok\":").append(report.allPassed()).append(",\"exitCode\":")
@@ -1170,6 +1216,176 @@ public final class DmnDslCli {
 			}
 		}
 		return EXIT_OK;
+	}
+
+	private int runInit(String[] args, boolean json) throws Exception {
+		Path targetDir = null;
+		String name = "DecisionPolicy";
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--name") && i + 1 < args.length) {
+				name = args[++i];
+			} else if (a.startsWith("--name=")) {
+				name = a.substring("--name=".length());
+			} else if (targetDir == null && !a.startsWith("-")) {
+				targetDir = Path.of(a);
+			} else {
+				return usageError("init", json, "Usage: dmnc init <dir> [--name <project>]");
+			}
+		}
+		if (targetDir == null) {
+			return usageError("init", json, "Usage: dmnc init <dir> [--name <project>]");
+		}
+		DmnProjectScaffolder.InitResult res = DmnProjectScaffolder.init(targetDir, name);
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"init\",\"ok\":true,\"exitCode\":0,\"rootDir\":")
+					.append(jsonStr(res.rootDir().toString())).append(",\"createdFiles\":");
+			appendJsonValue(sb, res.createdFiles());
+			sb.append('}');
+			out.println(sb);
+		} else {
+			out.println("Initialized DMN project in " + res.rootDir() + " (" + res.createdFiles().size() + " file(s))");
+		}
+		return EXIT_OK;
+	}
+
+	private int runDoctor(String[] args, boolean json) {
+		Path dir = args.length >= 2 ? Path.of(args[1]) : Path.of(".");
+		DmnProjectScaffolder.DoctorReport rep = DmnProjectScaffolder.doctor(dir);
+		int code = rep.ok() ? EXIT_OK : EXIT_FAILURE;
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"doctor\",\"ok\":").append(rep.ok()).append(",\"exitCode\":").append(code)
+					.append(",\"cliVersion\":").append(jsonStr(rep.cliVersion())).append(",\"javaVersion\":")
+					.append(jsonStr(rep.javaVersion())).append(",\"checks\":[");
+			for (int i = 0; i < rep.checks().size(); i++) {
+				if (i > 0) {
+					sb.append(',');
+				}
+				var c = rep.checks().get(i);
+				sb.append("{\"name\":").append(jsonStr(c.name())).append(",\"ok\":").append(c.ok())
+						.append(",\"detail\":").append(jsonStr(c.detail())).append('}');
+			}
+			sb.append("]}");
+			out.println(sb);
+		} else {
+			out.println("dmnc doctor (" + (rep.ok() ? "OK" : "ISSUES FOUND") + "):");
+			for (var c : rep.checks()) {
+				out.println("  [" + (c.ok() ? "OK" : "FAIL") + "] " + c.name() + ": " + c.detail());
+			}
+		}
+		return code;
+	}
+
+	private int runLint(String[] args, boolean json) throws Exception {
+		if (args.length != 2) {
+			return usageError("lint", json, "Usage: dmnc lint <file.decision> [--format text|json]");
+		}
+		Path file = Path.of(args[1]).toAbsolutePath().normalize();
+		DmnModelLinter.LintReport rep = DmnModelLinter.lintDsl(Files.readString(file, StandardCharsets.UTF_8));
+		int code = rep.cleanOfProvenFindings() ? EXIT_OK : EXIT_FAILURE;
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"lint\",\"ok\":").append(rep.cleanOfProvenFindings()).append(",\"exitCode\":")
+					.append(code).append(",\"provenCount\":").append(rep.provenCount()).append(",\"heuristicCount\":")
+					.append(rep.heuristicCount()).append(",\"findings\":[");
+			for (int i = 0; i < rep.findings().size(); i++) {
+				if (i > 0) {
+					sb.append(',');
+				}
+				var f = rep.findings().get(i);
+				sb.append("{\"code\":").append(jsonStr(f.code())).append(",\"category\":")
+						.append(jsonStr(f.category().name())).append(",\"line\":").append(f.line1())
+						.append(",\"decision\":").append(jsonStr(f.decisionName())).append(",\"message\":")
+						.append(jsonStr(f.message())).append(",\"suggestion\":").append(jsonStr(f.suggestion()))
+						.append('}');
+			}
+			sb.append("]}");
+			out.println(sb);
+		} else {
+			out.println("Lint " + file.getFileName() + ": proven=" + rep.provenCount() + ", heuristic="
+					+ rep.heuristicCount());
+			for (var f : rep.findings()) {
+				out.println("  [" + f.category() + ":" + f.code() + "] line " + f.line1() + " (" + f.decisionName()
+						+ "): " + f.message());
+			}
+		}
+		return code;
+	}
+
+	private int runBuild(String[] args, boolean json) throws Exception {
+		Path profile = Path.of("dmn-build.json");
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--profile") && i + 1 < args.length) {
+				profile = Path.of(args[++i]);
+			} else if (a.startsWith("--profile=")) {
+				profile = Path.of(a.substring("--profile=".length()));
+			} else {
+				return usageError("build", json, "Usage: dmnc build [--profile <dmn-build.json>] [--format text|json]");
+			}
+		}
+		DmnBuildProfile.BuildResult res = DmnBuildProfile.execute(profile.toAbsolutePath().normalize());
+		int code = res.ok() ? EXIT_OK : EXIT_COMPILE_ERROR;
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"build\",\"ok\":").append(res.ok()).append(",\"exitCode\":").append(code)
+					.append(",\"target\":").append(jsonStr(res.target())).append(",\"outputPath\":")
+					.append(jsonStr(res.outputPath().toString())).append(",\"copyableCli\":")
+					.append(jsonStr(res.copyableCliCommand()));
+			if (res.sha256() != null) {
+				sb.append(",\"sha256\":").append(jsonStr(res.sha256())).append(",\"bytes\":").append(res.bytes());
+			}
+			if (res.error() != null) {
+				sb.append(",\"error\":").append(jsonStr(res.error()));
+			}
+			sb.append('}');
+			out.println(sb);
+		} else if (res.ok()) {
+			out.println("Built " + res.target() + " -> " + res.outputPath() + " (" + res.bytes() + " bytes, "
+					+ res.sha256() + ")");
+		} else {
+			err.println("Build failed: " + res.error());
+		}
+		return code;
+	}
+
+	private int runWatch(String[] args, boolean json, Path importPath) throws Exception {
+		Path file = null;
+		boolean once = false;
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--once")) {
+				once = true;
+			} else if (file == null && !a.startsWith("-")) {
+				file = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("watch", json, "Usage: dmnc watch <file.decision> [--once] [--format text|json]");
+			}
+		}
+		if (file == null) {
+			return usageError("watch", json, "Usage: dmnc watch <file.decision> [--once] [--format text|json]");
+		}
+		String lastDigest = null;
+		while (true) {
+			String content = Files.readString(file, StandardCharsets.UTF_8);
+			String digest = DmnPrReviewCard.sha256Hex(content);
+			if (!digest.equals(lastDigest)) {
+				lastDigest = digest;
+				int checkRc = runCheck(new String[]{"check", file.toString()}, json, importPath);
+				int testRc = checkRc == EXIT_OK
+						? runTest(new String[]{"test", file.toString()}, json, importPath)
+						: checkRc;
+				if (once) {
+					return testRc;
+				}
+			}
+			if (once) {
+				return EXIT_OK;
+			}
+			Thread.sleep(500L);
+		}
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {

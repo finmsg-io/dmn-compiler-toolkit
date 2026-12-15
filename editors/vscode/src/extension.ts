@@ -415,6 +415,112 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         );
       }
     }),
+    vscode.languages.registerSignatureHelpProvider(
+      "decision",
+      {
+        async provideSignatureHelp(doc, pos, token) {
+          const res = await client?.request(
+            "textDocument/signatureHelp",
+            { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } },
+            token
+          );
+          if (!res || !Array.isArray(res.signatures) || res.signatures.length === 0) {
+            return undefined;
+          }
+          const help = new vscode.SignatureHelp();
+          help.activeSignature = Number(res.activeSignature || 0);
+          help.activeParameter = Number(res.activeParameter || 0);
+          help.signatures = res.signatures.map((s: any) => {
+            const info = new vscode.SignatureInformation(String(s.label || ""));
+            info.parameters = (s.parameters || []).map((p: any) => new vscode.ParameterInformation(String(p.label || "")));
+            return info;
+          });
+          return help;
+        }
+      },
+      "(",
+      ","
+    ),
+    vscode.languages.registerReferenceProvider("decision", {
+      async provideReferences(doc, pos, _ctx, token) {
+        const res = await client?.request(
+          "textDocument/references",
+          { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } },
+          token
+        );
+        return (res || []).map(
+          (loc: any) =>
+            new vscode.Location(
+              vscode.Uri.parse(loc.uri),
+              new vscode.Range(loc.range.start.line, loc.range.start.character, loc.range.end.line, loc.range.end.character)
+            )
+        );
+      }
+    }),
+    vscode.languages.registerRenameProvider("decision", {
+      async provideRenameEdits(doc, pos, newName, token) {
+        const res = await client?.request(
+          "textDocument/rename",
+          {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: pos.line, character: pos.character },
+            newName
+          },
+          token
+        );
+        if (!res?.changes) {
+          return undefined;
+        }
+        const edit = new vscode.WorkspaceEdit();
+        for (const [uriStr, textEdits] of Object.entries<any[]>(res.changes)) {
+          const uri = vscode.Uri.parse(uriStr);
+          for (const te of textEdits || []) {
+            edit.replace(
+              uri,
+              new vscode.Range(te.range.start.line, te.range.start.character, te.range.end.line, te.range.end.character),
+              String(te.newText ?? "")
+            );
+          }
+        }
+        return edit;
+      }
+    }),
+    vscode.languages.registerCodeActionsProvider("decision", {
+      async provideCodeActions(doc, _range, ctx, token) {
+        const diags = ctx.diagnostics.map((d) => ({
+          code: typeof d.code === "object" ? String(d.code.value) : String(d.code ?? ""),
+          message: d.message
+        }));
+        const res = await client?.request(
+          "textDocument/codeAction",
+          { textDocument: { uri: doc.uri.toString() }, context: { diagnostics: diags } },
+          token
+        );
+        return (res || []).map((a: any) => {
+          const act = new vscode.CodeAction(String(a.title || "Quick Fix"), vscode.CodeActionKind.QuickFix);
+          if (a.edit?.changes) {
+            const wsEdit = new vscode.WorkspaceEdit();
+            for (const [uriStr, textEdits] of Object.entries<any[]>(a.edit.changes)) {
+              const uri = vscode.Uri.parse(uriStr);
+              for (const te of textEdits || []) {
+                wsEdit.replace(
+                  uri,
+                  new vscode.Range(
+                    te.range.start.line,
+                    te.range.start.character,
+                    te.range.end.line,
+                    te.range.end.character
+                  ),
+                  String(te.newText ?? "")
+                );
+              }
+            }
+            act.edit = wsEdit;
+          }
+          return act;
+        });
+      }
+    }),
     vscode.languages.registerDocumentFormattingEditProvider("decision", {
       async provideDocumentFormattingEdits(doc, _opts, token) {
         const edits = await client?.request(

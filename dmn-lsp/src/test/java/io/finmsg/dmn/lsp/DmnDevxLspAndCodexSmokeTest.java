@@ -224,4 +224,52 @@ class DmnDevxLspAndCodexSmokeTest {
 		assertEquals(Boolean.TRUE, synth.get("ok"));
 		assertEquals("RUNTIME_CONFIRMED", synth.get("status"));
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void p2LspAuthoringSignatureHelpReferencesRenameAndCodeActionWorkAcrossOverlays() {
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		String libUri = "memory:/rates.decision";
+		ws.open(libUri, 1, """
+				model "Rates"
+				namespace "urn:p2:rates"
+
+				bkm CalcFee(amount: number, rate: number): number =
+				  amount * rate
+				""");
+		String mainUri = "memory:/main.decision";
+		ws.open(mainUri, 1, """
+				model "Main"
+				namespace "urn:p2:main"
+
+				input Amount: number
+				decision Fee: number
+				  requires Amount
+				  = CalcFee(Amount, 0.05)
+				""");
+
+		// 1. signatureHelp on CalcFee(Amount, |
+		Map<String, Object> sig = ws.signatureHelp(mainUri, 6, 20, () -> false);
+		assertNotNull(sig);
+		assertEquals(1, sig.get("activeParameter"));
+		List<Map<String, Object>> sigs = (List<Map<String, Object>>) sig.get("signatures");
+		assertTrue(
+				String.valueOf(sigs.getFirst().get("label")).contains("CalcFee(amount: number, rate: number): number"));
+
+		// 2. references across open overlays for CalcFee
+		List<Map<String, Object>> refs = ws.references(mainUri, 6, 6, () -> false);
+		assertEquals(2, refs.size());
+
+		// 3. rename CalcFee -> ComputeFee across both open documents
+		Map<String, Object> renameEdit = ws.rename(mainUri, 6, 6, "ComputeFee", () -> false);
+		assertNotNull(renameEdit);
+		Map<String, Object> changes = (Map<String, Object>) renameEdit.get("changes");
+		assertEquals(2, changes.size());
+
+		// 4. codeAction quick fix for DSL-UNKNOWN-REF
+		List<Map<String, Object>> actions = ws.codeActions(mainUri,
+				List.of(Map.of("code", "DSL-UNKNOWN-REF", "message", "Unknown reference 'Currency'")), () -> false);
+		assertEquals(1, actions.size());
+		assertTrue(String.valueOf(actions.getFirst().get("title")).contains("Currency"));
+	}
 }

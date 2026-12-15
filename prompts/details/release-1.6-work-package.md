@@ -24,6 +24,8 @@ Baseline: `v1.5.1` (`main` `34e1afb0`).
 | `R16-18` | High | Done | **IDEA-027 `P1` Replay bundle, PR review card (`--format pr-md`), `.dmn-evidence.json` & CI regression gates:** Added `DmnPrReviewCard`, `DmnEvidenceReport`, `DmnReplayBundle` (`createJson`/`verify`), and `dmnc diff --format pr-md --evidence <file> --bundle-out <file> --fail-on-output-change --fail-on-trace-change` |
 | `R16-19` | Medium | Done | **IDEA-027 `P1` Session recovery, payload sanitizer, searchable navigation & redacted export:** Added `DmnPayloadSanitizer` (PII redaction + >15-digit float-precision `$dmnType: decimal` protection + unknown-input filtering), `dmnc sanitize`, `dmn/sanitizePayload`, VS Code `workspaceState` session recovery, `dmn.searchDecisionSymbols`, and redacted report export |
 | `R16-20` | Medium | Done | **IDEA-027 `P1` Target-selected synthesis UX & hit-policy overlap explainer:** Added `DmnTargetedSynthesizer` (`RUNTIME_CONFIRMED` / `INFEASIBLE` / `UNSUPPORTED_TARGET` / `NOT_FOUND_WITHIN_BUDGET` + `FIRST` vs. `UNIQUE` overlap explainer), `dmn/synthesizeTarget`, `dmn/explainOverlaps`, and VS Code `dmn.explainOverlaps` |
+| `R16-21` | Medium | Done | **IDEA-027 `P2` `init`/`doctor`, signature help, references, safe rename & quick fixes:** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), LSP & VS Code `textDocument/signatureHelp`, `textDocument/references`, cross-overlay `textDocument/rename`, and `textDocument/codeAction` quick fixes (`DmnDevxP2CapabilitiesTest`, `DmnDevxLspAndCodexSmokeTest`, `tsc` clean) |
+| `R16-22` | Medium | Done | **IDEA-027 `P2` Watch mode, affected-test execution, model linting & build profiles:** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` vs. `HEURISTIC`), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 source digest), and `dmnc watch` (`DmnDevxP2CapabilitiesTest`) |
 
 ---
 
@@ -56,7 +58,7 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
 ## 2. Unified Decision DevX MVP (IDEA-027 `C0 + P0`, `R16-12`..`R16-15`)
 
 Primary persona: a developer modifying an existing decision policy and proving its impact.
-Scope extended to include **IDEA-027 `P1`** (`R16-16`–`R16-20`); `P2–P3` items remain explicitly deferred until `R16-12`–`R16-20` are implemented and piloted.
+Scope extended to include **IDEA-027 `P1 + P2`** (`R16-16`–`R16-22`); exploratory **`P3`** items (counterfactuals, advanced solvers, live step debugging) remain explicitly deferred.
 
 | Slice | Scope | Exit gate |
 | --- | --- | --- |
@@ -81,7 +83,16 @@ Builds directly on the ratified `C0 + P0` contracts (`fixture/v1`, `DmnValueCode
 
 ---
 
-## 4. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
+## 4. Unified Decision DevX `P2` Extension (IDEA-027 `P2`, `R16-21`..`R16-22`)
+
+| Slice | Scope | Exit gate |
+| --- | --- | --- |
+| **R16-21** (`P2` Onboarding & LSP authoring) | `dmnc init <dir>` (runnable starter project with pinned `1.6.0` manifest, fixture, and build profile), `dmnc doctor` (Java/CLI/LSP/workspace health diagnostics), plus LSP + VS Code `signatureHelp`, `references`, `rename` (unsaved cross-file aware), and diagnostic `codeAction` quick fixes | Cross-file edits validate unsaved changes; `init` creates a starter that passes `check`/`test`/`diff` in CI; `doctor` reports environment & version health cleanly |
+| **R16-22** (`P2` Watch, affected tests, lint & build profiles) | `DmnModelLinter` (`dmnc lint`, separating proven findings from heuristics), `DmnBuildProfile` (`dmnc build --profile`, preflight + compile + copyable CLI), `DmnAffectedTestSelector` (dependency-based test selection with conservative full-run fallback & digest cache), and `dmnc watch` | No stale result appears current; affected selection matches full-run failures; lint separates proof from heuristic; build profile preflights and compiles cleanly |
+
+---
+
+## 5. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
 
 - **Deferred until concrete external adopter pull:** KQL (`IDEA-012`), ONNX (`IDEA-018`), SHACL compiler (`IDEA-020`), repository split (`IDEA-017`, deferred by `ADR-0028`), Flow Level 2, and BPMN TCK.
 - **Bounded pilots only (require representative domain data & acceptance cases):** Policy Optimizer (`IDEA-002`), Payment Optimization (`IDEA-013`), and Sanctions Triage (`IDEA-019`).

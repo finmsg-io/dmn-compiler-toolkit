@@ -99,6 +99,10 @@ public final class DmnLspServer {
 			case "textDocument/definition" -> handleDefinition(id, params);
 			case "textDocument/documentSymbol" -> handleDocumentSymbol(id, params);
 			case "textDocument/codeLens" -> handleCodeLens(id, params);
+			case "textDocument/signatureHelp" -> handleSignatureHelp(id, params);
+			case "textDocument/references" -> handleReferences(id, params);
+			case "textDocument/rename" -> handleRename(id, params);
+			case "textDocument/codeAction" -> handleCodeAction(id, params);
 			case "dmn/drgGraph" -> handleDrgGraph(id, params);
 			case "dmn/evaluateDecision" -> handleEvaluateDecision(id, params);
 			case "dmn/compareScenario" -> handleCompareScenario(id, params);
@@ -499,6 +503,56 @@ public final class DmnLspServer {
 	}
 
 	@SuppressWarnings("unchecked")
+	private void handleSignatureHelp(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		if (uri == null || pos == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.signatureHelp(uri, line, ch, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleReferences(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		if (uri == null || pos == null) {
+			sendResult(id, List.of());
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.references(uri, line, ch, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleRename(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		String newName = params != null && params.get("newName") instanceof String s ? s : null;
+		if (uri == null || pos == null || newName == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.rename(uri, line, ch, newName, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCodeAction(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> ctx = params == null ? null : (Map<String, Object>) params.get("context");
+		List<Map<String, Object>> diags = ctx != null && ctx.get("diagnostics") instanceof List<?> list
+				? (List<Map<String, Object>>) list
+				: List.of();
+		sendResult(id, uri == null ? List.of() : workspace.codeActions(uri, diags, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
 	private void handleExecuteCommand(Object id, Map<String, Object> params) throws IOException {
 		if (params == null) {
 			sendError(id, -32602, "Missing params");
@@ -655,6 +709,10 @@ public final class DmnLspServer {
 		capabilities.put("definitionProvider", true);
 		capabilities.put("documentSymbolProvider", true);
 		capabilities.put("codeLensProvider", Map.of("resolveProvider", false));
+		capabilities.put("signatureHelpProvider", Map.of("triggerCharacters", List.of("(", ",")));
+		capabilities.put("referencesProvider", true);
+		capabilities.put("renameProvider", true);
+		capabilities.put("codeActionProvider", true);
 		capabilities.put("completionProvider", completionProvider);
 		capabilities.put("executeCommandProvider", executeCommandProvider);
 

@@ -1329,6 +1329,232 @@ public final class DmnLspWorkspace {
 		return out;
 	}
 
+	/**
+	 * LSP {@code textDocument/signatureHelp} ({@code R16-21}): resolves local or
+	 * imported BKM call signature at cursor position.
+	 */
+	public Map<String, Object> signatureHelp(String uri, int line0, int character0, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return null;
+		}
+		String lineText = extractLine(doc.text(), line0);
+		int col = Math.min(Math.max(0, character0), lineText.length());
+		String prefix = lineText.substring(0, col);
+		int openParen = prefix.lastIndexOf('(');
+		if (openParen < 1) {
+			return null;
+		}
+		int activeParam = 0;
+		for (int i = openParen + 1; i < prefix.length(); i++) {
+			if (prefix.charAt(i) == ',') {
+				activeParam++;
+			}
+		}
+		String beforeParen = prefix.substring(0, openParen).trim();
+		String callee = extractTrailingIdentifier(beforeParen);
+		if (callee.isEmpty()) {
+			return null;
+		}
+
+		// Search open documents for matching BKM signature
+		for (DocumentState candidate : documents.values()) {
+			DslModel parsed = lastGoodModels.get(candidate.uri());
+			if (parsed == null) {
+				try {
+					parsed = dslReader.parse(candidate.text());
+				} catch (Exception ignored) {
+					continue;
+				}
+			}
+			for (DslModel.DslBkm bkm : parsed.bkms()) {
+				if (callee.equals(bkm.name())) {
+					List<Map<String, Object>> params = new ArrayList<>();
+					StringBuilder label = new StringBuilder(bkm.name()).append('(');
+					for (int i = 0; i < bkm.parameters().size(); i++) {
+						if (i > 0) {
+							label.append(", ");
+						}
+						DslModel.DslParam p = bkm.parameters().get(i);
+						String pLabel = p.name() + ": " + p.typeRef();
+						label.append(pLabel);
+						params.add(Map.of("label", pLabel));
+					}
+					label.append("): ").append(bkm.returnType());
+					Map<String, Object> sig = new LinkedHashMap<>();
+					sig.put("label", label.toString());
+					sig.put("parameters", params);
+					Map<String, Object> out = new LinkedHashMap<>();
+					out.put("signatures", List.of(sig));
+					out.put("activeSignature", 0);
+					out.put("activeParameter", Math.min(activeParam, Math.max(0, params.size() - 1)));
+					return out;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * LSP {@code textDocument/references} ({@code R16-21}): finds all identifier
+	 * occurrences across open documents (including unsaved overlays).
+	 */
+	public List<Map<String, Object>> references(String uri, int line0, int character0, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return List.of();
+		}
+		String symbol = identifierAt(extractLine(doc.text(), line0), character0);
+		if (symbol.isEmpty()) {
+			return List.of();
+		}
+		List<Map<String, Object>> locations = new ArrayList<>();
+		for (DocumentState openDoc : documents.values()) {
+			if (cancelled.getAsBoolean()) {
+				return List.of();
+			}
+			for (SourceSpan.LspRange range : findWordOccurrences(openDoc.text(), symbol)) {
+				Map<String, Object> loc = new LinkedHashMap<>();
+				loc.put("uri", openDoc.uri());
+				loc.put("range", toRangeMap(range));
+				locations.add(loc);
+			}
+		}
+		return locations;
+	}
+
+	/**
+	 * LSP {@code textDocument/rename} ({@code R16-21}): builds a previewable
+	 * cross-document {@code WorkspaceEdit} renaming the identifier at cursor.
+	 */
+	public Map<String, Object> rename(String uri, int line0, int character0, String newName,
+			BooleanSupplier cancelled) {
+		if (newName == null || newName.isBlank() || !isIdentifierPrefix(newName)) {
+			return null;
+		}
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return null;
+		}
+		String symbol = identifierAt(extractLine(doc.text(), line0), character0);
+		if (symbol.isEmpty()) {
+			return null;
+		}
+		Map<String, List<Map<String, Object>>> changes = new LinkedHashMap<>();
+		for (DocumentState openDoc : documents.values()) {
+			if (cancelled.getAsBoolean()) {
+				return null;
+			}
+			List<SourceSpan.LspRange> ranges = findWordOccurrences(openDoc.text(), symbol);
+			if (!ranges.isEmpty()) {
+				List<Map<String, Object>> edits = new ArrayList<>(ranges.size());
+				for (SourceSpan.LspRange r : ranges) {
+					Map<String, Object> edit = new LinkedHashMap<>();
+					edit.put("range", toRangeMap(r));
+					edit.put("newText", newName);
+					edits.add(edit);
+				}
+				changes.put(openDoc.uri(), edits);
+			}
+		}
+		return changes.isEmpty() ? null : Map.of("changes", changes);
+	}
+
+	/**
+	 * LSP {@code textDocument/codeAction} ({@code R16-21}): offers diagnostic quick
+	 * fixes (e.g., declaring a missing {@code input} referenced in
+	 * {@code requires}).
+	 */
+	public List<Map<String, Object>> codeActions(String uri, List<Map<String, Object>> diagnostics,
+			BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean() || diagnostics == null) {
+			return List.of();
+		}
+		List<Map<String, Object>> actions = new ArrayList<>();
+		String[] lines = doc.text().split("\\r?\\n", -1);
+		int insertLine = 0;
+		for (int i = 0; i < lines.length; i++) {
+			String t = lines[i].trim();
+			if (t.startsWith("model ") || t.startsWith("namespace ") || t.startsWith("id ") || t.startsWith("import ")
+					|| t.startsWith("input ")) {
+				insertLine = i + 1;
+			}
+		}
+		Set<String> offered = new HashSet<>();
+		for (Map<String, Object> diag : diagnostics) {
+			String code = String.valueOf(diag.getOrDefault("code", ""));
+			String msg = String.valueOf(diag.getOrDefault("message", ""));
+			if ("DSL-UNKNOWN-REF".equals(code) || msg.contains("Unknown reference")) {
+				int q1 = msg.indexOf('\'');
+				int q2 = q1 >= 0 ? msg.indexOf('\'', q1 + 1) : -1;
+				if (q1 >= 0 && q2 > q1 + 1) {
+					String missingName = msg.substring(q1 + 1, q2);
+					if (isIdentifierPrefix(missingName) && offered.add(missingName)) {
+						SourceSpan.LspRange insRange = new SourceSpan.LspRange(insertLine, 0, insertLine, 0);
+						Map<String, Object> textEdit = Map.of("range", toRangeMap(insRange), "newText",
+								"input " + missingName + ": Any\n");
+						Map<String, Object> action = new LinkedHashMap<>();
+						action.put("title", "Declare missing input '" + missingName + "'");
+						action.put("kind", "quickfix");
+						action.put("edit", Map.of("changes", Map.of(uri, List.of(textEdit))));
+						actions.add(action);
+					}
+				}
+			}
+		}
+		return actions;
+	}
+
+	private static String identifierAt(String line, int col) {
+		if (line == null || line.isEmpty()) {
+			return "";
+		}
+		int idx = Math.min(Math.max(0, col), line.length());
+		if (idx == line.length() && idx > 0) {
+			idx--;
+		}
+		if (!isIdentChar(line.charAt(idx))) {
+			if (idx > 0 && isIdentChar(line.charAt(idx - 1))) {
+				idx--;
+			} else {
+				return "";
+			}
+		}
+		int start = idx;
+		while (start > 0 && isIdentChar(line.charAt(start - 1))) {
+			start--;
+		}
+		int end = idx + 1;
+		while (end < line.length() && isIdentChar(line.charAt(end))) {
+			end++;
+		}
+		return line.substring(start, end);
+	}
+
+	private static boolean isIdentChar(char c) {
+		return Character.isLetterOrDigit(c) || c == '_';
+	}
+
+	private static List<SourceSpan.LspRange> findWordOccurrences(String text, String word) {
+		List<SourceSpan.LspRange> out = new ArrayList<>();
+		String[] lines = text.split("\\r?\\n", -1);
+		int len = word.length();
+		for (int line0 = 0; line0 < lines.length; line0++) {
+			String line = lines[line0];
+			int from = 0;
+			while ((from = line.indexOf(word, from)) >= 0) {
+				boolean leftOk = from == 0 || !isIdentChar(line.charAt(from - 1));
+				boolean rightOk = (from + len == line.length()) || !isIdentChar(line.charAt(from + len));
+				if (leftOk && rightOk) {
+					out.add(new SourceSpan.LspRange(line0, from, line0, from + len));
+				}
+				from += len;
+			}
+		}
+		return out;
+	}
+
 	private DmnModelResolver resolverFor(String uri) {
 		Map<DmnSourceId, DmnSource> overlays = new LinkedHashMap<>();
 		for (DocumentState state : documents.values()) {
