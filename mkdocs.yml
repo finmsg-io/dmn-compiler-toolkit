@@ -47,6 +47,7 @@ nav:
       - Portable DMNIR (v1.0): dmnir.md
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
       - VS Code Plugin Tutorial: guides/vscode-plugin-tutorial.md
+      - Decision Authoring & Delivery Tutorial: guides/decision-authoring-tutorial.md
       - MCP Server & Workbench Tutorial: guides/mcp-server-tutorial.md
       - Codex Plain-MCP Setup: guides/codex-mcp-setup.md
       - Decision DevX Contracts (v1): specs/decision-devx-contracts-v1.md

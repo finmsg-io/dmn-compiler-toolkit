@@ -276,6 +276,7 @@ function main() {
         `  <LinkCard title="Data & Streaming Engineer" description="Compile DMN into pure-CTE Apache Spark SQL and Apache Flink SQL with zero UDFs." href="${BASE_PATH}/guides/flink-sql-developer-guide/" />`,
         `  <LinkCard title="Enterprise Architect" description="Review architecture specs, ADRs, backend parity boundaries, and TCK conformance evidence." href="${BASE_PATH}/guides/architect-guide/" />`,
         `  <LinkCard title="IDE & AI Tooling Integrator" description="Connect VS Code (dmn-lsp) or agentic workflows via the workspace-sandboxed MCP server." href="${BASE_PATH}/guides/mcp-server-tutorial/" />`,
+        `  <LinkCard title="Decision Authoring & Delivery Tutorial" description="End-to-end walkthrough: scaffold, author in VS Code & Antigravity MCP, test, diff, compile DMNIR, and run in Java, Generated Java & gRPC." href="${BASE_PATH}/guides/decision-authoring-tutorial/" />`,
         '</CardGrid>',
       ].join('\n');
 
