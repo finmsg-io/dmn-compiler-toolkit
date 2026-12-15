@@ -10,9 +10,9 @@ The VS Code extension (`editors/vscode`) is intentionally a thin client. It **ne
 
 ```mermaid
 flowchart LR
-    VSCode["VS Code Extension<br/>(editors/vscode)<br/>TextMate + Thin LSP Client + TestController"]
-    LSP["dmn-lsp Server<br/>(dmn-lsp-*-server.jar)<br/>LSP 3.17 stdio JSON-RPC 2.0"]
-    Compiler["dmn-compiler + dmn-frontend-dsl<br/>OverlayDmnModelResolver<br/>DmnDslFormatter + DmnDslTestRunner"]
+    VSCode["VS Code Extension (editors/vscode) — TextMate + Thin LSP Client + TestController"]
+    LSP["dmn-lsp Server (dmn-lsp-1.6.0-server.jar) — LSP 3.17 stdio JSON-RPC 2.0"]
+    Compiler["dmn-compiler + dmn-frontend-dsl — OverlayDmnModelResolver + DmnDslFormatter + DmnDslTestRunner"]
     VSCode <-->|Content-Length JSON-RPC| LSP
     LSP --> Compiler
 ```
@@ -125,7 +125,7 @@ The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Con
       "args": [
         "-Xmx256m",
         "-jar",
-        "/path/to/dmn-lsp-1.5.1-server.jar",
+        "/path/to/dmn-lsp-1.6.0-server.jar",
         "--mcp",
         "--workspace",
         "/path/to/your/decision-repo"
