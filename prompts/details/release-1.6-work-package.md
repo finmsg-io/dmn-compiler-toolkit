@@ -19,6 +19,11 @@ Baseline: `v1.5.1` (`main` `34e1afb0`).
 | `R16-13` | High | Done | **IDEA-027 `P0` CLI & starter:** Hardened `dmnc diff --dataset` and MCP `dmn_diff_policy` with shared `DmnFixtureLoader` (rejecting missing/non-object `inputs` with `file`/`recordIndex`/`fieldPath`), standardized `dmn.outcome/1` exit codes (`0`–`4`) + `--next-step` hints, and added CI-verified `examples/starter-workspace/` (`StarterWorkspaceEndToEndTest`, `DmnDslSpanAndCliJsonTest`, `DmnTracingAndPolicyDiffTest`, `DmnMcpServerTest`) |
 | `R16-14` | High | Done | **IDEA-027 `P0` VS Code loop:** Added `dmn/evaluateDecision` (DRG-derived required inputs, trace, null-origin summary) and `dmn/compareScenario` (duplicate-and-compare + threshold diff) in `dmn-lsp`, plus `editors/vscode/src/tryDecisionPanel.ts` (`dmn.tryDecision` with useful empty states, preserved inputs on error, and `WorkspaceEdit`-backed reviewed case save; `npm --prefix editors/vscode run compile` and `DmnDevxLspAndCodexSmokeTest` passed) |
 | `R16-15` | High | Done | **IDEA-027 `P0` Codex MCP smoke:** Added plain-MCP setup & review-guardrail guide (`docs/guides/codex-mcp-setup.md`, non-blocking fallback documented for hosts without custom plugin packaging) and CI-verified stdio JSON-RPC 2.0 smoke test (`DmnDevxLspAndCodexSmokeTest` covering `initialize`, 12-tool discovery, `dmn_check`, `dmn_evaluate --trace`, `fixture/v1` `dmn_diff_policy`, and malformed-fixture recovery) |
+| `R16-16` | High | Done | **IDEA-027 `P1` Schema forms, fixture picker & exact-decimal boundary stepper:** Added `DmnInputSchema`, `DmnBoundaryStepper` (exact `BigDecimal` stepping + flip-point detection), `dmn/inputSchema` & `dmn/stepBoundary` LSP endpoints, and VS Code stepper/schema integration (`DmnDevxP1CapabilitiesTest`, `DmnDevxLspAndCodexSmokeTest`) |
+| `R16-17` | High | Done | **IDEA-027 `P1` Live rule-match/coverage gutters, target preflight & full null provenance:** Added `DmnTargetPreflight`, multi-hop backward null-provenance chains (`chain`), `dmn/ruleCoverage` & `dmn/targetPreflight` LSP endpoints, and VS Code inline winning/shadowed gutter decorations + `dmn.targetProfile` preflight warnings |
+| `R16-18` | High | Done | **IDEA-027 `P1` Replay bundle, PR review card (`--format pr-md`), `.dmn-evidence.json` & CI regression gates:** Added `DmnPrReviewCard`, `DmnEvidenceReport`, `DmnReplayBundle` (`createJson`/`verify`), and `dmnc diff --format pr-md --evidence <file> --bundle-out <file> --fail-on-output-change --fail-on-trace-change` |
+| `R16-19` | Medium | Done | **IDEA-027 `P1` Session recovery, payload sanitizer, searchable navigation & redacted export:** Added `DmnPayloadSanitizer` (PII redaction + >15-digit float-precision `$dmnType: decimal` protection + unknown-input filtering), `dmnc sanitize`, `dmn/sanitizePayload`, VS Code `workspaceState` session recovery, `dmn.searchDecisionSymbols`, and redacted report export |
+| `R16-20` | Medium | Done | **IDEA-027 `P1` Target-selected synthesis UX & hit-policy overlap explainer:** Added `DmnTargetedSynthesizer` (`RUNTIME_CONFIRMED` / `INFEASIBLE` / `UNSUPPORTED_TARGET` / `NOT_FOUND_WITHIN_BUDGET` + `FIRST` vs. `UNIQUE` overlap explainer), `dmn/synthesizeTarget`, `dmn/explainOverlaps`, and VS Code `dmn.explainOverlaps` |
 
 ---
 
@@ -51,7 +56,7 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
 ## 2. Unified Decision DevX MVP (IDEA-027 `C0 + P0`, `R16-12`..`R16-15`)
 
 Primary persona: a developer modifying an existing decision policy and proving its impact.
-`P1–P3` items from IDEA-027 are explicitly deferred until `R16-12`–`R16-15` are implemented and piloted.
+Scope extended to include **IDEA-027 `P1`** (`R16-16`–`R16-20`); `P2–P3` items remain explicitly deferred until `R16-12`–`R16-20` are implemented and piloted.
 
 | Slice | Scope | Exit gate |
 | --- | --- | --- |
@@ -62,7 +67,21 @@ Primary persona: a developer modifying an existing decision policy and proving i
 
 ---
 
-## 3. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
+## 3. Unified Decision DevX `P1` Extension (IDEA-027 `P1`, `R16-16`..`R16-20`)
+
+Builds directly on the ratified `C0 + P0` contracts (`fixture/v1`, `DmnValueCodec`, `dmn.outcome/1`, `dmn-lsp` Try-Decision loop):
+
+| Slice | Scope | Exit gate |
+| --- | --- | --- |
+| **R16-16** (`P1` Schema forms & boundary stepper) | Model-derived input schema (`dmn/inputSchema`), generated nested/enum/temporal forms with lossless JSON round-trip, fixture picker, and interactive exact-decimal boundary stepper across numeric thresholds (no JS binary64 rounding) | Missing/null, nested, decimal, and temporal values round-trip cleanly; stepping across thresholds preserves exact decimals |
+| **R16-17** (`P1` Gutters, preflight & full null provenance) | Inline `.decision` rule-match/coverage gutters (winning/shadowed/conflicting markers and suite hit counts `14×`, `0×`), target-capability preflight squiggles for a pinned target profile, and full backward null-provenance trace | Gutter hit counts match suite results; unsupported target constructs warn in-editor before CI; null provenance traces multi-hop origins |
+| **R16-18** (`P1` Replay bundle, PR card & CI gates) | Deterministic replay bundle (source/import digests, inputs, versions, settings), business-readable PR review Markdown card (`dmnc diff --format pr-md`), `.dmn-evidence.json`, and configurable CI regression failure gates | A reported case reproduces in a clean environment; seeded output/error/trace deltas are classified and gated in CI |
+| **R16-19** (`P1` Recovery, sanitizer & redacted export) | VS Code session recovery (model, unsaved inputs, last case across restart), production payload sanitizer (`dmnc sanitize` / VS Code action redacting PII and flagging float-precision risks into `fixture/v1`), searchable navigation, and portable redacted case report export | Restart restores model/unsaved inputs; pasted production payload redacts PII into a valid `fixture/v1` |
+| **R16-20** (`P1` Targeted synthesis & overlap explainer) | Target-selected synthesis (rule/output/error targets with honest `RUNTIME_CONFIRMED` / `INFEASIBLE` / `UNSUPPORTED_TARGET` / `NOT_FOUND_WITHIN_BUDGET` status), coverage-guided synthesis for uncovered rules, and on-demand `FIRST` vs. `UNIQUE` hit-policy overlap explainer | Every emitted witness confirms its target; bounded misses report honest status; overlaps explain `FIRST` vs. `UNIQUE` with concrete inputs |
+
+---
+
+## 4. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
 
 - **Deferred until concrete external adopter pull:** KQL (`IDEA-012`), ONNX (`IDEA-018`), SHACL compiler (`IDEA-020`), repository split (`IDEA-017`, deferred by `ADR-0028`), Flow Level 2, and BPMN TCK.
 - **Bounded pilots only (require representative domain data & acceptance cases):** Policy Optimizer (`IDEA-002`), Payment Optimization (`IDEA-013`), and Sanctions Triage (`IDEA-019`).

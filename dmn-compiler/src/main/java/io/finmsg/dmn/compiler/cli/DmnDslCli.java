@@ -6,10 +6,14 @@ import io.finmsg.dmn.compiler.diff.SimpleJsonParser;
 import io.finmsg.dmn.compiler.dmnir.DmnIrProductionException;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnEvidenceReport;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
 import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
+import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
+import io.finmsg.dmn.compiler.fixture.DmnPrReviewCard;
+import io.finmsg.dmn.compiler.fixture.DmnReplayBundle;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
@@ -75,6 +79,7 @@ public final class DmnDslCli {
 			return args != null && args.length > 0 ? EXIT_OK : EXIT_USAGE;
 		}
 		boolean json = false;
+		boolean prMd = false;
 		boolean showVersion = false;
 		boolean showHelp = false;
 		Path importPath = null;
@@ -83,26 +88,36 @@ public final class DmnDslCli {
 			String arg = args[i];
 			if (arg.equals("--format")) {
 				if (i + 1 >= args.length) {
-					return usageError(args[0], false, "Missing value for --format (supported: text, json)");
+					return usageError(args[0], false, "Missing value for --format (supported: text, json, pr-md)");
 				}
 				String mode = args[++i];
 				if (mode.equals("json")) {
 					json = true;
+					prMd = false;
 				} else if (mode.equals("text")) {
 					json = false;
+					prMd = false;
+				} else if (mode.equals("pr-md")) {
+					json = false;
+					prMd = true;
 				} else {
 					return usageError(args[0], false,
-							"Unsupported --format value: " + mode + " (supported: text, json)");
+							"Unsupported --format value: " + mode + " (supported: text, json, pr-md)");
 				}
 			} else if (arg.startsWith("--format=")) {
 				String mode = arg.substring("--format=".length());
 				if (mode.equals("json")) {
 					json = true;
+					prMd = false;
 				} else if (mode.equals("text")) {
 					json = false;
+					prMd = false;
+				} else if (mode.equals("pr-md")) {
+					json = false;
+					prMd = true;
 				} else {
 					return usageError(args[0], false,
-							"Unsupported --format value: " + mode + " (supported: text, json)");
+							"Unsupported --format value: " + mode + " (supported: text, json, pr-md)");
 				}
 			} else if (arg.equals("-I") || arg.equals("--import-path")) {
 				if (i + 1 >= args.length) {
@@ -148,7 +163,8 @@ public final class DmnDslCli {
 				case "synthesize" -> runSynthesize(cleanArgs, json);
 				case "inspect" -> runInspect(cleanArgs, json, importPath);
 				case "eval" -> runEval(cleanArgs, json, importPath);
-				case "diff" -> runDiff(cleanArgs, json, importPath);
+				case "diff" -> runDiff(cleanArgs, json, prMd, importPath);
+				case "sanitize" -> runSanitize(cleanArgs, json, importPath);
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
 				default -> {
@@ -888,10 +904,14 @@ public final class DmnDslCli {
 	}
 
 	@SuppressWarnings("unchecked")
-	private int runDiff(String[] args, boolean json, Path importPath) throws Exception {
+	private int runDiff(String[] args, boolean json, boolean prMd, Path importPath) throws Exception {
 		Path baselineFile = null;
 		Path candidateFile = null;
 		Path datasetFile = null;
+		Path evidenceFile = null;
+		Path bundleOutFile = null;
+		boolean failOnOutputChange = false;
+		boolean failOnTraceChange = false;
 		for (int i = 1; i < args.length; i++) {
 			String a = args[i];
 			if (a.equals("--dataset")) {
@@ -901,6 +921,24 @@ public final class DmnDslCli {
 				datasetFile = Path.of(args[++i]).toAbsolutePath().normalize();
 			} else if (a.startsWith("--dataset=")) {
 				datasetFile = Path.of(a.substring("--dataset=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--evidence")) {
+				if (i + 1 >= args.length) {
+					return usageError("diff", json, "Missing path after --evidence");
+				}
+				evidenceFile = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--evidence=")) {
+				evidenceFile = Path.of(a.substring("--evidence=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--bundle-out")) {
+				if (i + 1 >= args.length) {
+					return usageError("diff", json, "Missing path after --bundle-out");
+				}
+				bundleOutFile = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--bundle-out=")) {
+				bundleOutFile = Path.of(a.substring("--bundle-out=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--fail-on-output-change")) {
+				failOnOutputChange = true;
+			} else if (a.equals("--fail-on-trace-change")) {
+				failOnTraceChange = true;
 			} else if (baselineFile == null) {
 				baselineFile = Path.of(a).toAbsolutePath().normalize();
 			} else if (candidateFile == null) {
@@ -910,8 +948,16 @@ public final class DmnDslCli {
 			}
 		}
 		if (baselineFile == null || candidateFile == null || datasetFile == null) {
-			return usageError("diff", json, "Usage: dmnc diff <baseline> <candidate> --dataset <dataset.json>");
+			return usageError("diff", json,
+					"Usage: dmnc diff <baseline> <candidate> --dataset <dataset.json> [--format text|json|pr-md] [--evidence <file>] [--bundle-out <file>] [--fail-on-output-change] [--fail-on-trace-change]");
 		}
+		String baseRaw = Files.readString(baselineFile, StandardCharsets.UTF_8);
+		String candRaw = Files.readString(candidateFile, StandardCharsets.UTF_8);
+		String fixtureRaw = Files.readString(datasetFile, StandardCharsets.UTF_8);
+		String baseSha = DmnPrReviewCard.sha256Hex(baseRaw);
+		String candSha = DmnPrReviewCard.sha256Hex(candRaw);
+		String fixtureSha = DmnPrReviewCard.sha256Hex(fixtureRaw);
+
 		DmnCompiler compiler = new DmnCompiler();
 		DmnCompilationResult baseComp = compiler.compile(readSource(baselineFile),
 				new FilesystemDmnModelResolver(importPath != null ? importPath : baselineFile.getParent()),
@@ -944,7 +990,7 @@ public final class DmnDslCli {
 
 		DmnFixture fixture;
 		try {
-			fixture = DmnFixtureLoader.load(datasetFile);
+			fixture = DmnFixtureLoader.parse(fixtureRaw, datasetFile.toString());
 		} catch (DmnFixtureException fe) {
 			return fixtureError("diff", json, fe,
 					"Fix " + fe.fieldPath() + " in " + datasetFile.getFileName() + " and re-run dmnc diff");
@@ -954,8 +1000,37 @@ public final class DmnDslCli {
 		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseComp.compiledModel().orElseThrow(),
 				candComp.compiledModel().orElseThrow(), cases);
 
-		int exitCode = report.errorCases() > 0 ? EXIT_FAILURE : EXIT_OK;
+		boolean gateFailed = report.errorCases() > 0 || (failOnOutputChange && report.outputChangedCases() > 0)
+				|| (failOnTraceChange && report.traceChangedOnlyCases() > 0);
+		int exitCode = gateFailed ? EXIT_FAILURE : EXIT_OK;
 		boolean ok = exitCode == EXIT_OK;
+
+		if (evidenceFile != null) {
+			if (evidenceFile.getParent() != null) {
+				Files.createDirectories(evidenceFile.getParent());
+			}
+			String policyLabel = (failOnOutputChange ? "fail-on-output-change" : "allow-output-change")
+					+ (failOnTraceChange ? "+fail-on-trace-change" : "");
+			Map<String, Object> ev = DmnEvidenceReport.build(CLI_VERSION, baselineFile.getFileName().toString(),
+					baseSha, candidateFile.getFileName().toString(), candSha, datasetFile.getFileName().toString(),
+					fixtureSha, report, ok, policyLabel);
+			Files.writeString(evidenceFile, DmnEvidenceReport.toJson(ev) + "\n", StandardCharsets.UTF_8);
+		}
+		if (bundleOutFile != null) {
+			if (bundleOutFile.getParent() != null) {
+				Files.createDirectories(bundleOutFile.getParent());
+			}
+			String bundleJson = DmnReplayBundle.createJson(CLI_VERSION, baselineFile.getFileName().toString(), baseRaw,
+					candidateFile.getFileName().toString(), candRaw, fixtureRaw, report);
+			Files.writeString(bundleOutFile, bundleJson + "\n", StandardCharsets.UTF_8);
+		}
+
+		if (prMd) {
+			out.print(DmnPrReviewCard.render(baselineFile.getFileName().toString(), baseSha,
+					candidateFile.getFileName().toString(), candSha, datasetFile.getFileName().toString(), fixtureSha,
+					report));
+			return exitCode;
+		}
 
 		if (json) {
 			StringBuilder sb = new StringBuilder();
@@ -1017,6 +1092,84 @@ public final class DmnDslCli {
 			}
 		}
 		return exitCode;
+	}
+
+	private int runSanitize(String[] args, boolean json, Path importPath) throws Exception {
+		Path payloadFile = null;
+		Path modelFile = null;
+		Path outFile = null;
+		String caseId = "sanitized-case-1";
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--model") && i + 1 < args.length) {
+				modelFile = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--model=")) {
+				modelFile = Path.of(a.substring("--model=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--out") && i + 1 < args.length) {
+				outFile = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--out=")) {
+				outFile = Path.of(a.substring("--out=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--case-id") && i + 1 < args.length) {
+				caseId = args[++i];
+			} else if (a.startsWith("--case-id=")) {
+				caseId = a.substring("--case-id=".length());
+			} else if (payloadFile == null && !a.startsWith("-")) {
+				payloadFile = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("sanitize", json,
+						"Usage: dmnc sanitize <payload.json> [--model <file>] [--case-id <id>] [--out <fixture.json>]");
+			}
+		}
+		if (payloadFile == null) {
+			return usageError("sanitize", json,
+					"Usage: dmnc sanitize <payload.json> [--model <file>] [--case-id <id>] [--out <fixture.json>]");
+		}
+		DmnCompiledModel compiledModel = null;
+		if (modelFile != null) {
+			DmnCompilationResult comp = new DmnCompiler().compile(readSource(modelFile),
+					resolverFor(modelFile, importPath), DmnCompilerOptions.optimized());
+			if (!comp.isSuccess()) {
+				String nextStep = "dmnc check " + modelFile + " --format json";
+				if (json) {
+					out.println(formatCompilerDiagnosticsJson("sanitize", modelFile, comp.diagnostics(), nextStep));
+				} else {
+					comp.diagnostics().forEach(d -> err.println(formatDiagnosticText(d)));
+				}
+				return EXIT_COMPILE_ERROR;
+			}
+			compiledModel = comp.compiledModel().orElseThrow();
+		}
+		String raw = Files.readString(payloadFile, StandardCharsets.UTF_8);
+		DmnPayloadSanitizer.SanitizeResult res = DmnPayloadSanitizer.sanitizeJson(raw, caseId, compiledModel);
+		String fixtureJson = res.toFixtureJson();
+		if (outFile != null) {
+			if (outFile.getParent() != null) {
+				Files.createDirectories(outFile.getParent());
+			}
+			Files.writeString(outFile, fixtureJson + "\n", StandardCharsets.UTF_8);
+		}
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"sanitize\",\"ok\":true,\"exitCode\":0,\"redactedPaths\":");
+			appendJsonValue(sb, res.redactedPaths());
+			sb.append(",\"floatPrecisionWarnings\":");
+			appendJsonValue(sb, res.floatPrecisionWarnings());
+			sb.append(",\"droppedUnknownInputs\":");
+			appendJsonValue(sb, res.droppedUnknownInputs());
+			sb.append(",\"fixture\":");
+			sb.append(fixtureJson);
+			sb.append('}');
+			out.println(sb);
+		} else {
+			out.println("Sanitized payload -> fixture/v1 (redacted=" + res.redactedPaths().size() + ", floatWarnings="
+					+ res.floatPrecisionWarnings().size() + ", dropped=" + res.droppedUnknownInputs().size() + ")");
+			if (outFile != null) {
+				out.println("Wrote: " + outFile);
+			} else {
+				out.println(fixtureJson);
+			}
+		}
+		return EXIT_OK;
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {

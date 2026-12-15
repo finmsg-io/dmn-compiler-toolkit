@@ -187,4 +187,41 @@ class DmnDevxLspAndCodexSmokeTest {
 		assertEquals(1, ((Number) diffRes.get("outputChangedCases")).intValue());
 		assertEquals(1, ((Number) diffRes.get("unchangedCases")).intValue());
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void p1LspEndpointsCoverSchemaStepperCoveragePreflightSanitizeAndOverlaps() {
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		String uri = "memory:/p1-policy.decision";
+		ws.open(uri, 1, POLICY_V1);
+
+		Map<String, Object> schema = ws.inputSchema(uri, "Action", () -> false);
+		assertEquals(Boolean.TRUE, schema.get("ok"));
+		assertEquals(2, ((List<?>) schema.get("fields")).size());
+
+		Map<String, Object> step = ws.stepBoundary(uri, Map.of("Tier", "STANDARD"), "Amount", "9999.99", "10000.01",
+				"0.01", "Action", () -> false);
+		assertEquals(Boolean.TRUE, step.get("ok"));
+		assertEquals(List.of("10000.01"), step.get("flipValues"));
+
+		Map<String, Object> cov = ws.ruleCoverage(uri, List.of(Map.of("Amount", 5000, "Tier", "STANDARD")),
+				() -> false);
+		assertEquals(Boolean.TRUE, cov.get("ok"));
+		List<Map<String, Object>> markers = (List<Map<String, Object>>) cov.get("markers");
+		assertEquals(2, markers.size());
+		assertEquals("WINNING", markers.getFirst().get("status"));
+
+		Map<String, Object> preflight = ws.targetPreflight(uri, "wasm", () -> false);
+		assertEquals(Boolean.TRUE, preflight.get("ok"));
+		assertEquals(Boolean.TRUE, preflight.get("compatible"));
+
+		Map<String, Object> sanitized = ws.sanitizePayload(uri,
+				"{\"Amount\": 1000, \"Tier\": \"bob@example.com\", \"ssn\": \"123-45-6789\"}", "c1", () -> false);
+		assertEquals(Boolean.TRUE, sanitized.get("ok"));
+		assertTrue(String.valueOf(sanitized.get("fixtureJson")).contains("[REDACTED_EMAIL]"));
+
+		Map<String, Object> synth = ws.synthesizeTarget(uri, "Action", 0, "AUTO_APPROVE", () -> false);
+		assertEquals(Boolean.TRUE, synth.get("ok"));
+		assertEquals("RUNTIME_CONFIRMED", synth.get("status"));
+	}
 }

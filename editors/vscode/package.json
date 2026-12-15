@@ -70,6 +70,14 @@
         "title": "DMN: Convert DMN / DMNIR to .decision"
       },
       {
+        "command": "dmn.explainOverlaps",
+        "title": "DMN: Explain Hit-Policy Overlaps"
+      },
+      {
+        "command": "dmn.searchDecisionSymbols",
+        "title": "DMN: Search Decisions, Inputs & Tests"
+      },
+      {
         "command": "dmn.restartServer",
         "title": "DMN: Restart Language Server"
       }
@@ -123,6 +131,12 @@
           "items": { "type": "string" },
           "default": ["-Xmx256m"],
           "description": "Additional JVM arguments passed when launching dmn-lsp-*-server.jar."
+        },
+        "dmn.targetProfile": {
+          "type": "string",
+          "enum": ["", "java", "rust", "wasm", "sparksql", "flinksql", "dmnir"],
+          "default": "",
+          "description": "Optional pinned target profile for non-blocking editor preflight diagnostics (e.g., rust, wasm, sparksql, flinksql)."
         }
       }
     }

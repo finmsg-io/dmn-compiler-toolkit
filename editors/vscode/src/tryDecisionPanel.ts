@@ -53,16 +53,33 @@ export interface CompareResponse {
   deltas?: CompareDelta[];
 }
 
+export interface TryDecisionCallbacks {
+  evalDecision: (uri: string, decision: string | undefined, inputs: Record<string, any>) => Promise<EvaluateResponse>;
+  compareScenario: (
+    uri: string,
+    baselineInputs: Record<string, any>,
+    candidateInputs: Record<string, any> | undefined,
+    baselineSource: string | undefined
+  ) => Promise<CompareResponse>;
+  inputSchema: (uri: string, decision: string | undefined) => Promise<any>;
+  stepBoundary: (
+    uri: string,
+    baseInputs: Record<string, any>,
+    fieldPath: string,
+    start: string,
+    end: string,
+    step: string,
+    decision: string | undefined
+  ) => Promise<any>;
+  sanitizePayload: (uri: string, payloadJson: string, caseId: string) => Promise<any>;
+  explainOverlaps: (uri: string) => Promise<any>;
+  updateRuleGutters: (uri: string, inputs: Record<string, any>) => Promise<void>;
+}
+
+const SESSION_STATE_KEY = "dmn.tryDecision.session.v1";
+
 /**
- * Interactive "Try this decision" Webview controller (`R16-14` / IDEA-027 P0).
- *
- * Supports:
- * - Useful empty states ("Load example", "Open fixture")
- * - DRG-derived required inputs per selected decision
- * - Preserved inputs on parse/evaluation error (never clears user input)
- * - Rule-hit trace + "Why is this null?" null-origin summary
- * - `WorkspaceEdit`-backed reviewed inline test case save (native Undo/Redo)
- * - Duplicate-and-compare + pinned-baseline threshold diff
+ * Interactive "Try this decision" Webview controller (`R16-14` P0 + `R16-16..R16-20` P1).
  */
 export class TryDecisionController implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
@@ -72,13 +89,8 @@ export class TryDecisionController implements vscode.Disposable {
   private lastInputs: Record<string, any> | undefined;
 
   constructor(
-    private readonly evalDecision: (uri: string, decision: string | undefined, inputs: Record<string, any>) => Promise<EvaluateResponse>,
-    private readonly compareScenario: (
-      uri: string,
-      baselineInputs: Record<string, any>,
-      candidateInputs: Record<string, any> | undefined,
-      baselineSource: string | undefined
-    ) => Promise<CompareResponse>,
+    private readonly callbacks: TryDecisionCallbacks,
+    private readonly workspaceState: vscode.Memento,
     private readonly output: vscode.OutputChannel
   ) {}
 
@@ -105,15 +117,35 @@ export class TryDecisionController implements vscode.Disposable {
       this.panel.reveal(vscode.ViewColumn.Beside, false);
     }
 
-    // Fetch initial model metadata (decisions + DRG-derived required inputs)
-    const meta = await this.evalDecision(doc.uri.toString(), undefined, {});
+    // Fetch initial model metadata + compiler-derived input schema + restore saved session
+    const saved = this.workspaceState.get<{ uri?: string; decision?: string; inputsJson?: string }>(SESSION_STATE_KEY);
+    const restoredDecision = saved?.uri === doc.uri.toString() ? saved.decision || "" : "";
+    const restoredInputs = saved?.uri === doc.uri.toString() ? saved.inputsJson || "" : "";
+    const [meta, schema] = await Promise.all([
+      this.callbacks.evalDecision(doc.uri.toString(), restoredDecision || undefined, {}),
+      this.callbacks.inputSchema(doc.uri.toString(), restoredDecision || undefined)
+    ]);
     this.post({
       type: "init",
       fileName: doc.fileName,
       modelName: meta.modelName || doc.fileName,
       decisions: meta.decisions || [],
+      selectedDecision: restoredDecision,
+      restoredInputs,
       requiredInputs: meta.requiredInputs || [],
+      schema: schema?.ok ? schema : null,
       hasPinnedBaseline: Boolean(this.pinnedBaselineSource)
+    });
+  }
+
+  private saveSession(decision: string, inputsJson: string): void {
+    if (!this.currentDoc) {
+      return;
+    }
+    this.workspaceState.update(SESSION_STATE_KEY, {
+      uri: this.currentDoc.uri.toString(),
+      decision,
+      inputsJson
     });
   }
 
@@ -125,25 +157,96 @@ export class TryDecisionController implements vscode.Disposable {
     const uri = this.currentDoc.uri.toString();
 
     if (msg?.type === "selectDecision") {
-      const meta = await this.evalDecision(uri, msg.decision || undefined, {});
+      const [meta, schema] = await Promise.all([
+        this.callbacks.evalDecision(uri, msg.decision || undefined, {}),
+        this.callbacks.inputSchema(uri, msg.decision || undefined)
+      ]);
       this.post({
         type: "decisionMeta",
         decision: msg.decision || "",
-        requiredInputs: meta.requiredInputs || []
+        requiredInputs: meta.requiredInputs || [],
+        schema: schema?.ok ? schema : null
       });
       return;
     }
 
     if (msg?.type === "evaluate") {
-      const parsed = parseInputsSafely(String(msg.inputsJson ?? ""));
+      const rawJson = String(msg.inputsJson ?? "");
+      this.saveSession(String(msg.decision || ""), rawJson);
+      const parsed = parseInputsSafely(rawJson);
       if (!parsed.ok) {
         this.post({ type: "error", message: `Invalid input JSON (inputs preserved): ${parsed.error}` });
         return;
       }
-      const res = await this.evalDecision(uri, msg.decision || undefined, parsed.value);
+      const res = await this.callbacks.evalDecision(uri, msg.decision || undefined, parsed.value);
       this.lastInputs = parsed.value;
       this.lastResult = res;
       this.post({ type: "evalResult", result: res });
+      if (res.ok) {
+        await this.callbacks.updateRuleGutters(uri, parsed.value);
+      }
+      return;
+    }
+
+    if (msg?.type === "stepBoundary") {
+      const parsed = parseInputsSafely(String(msg.inputsJson ?? ""));
+      if (!parsed.ok) {
+        this.post({ type: "error", message: `Invalid base JSON (inputs preserved): ${parsed.error}` });
+        return;
+      }
+      const res = await this.callbacks.stepBoundary(
+        uri,
+        parsed.value,
+        String(msg.fieldPath || ""),
+        String(msg.start || "0"),
+        String(msg.end || "0"),
+        String(msg.step || "1"),
+        msg.decision || undefined
+      );
+      this.post({ type: "stepResult", result: res });
+      return;
+    }
+
+    if (msg?.type === "sanitizePayload") {
+      const res = await this.callbacks.sanitizePayload(uri, String(msg.inputsJson ?? "{}"), "sanitized-case-1");
+      if (!res?.ok) {
+        this.post({ type: "error", message: `Sanitize failed (inputs preserved): ${res?.error || "Unknown error"}` });
+        return;
+      }
+      const firstInputs = res.fixture?.cases?.[0]?.inputs ?? {};
+      const formatted = JSON.stringify(firstInputs, null, 2);
+      this.saveSession(String(msg.decision || ""), formatted);
+      this.post({
+        type: "sanitized",
+        inputsJson: formatted,
+        redactedPaths: res.redactedPaths || [],
+        floatWarnings: res.floatPrecisionWarnings || []
+      });
+      return;
+    }
+
+    if (msg?.type === "exportRedacted") {
+      const res = await this.callbacks.sanitizePayload(uri, String(msg.inputsJson ?? "{}"), "exported-case-1");
+      if (!res?.ok) {
+        this.post({ type: "error", message: `Export failed: ${res?.error || "Unknown error"}` });
+        return;
+      }
+      const report = {
+        model: this.currentDoc.fileName,
+        fixture: res.fixture,
+        redactedPaths: res.redactedPaths || [],
+        results: this.lastResult?.results ?? {}
+      };
+      await vscode.env.clipboard.writeText(JSON.stringify(report, null, 2));
+      vscode.window.showInformationMessage(
+        `Copied redacted case report to clipboard (${(res.redactedPaths || []).length} PII field(s) redacted).`
+      );
+      return;
+    }
+
+    if (msg?.type === "explainOverlaps") {
+      const res = await this.callbacks.explainOverlaps(uri);
+      this.post({ type: "overlapsResult", result: res });
       return;
     }
 
@@ -202,7 +305,7 @@ export class TryDecisionController implements vscode.Disposable {
           this.post({ type: "error", message: "Pin a baseline snapshot first, edit a threshold, then compare." });
           return;
         }
-        const res = await this.compareScenario(uri, baseParsed.value, baseParsed.value, this.pinnedBaselineSource);
+        const res = await this.callbacks.compareScenario(uri, baseParsed.value, baseParsed.value, this.pinnedBaselineSource);
         this.post({ type: "compareResult", result: res });
       } else {
         const candParsed = parseInputsSafely(String(msg.candidateJson ?? ""));
@@ -210,7 +313,7 @@ export class TryDecisionController implements vscode.Disposable {
           this.post({ type: "error", message: `Invalid Case B JSON (inputs preserved): ${candParsed.error}` });
           return;
         }
-        const res = await this.compareScenario(uri, baseParsed.value, candParsed.value, undefined);
+        const res = await this.callbacks.compareScenario(uri, baseParsed.value, candParsed.value, undefined);
         this.post({ type: "compareResult", result: res });
       }
     }
@@ -355,6 +458,9 @@ function renderShellHtml(): string {
     <select id="decisionSelect"><option value="">All decisions</option></select>
     <button id="btnExample" class="secondary">Load Example</button>
     <button id="btnFixture" class="secondary">Open Fixture...</button>
+    <button id="btnSanitize" class="secondary">Sanitize Payload</button>
+    <button id="btnExportRedacted" class="secondary">Export Redacted</button>
+    <button id="btnOverlaps" class="secondary">Explain Overlaps</button>
     <button id="btnPin" class="secondary">Pin Baseline (Threshold Diff)</button>
   </div>
 
@@ -408,9 +514,33 @@ function renderShellHtml(): string {
     </table>
   </div>
 
+  <div class="card">
+    <h3>Exact-Decimal Boundary Stepper</h3>
+    <div class="row">
+      <input id="stepField" type="text" placeholder="Field path (e.g. Amount)" />
+      <input id="stepStart" type="text" placeholder="Start (e.g. 9999.99)" style="width:110px;" />
+      <input id="stepEnd" type="text" placeholder="End (e.g. 10000.01)" style="width:110px;" />
+      <input id="stepInc" type="text" placeholder="Step (e.g. 0.01)" style="width:90px;" />
+      <button id="btnStep" class="secondary">Step Threshold</button>
+    </div>
+    <div id="stepOutput" class="hidden">
+      <div id="stepFlips"></div>
+      <table>
+        <thead><tr><th>Exact Value</th><th>Outputs</th><th>Selected Rules</th><th>Flip</th></tr></thead>
+        <tbody id="stepBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="overlapsCard" class="card hidden">
+    <h3>Hit-Policy Overlap Explainer</h3>
+    <ul id="overlapsList"></ul>
+  </div>
+
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   let requiredInputs = [];
+  let currentSchema = null;
 
   const el = (id) => document.getElementById(id);
   const showError = (msg) => { el('errorBox').textContent = msg; el('errorBox').classList.remove('hidden'); };
@@ -426,6 +556,9 @@ function renderShellHtml(): string {
   }
 
   function buildExampleFromRequired() {
+    if (currentSchema && currentSchema.exampleInputs) {
+      return JSON.stringify(currentSchema.exampleInputs, null, 2);
+    }
     const obj = {};
     for (const r of requiredInputs) {
       const t = (r.typeRef || '').toLowerCase();
@@ -470,6 +603,29 @@ function renderShellHtml(): string {
   el('btnSaveCase').addEventListener('click', () => {
     vscode.postMessage({ type: 'saveReviewedCase', caseName: el('caseNameInput').value });
   });
+  el('btnSanitize').addEventListener('click', () => {
+    clearError();
+    vscode.postMessage({ type: 'sanitizePayload', decision: el('decisionSelect').value, inputsJson: el('inputsArea').value });
+  });
+  el('btnExportRedacted').addEventListener('click', () => {
+    vscode.postMessage({ type: 'exportRedacted', inputsJson: el('inputsArea').value });
+  });
+  el('btnOverlaps').addEventListener('click', () => {
+    clearError();
+    vscode.postMessage({ type: 'explainOverlaps' });
+  });
+  el('btnStep').addEventListener('click', () => {
+    clearError();
+    vscode.postMessage({
+      type: 'stepBoundary',
+      decision: el('decisionSelect').value,
+      inputsJson: el('inputsArea').value,
+      fieldPath: el('stepField').value,
+      start: el('stepStart').value,
+      end: el('stepEnd').value,
+      step: el('stepInc').value
+    });
+  });
 
   window.addEventListener('message', (event) => {
     const msg = event.data;
@@ -477,10 +633,37 @@ function renderShellHtml(): string {
       el('title').textContent = 'Try This Decision — ' + (msg.modelName || msg.fileName);
       const sel = el('decisionSelect');
       sel.innerHTML = '<option value="">All decisions</option>' + (msg.decisions || []).map(d => '<option value="' + d + '">' + d + '</option>').join('');
+      if (msg.selectedDecision) sel.value = msg.selectedDecision;
+      if (msg.restoredInputs) el('inputsArea').value = msg.restoredInputs;
+      currentSchema = msg.schema || null;
       renderRequiredInputs(msg.requiredInputs);
       if (msg.hasPinnedBaseline) el('btnThresholdDiff').classList.remove('hidden');
     } else if (msg.type === 'decisionMeta') {
+      currentSchema = msg.schema || null;
       renderRequiredInputs(msg.requiredInputs);
+    } else if (msg.type === 'sanitized') {
+      el('inputsArea').value = msg.inputsJson;
+      if (msg.floatWarnings && msg.floatWarnings.length) {
+        showError('Sanitized (PII redacted: ' + (msg.redactedPaths || []).length + '). Float precision warnings: ' + msg.floatWarnings.join('; '));
+      }
+    } else if (msg.type === 'stepResult') {
+      const r = msg.result;
+      if (!r || !r.ok) {
+        showError('Boundary stepper error: ' + (r?.error || 'Unknown error'));
+        return;
+      }
+      el('stepOutput').classList.remove('hidden');
+      el('stepFlips').innerHTML = '<strong>Flip points:</strong> ' + ((r.flipValues && r.flipValues.length) ? r.flipValues.join(', ') : 'None in range');
+      el('stepBody').innerHTML = (r.points || []).map(p =>
+        '<tr><td>' + p.value + '</td><td>' + JSON.stringify(p.outputs) + '</td><td>' + JSON.stringify(p.selectedRules) + '</td><td>' + (p.outputFlipped ? '<span class="delta-changed">FLIP</span>' : '') + '</td></tr>'
+      ).join('');
+    } else if (msg.type === 'overlapsResult') {
+      const r = msg.result;
+      el('overlapsCard').classList.remove('hidden');
+      const list = r?.overlaps || [];
+      el('overlapsList').innerHTML = list.length
+        ? list.map(o => '<li><b>' + o.decision + ' (' + o.hitPolicy + ')</b>: ' + o.explanation + ' — witness: <code>' + JSON.stringify(o.witnessInputs) + '</code></li>').join('')
+        : '<li>No overlapping rule witnesses detected.</li>';
     } else if (msg.type === 'setInputs') {
       el('inputsArea').value = msg.inputsJson;
     } else if (msg.type === 'baselinePinned') {

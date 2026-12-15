@@ -5,6 +5,11 @@ import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
 import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnBoundaryStepper;
+import io.finmsg.dmn.compiler.fixture.DmnInputSchema;
+import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
+import io.finmsg.dmn.compiler.fixture.DmnTargetPreflight;
+import io.finmsg.dmn.compiler.fixture.DmnTargetedSynthesizer;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.*;
@@ -1018,13 +1023,310 @@ public final class DmnLspWorkspace {
 				reason = "FEEL_NULL_RESULT";
 				detail = "FEEL expression for '" + dt.decisionName() + "' evaluated to null.";
 			}
+			List<Map<String, Object>> chain = new ArrayList<>();
+			chain.add(Map.of("decision", dt.decisionName(), "reason", reason, "detail", detail));
+			// Walk multi-hop upstream null dependencies
+			Set<String> visitedDeps = new HashSet<>();
+			visitedDeps.add(dt.decisionName());
+			String hopDep = nullDep;
+			while (hopDep != null && visitedDeps.add(hopDep)) {
+				final String lookup = hopDep;
+				Optional<DmnNamedDecisionTrace> up = traced.decision(lookup);
+				if (up.isEmpty()) {
+					break;
+				}
+				DmnNamedDecisionTrace udt = up.get();
+				String upReason = (udt.hitPolicy().isPresent() && udt.matchedRuleIds().isEmpty())
+						? "NO_MATCH_WITHOUT_DEFAULT"
+						: "FEEL_NULL_RESULT";
+				String upDetail = "Upstream decision '" + udt.decisionName() + "' evaluated to null.";
+				String nextHop = null;
+				for (String d2 : udt.evaluatedDependencies()) {
+					if (outputsByName.containsKey(d2) && outputsByName.get(d2) == null) {
+						nextHop = d2;
+						upReason = "PROPAGATED_NULL";
+						upDetail = "Propagated from '" + d2 + "'.";
+						break;
+					}
+				}
+				chain.add(Map.of("decision", udt.decisionName(), "reason", upReason, "detail", upDetail));
+				hopDep = nextHop;
+			}
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("decision", dt.decisionName());
 			m.put("reason", reason);
 			m.put("detail", detail);
+			m.put("chain", chain);
 			origins.add(m);
 		}
 		return origins;
+	}
+
+	public Map<String, Object> inputSchema(String uri, String decisionName, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		Set<String> allowed = new LinkedHashSet<>();
+		if (decisionName != null && !decisionName.isBlank()) {
+			for (Map<String, Object> req : deriveRequiredInputs(uri, decisionName, cancelled)) {
+				allowed.add(String.valueOf(req.get("name")));
+			}
+		}
+		Map<String, Object> schema = DmnInputSchema.derive(compiled.compiledModel().orElseThrow(), allowed);
+		Map<String, Object> out = new LinkedHashMap<>(schema);
+		out.put("ok", true);
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> stepBoundary(String uri, Map<String, Object> baseInputs, String fieldPath, String start,
+			String end, String step, String decisionName, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		try {
+			Map<String, Object> decodedBase = baseInputs == null
+					? Map.of()
+					: (Map<String, Object>) DmnValueCodec.decode(baseInputs, "$");
+			DmnBoundaryStepper.StepReport rep = DmnBoundaryStepper.step(compiled.compiledModel().orElseThrow(),
+					decodedBase, fieldPath, new java.math.BigDecimal(start), new java.math.BigDecimal(end),
+					new java.math.BigDecimal(step), decisionName);
+			List<Map<String, Object>> pts = new ArrayList<>(rep.points().size());
+			for (var p : rep.points()) {
+				Map<String, Object> pm = new LinkedHashMap<>();
+				pm.put("value", p.value().toPlainString());
+				pm.put("outputs", DmnValueCodec.toExactJsonObject(p.outputs()));
+				pm.put("selectedRules", p.selectedRules());
+				pm.put("outputFlipped", p.outputFlipped());
+				pm.put("ruleFlipped", p.ruleFlipped());
+				pts.add(pm);
+			}
+			List<String> flips = rep.flipValues().stream().map(java.math.BigDecimal::toPlainString).toList();
+			Map<String, Object> out = new LinkedHashMap<>();
+			out.put("ok", true);
+			out.put("fieldPath", rep.fieldPath());
+			out.put("points", pts);
+			out.put("flipValues", flips);
+			return out;
+		} catch (RuntimeException ex) {
+			return Map.of("ok", false, "error",
+					ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+		}
+	}
+
+	public Map<String, Object> targetPreflight(String uri, String target, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		try {
+			DmnTargetPreflight.PreflightReport rep = DmnTargetPreflight.check(compiled.compiledModel().orElseThrow(),
+					target);
+			List<Map<String, Object>> warns = new ArrayList<>();
+			for (var w : rep.warnings()) {
+				warns.add(Map.of("code", w.code(), "target", w.target(), "decision", w.decisionName(), "message",
+						w.message()));
+			}
+			Map<String, Object> out = new LinkedHashMap<>();
+			out.put("ok", true);
+			out.put("target", rep.target());
+			out.put("compatible", rep.compatible());
+			out.put("warnings", warns);
+			return out;
+		} catch (RuntimeException ex) {
+			return Map.of("ok", false, "error", ex.getMessage());
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> ruleCoverage(String uri, List<Map<String, Object>> casesInputs,
+			BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
+		Map<String, Map<Integer, Integer>> selectedCounts = new LinkedHashMap<>();
+		Map<String, Map<Integer, Integer>> matchedCounts = new LinkedHashMap<>();
+		List<Map<String, Object>> inputsList = (casesInputs == null || casesInputs.isEmpty())
+				? List.of(Map.of())
+				: casesInputs;
+		for (Map<String, Object> rawIn : inputsList) {
+			Map<String, Object> feelIn = (Map<String, Object>) DmnValueCodec.decode(rawIn, "$");
+			try {
+				DmnNamedTracedResult traced = model.evaluateWithTrace(feelIn);
+				for (DmnNamedDecisionTrace dt : traced.decisions()) {
+					for (int r : dt.matchedRuleIds()) {
+						matchedCounts.computeIfAbsent(dt.decisionName(), k -> new LinkedHashMap<>()).merge(r, 1,
+								Integer::sum);
+					}
+					for (int r : dt.selectedRuleIds()) {
+						selectedCounts.computeIfAbsent(dt.decisionName(), k -> new LinkedHashMap<>()).merge(r, 1,
+								Integer::sum);
+					}
+				}
+			} catch (RuntimeException ignored) {
+				// Skip runtime-failing cases in coverage aggregation
+			}
+		}
+
+		// Map decision table rule rows to 0-based line numbers in .decision text
+		List<Map<String, Object>> markers = new ArrayList<>();
+		String[] lines = doc.text().split("\\r?\\n", -1);
+		String currentDecision = null;
+		boolean inTable = false;
+		int ruleIdx = -1;
+		for (int line0 = 0; line0 < lines.length; line0++) {
+			String trimmed = lines[line0].trim();
+			if (trimmed.startsWith("decision ")) {
+				String rest = trimmed.substring("decision ".length()).trim();
+				int colon = rest.indexOf(':');
+				currentDecision = (colon > 0 ? rest.substring(0, colon) : rest.split("\\s+")[0]).trim();
+				inTable = false;
+				ruleIdx = -1;
+			} else if (currentDecision != null && trimmed.startsWith("table ")) {
+				inTable = true;
+				ruleIdx = -1;
+			} else if (inTable && trimmed.startsWith("}")) {
+				inTable = false;
+			} else if (inTable && trimmed.startsWith("|")) {
+				ruleIdx++;
+				int sel = selectedCounts.getOrDefault(currentDecision, Map.of()).getOrDefault(ruleIdx, 0);
+				int mat = matchedCounts.getOrDefault(currentDecision, Map.of()).getOrDefault(ruleIdx, 0);
+				String status = sel > 0 ? "WINNING" : (mat > 0 ? "SHADOWED" : "UNMATCHED");
+				Map<String, Object> mk = new LinkedHashMap<>();
+				mk.put("line", line0);
+				mk.put("decision", currentDecision);
+				mk.put("ruleIndex", ruleIdx);
+				mk.put("status", status);
+				mk.put("selectedCount", sel);
+				mk.put("matchedCount", mat);
+				markers.add(mk);
+			}
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("caseCount", inputsList.size());
+		out.put("markers", markers);
+		return out;
+	}
+
+	public Map<String, Object> sanitizePayload(String uri, String rawPayloadJson, String caseId,
+			BooleanSupplier cancelled) {
+		DmnCompiledModel compiledModel = null;
+		DocumentState doc = uri == null ? null : documents.get(uri);
+		if (doc != null) {
+			DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+			DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+			if (compiled.isSuccess()) {
+				compiledModel = compiled.compiledModel().orElse(null);
+			}
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		try {
+			DmnPayloadSanitizer.SanitizeResult res = DmnPayloadSanitizer.sanitizeJson(rawPayloadJson, caseId,
+					compiledModel);
+			Map<String, Object> out = new LinkedHashMap<>();
+			out.put("ok", true);
+			out.put("fixture", res.fixtureV1());
+			out.put("fixtureJson", res.toFixtureJson());
+			out.put("redactedPaths", res.redactedPaths());
+			out.put("floatPrecisionWarnings", res.floatPrecisionWarnings());
+			out.put("droppedUnknownInputs", res.droppedUnknownInputs());
+			return out;
+		} catch (RuntimeException ex) {
+			return Map.of("ok", false, "error", ex.getMessage());
+		}
+	}
+
+	public Map<String, Object> synthesizeTarget(String uri, String targetDecision, Integer targetRuleIndex,
+			Object targetOutputValue, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		Object decodedTarget = targetOutputValue == null ? null : DmnValueCodec.decode(targetOutputValue, "$");
+		DmnTargetedSynthesizer.TargetResult res = DmnTargetedSynthesizer.synthesizeTarget(src, resolverFor(uri),
+				targetDecision, targetRuleIndex, decodedTarget);
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", res.status() == DmnTargetedSynthesizer.SynthesisStatus.RUNTIME_CONFIRMED);
+		out.put("status", res.status().name());
+		out.put("evaluatedCandidates", res.evaluatedCandidates());
+		out.put("explanation", res.explanation());
+		if (res.witness() != null) {
+			out.put("witnessInputs", DmnValueCodec.toExactJsonObject(res.witness().inputs()));
+			out.put("dslTestBlock", res.witness().dslTestBlock());
+		}
+		return out;
+	}
+
+	public Map<String, Object> explainOverlaps(String uri, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		List<DmnTargetedSynthesizer.OverlapExplanation> overlaps = DmnTargetedSynthesizer.explainOverlaps(src,
+				resolverFor(uri));
+		List<Map<String, Object>> list = new ArrayList<>();
+		for (var o : overlaps) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("decision", o.decisionName());
+			m.put("hitPolicy", o.hitPolicy());
+			m.put("matchedRuleIds", o.matchedRuleIds());
+			m.put("selectedRuleIds", o.selectedRuleIds());
+			m.put("witnessInputs", DmnValueCodec.toExactJsonObject(o.witnessInputs()));
+			m.put("explanation", o.explanation());
+			list.add(m);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("overlaps", list);
+		return out;
 	}
 
 	private DmnModelResolver resolverFor(String uri) {

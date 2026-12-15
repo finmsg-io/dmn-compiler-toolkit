@@ -102,6 +102,13 @@ public final class DmnLspServer {
 			case "dmn/drgGraph" -> handleDrgGraph(id, params);
 			case "dmn/evaluateDecision" -> handleEvaluateDecision(id, params);
 			case "dmn/compareScenario" -> handleCompareScenario(id, params);
+			case "dmn/inputSchema" -> handleInputSchema(id, params);
+			case "dmn/stepBoundary" -> handleStepBoundary(id, params);
+			case "dmn/targetPreflight" -> handleTargetPreflight(id, params);
+			case "dmn/ruleCoverage" -> handleRuleCoverage(id, params);
+			case "dmn/sanitizePayload" -> handleSanitizePayload(id, params);
+			case "dmn/synthesizeTarget" -> handleSynthesizeTarget(id, params);
+			case "dmn/explainOverlaps" -> handleExplainOverlaps(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -403,6 +410,92 @@ public final class DmnLspServer {
 			return;
 		}
 		sendResult(id, res);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static String extractUri(Map<String, Object> params) {
+		if (params == null) {
+			return null;
+		}
+		Map<String, Object> td = (Map<String, Object>) params.get("textDocument");
+		return td != null ? (String) td.get("uri") : (String) params.get("uri");
+	}
+
+	private void handleInputSchema(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.inputSchema(uri, decision, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleStepBoundary(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> baseInputs = params.get("baseInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		String fieldPath = String.valueOf(params.getOrDefault("fieldPath", ""));
+		String start = String.valueOf(params.getOrDefault("start", "0"));
+		String end = String.valueOf(params.getOrDefault("end", "0"));
+		String step = String.valueOf(params.getOrDefault("step", "1"));
+		String decision = params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				workspace.stepBoundary(uri, baseInputs, fieldPath, start, end, step, decision, () -> isCancelled(id)));
+	}
+
+	private void handleTargetPreflight(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String target = params != null && params.get("target") instanceof String s ? s : "java";
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.targetPreflight(uri, target, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleRuleCoverage(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		List<Map<String, Object>> cases = params.get("cases") instanceof List<?> list
+				? (List<Map<String, Object>>) list
+				: List.of();
+		sendResult(id, workspace.ruleCoverage(uri, cases, () -> isCancelled(id)));
+	}
+
+	private void handleSanitizePayload(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String raw = params != null && params.get("payloadJson") instanceof String s ? s : "{}";
+		String caseId = params != null && params.get("caseId") instanceof String s ? s : "sanitized-case-1";
+		sendResult(id, workspace.sanitizePayload(uri, raw, caseId, () -> isCancelled(id)));
+	}
+
+	private void handleSynthesizeTarget(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String decision = params.get("decision") instanceof String s ? s : null;
+		Integer ruleIdx = params.get("ruleIndex") instanceof Number n ? n.intValue() : null;
+		Object targetVal = params.get("targetOutput");
+		sendResult(id, workspace.synthesizeTarget(uri, decision, ruleIdx, targetVal, () -> isCancelled(id)));
+	}
+
+	private void handleExplainOverlaps(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.explainOverlaps(uri, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")
