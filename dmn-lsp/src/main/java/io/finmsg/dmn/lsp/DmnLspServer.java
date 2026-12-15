@@ -113,6 +113,8 @@ public final class DmnLspServer {
 			case "dmn/sanitizePayload" -> handleSanitizePayload(id, params);
 			case "dmn/synthesizeTarget" -> handleSynthesizeTarget(id, params);
 			case "dmn/explainOverlaps" -> handleExplainOverlaps(id, params);
+			case "dmn/counterfactual" -> handleCounterfactual(id, params);
+			case "dmn/traceReplay" -> handleTraceReplay(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -550,6 +552,35 @@ public final class DmnLspServer {
 				? (List<Map<String, Object>>) list
 				: List.of();
 		sendResult(id, uri == null ? List.of() : workspace.codeActions(uri, diags, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCounterfactual(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+		String decision = params.get("decision") instanceof String s ? s : null;
+		Object targetOut = params.get("targetOutput");
+		List<String> immutable = params.get("immutableFields") instanceof List<?> list
+				? list.stream().map(String::valueOf).toList()
+				: List.of();
+		int budget = params.get("budget") instanceof Number n ? n.intValue() : 256;
+		sendResult(id,
+				workspace.counterfactual(uri, inputs, decision, targetOut, immutable, budget, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleTraceReplay(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+		sendResult(id, workspace.traceReplay(uri, inputs, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")

@@ -6,10 +6,12 @@ import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.compiler.fixture.DmnBoundaryStepper;
+import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher;
 import io.finmsg.dmn.compiler.fixture.DmnInputSchema;
 import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
 import io.finmsg.dmn.compiler.fixture.DmnTargetPreflight;
 import io.finmsg.dmn.compiler.fixture.DmnTargetedSynthesizer;
+import io.finmsg.dmn.compiler.fixture.DmnTraceReplay;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.*;
@@ -1552,6 +1554,92 @@ public final class DmnLspWorkspace {
 				from += len;
 			}
 		}
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> counterfactual(String uri, Map<String, Object> rawInputs, String targetDecision,
+			Object rawDesiredOutput, List<String> immutableFields, int budget, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		Map<String, Object> decodedInputs = rawInputs == null
+				? Map.of()
+				: (Map<String, Object>) DmnValueCodec.decode(rawInputs, "$");
+		Object desired = DmnValueCodec.decode(rawDesiredOutput, "$.targetOutput");
+		Set<String> imm = immutableFields == null ? Set.of() : new LinkedHashSet<>(immutableFields);
+
+		DmnCounterfactualSearcher.CounterfactualResult res = DmnCounterfactualSearcher.search(src, resolverFor(uri),
+				decodedInputs, targetDecision, desired, imm, budget);
+		List<Map<String, Object>> changes = new ArrayList<>();
+		for (var fc : res.changedFields()) {
+			Map<String, Object> cm = new LinkedHashMap<>();
+			cm.put("field", fc.field());
+			cm.put("from", DmnValueCodec.toExactJsonObject(fc.fromValue()));
+			cm.put("to", DmnValueCodec.toExactJsonObject(fc.toValue()));
+			changes.add(cm);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", res.status() == DmnCounterfactualSearcher.Status.COUNTERFACTUAL_FOUND
+				|| res.status() == DmnCounterfactualSearcher.Status.ALREADY_SATISFIED);
+		out.put("status", res.status().name());
+		out.put("decision", res.targetDecision());
+		out.put("baselineOutput", DmnValueCodec.toExactJsonObject(res.baselineOutput()));
+		out.put("desiredOutput", DmnValueCodec.toExactJsonObject(res.desiredOutput()));
+		out.put("changedFields", changes);
+		if (res.counterfactualInputs() != null) {
+			out.put("counterfactualInputs", DmnValueCodec.toExactJsonObject(res.counterfactualInputs()));
+		}
+		out.put("evaluatedCandidates", res.evaluatedCandidates());
+		out.put("explanation", res.explanation());
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> traceReplay(String uri, Map<String, Object> rawInputs, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		Map<String, Object> decodedInputs = rawInputs == null
+				? Map.of()
+				: (Map<String, Object>) DmnValueCodec.decode(rawInputs, "$");
+		DmnTraceReplay.ReplaySession session = DmnTraceReplay.record(compiled.compiledModel().orElseThrow(),
+				decodedInputs);
+		List<Map<String, Object>> frames = new ArrayList<>(session.frames().size());
+		for (var f : session.frames()) {
+			Map<String, Object> fm = new LinkedHashMap<>();
+			fm.put("stepIndex", f.stepIndex());
+			fm.put("decision", f.decisionName());
+			fm.put("decisionId", f.decisionId());
+			fm.put("hitPolicy", f.hitPolicy());
+			fm.put("evaluatedDependencies", f.evaluatedDependencies());
+			fm.put("matchedRuleIds", f.matchedRuleIds());
+			fm.put("selectedRuleIds", f.selectedRuleIds());
+			fm.put("usedDefaultOutput", f.usedDefaultOutput());
+			fm.put("result", DmnValueCodec.toExactJsonObject(f.result()));
+			frames.add(fm);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("mode", session.mode());
+		out.put("modelName", session.modelName());
+		out.put("totalSteps", session.totalSteps());
+		out.put("frames", frames);
+		out.put("finalOutputs", DmnValueCodec.toExactJsonObject(session.finalOutputs()));
 		return out;
 	}
 

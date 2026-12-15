@@ -346,6 +346,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         },
       explainOverlaps: async (uri) =>
         (await client?.request("dmn/explainOverlaps", { textDocument: { uri } })) ?? { ok: false, overlaps: [] },
+      counterfactual: async (uri, inputs, decision, targetOutput, immutableFields) =>
+        (await client?.request("dmn/counterfactual", {
+          textDocument: { uri },
+          inputs,
+          decision,
+          targetOutput,
+          immutableFields
+        })) ?? { ok: false, error: "dmn-lsp not connected" },
+      traceReplay: async (uri, inputs) =>
+        (await client?.request("dmn/traceReplay", { textDocument: { uri }, inputs })) ?? {
+          ok: false,
+          error: "dmn-lsp not connected"
+        },
       updateRuleGutters: applyRuleGutters
     },
     context.workspaceState,

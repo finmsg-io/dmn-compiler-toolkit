@@ -26,6 +26,7 @@ Baseline: `v1.5.1` (`main` `34e1afb0`).
 | `R16-20` | Medium | Done | **IDEA-027 `P1` Target-selected synthesis UX & hit-policy overlap explainer:** Added `DmnTargetedSynthesizer` (`RUNTIME_CONFIRMED` / `INFEASIBLE` / `UNSUPPORTED_TARGET` / `NOT_FOUND_WITHIN_BUDGET` + `FIRST` vs. `UNIQUE` overlap explainer), `dmn/synthesizeTarget`, `dmn/explainOverlaps`, and VS Code `dmn.explainOverlaps` |
 | `R16-21` | Medium | Done | **IDEA-027 `P2` `init`/`doctor`, signature help, references, safe rename & quick fixes:** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), LSP & VS Code `textDocument/signatureHelp`, `textDocument/references`, cross-overlay `textDocument/rename`, and `textDocument/codeAction` quick fixes (`DmnDevxP2CapabilitiesTest`, `DmnDevxLspAndCodexSmokeTest`, `tsc` clean) |
 | `R16-22` | Medium | Done | **IDEA-027 `P2` Watch mode, affected-test execution, model linting & build profiles:** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` vs. `HEURISTIC`), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 source digest), and `dmnc watch` (`DmnDevxP2CapabilitiesTest`) |
+| `R16-23` | Medium | Done | **IDEA-027 `P3` Bounded counterfactual search & recorded trace replay:** Added `DmnCounterfactualSearcher` (`dmnc counterfactual` / `dmn/counterfactual` honoring `immutableFields` & budget with honest status), `DmnTraceReplay` (`dmn/traceReplay` ordered `TRACE_REPLAY` frames), and VS Code UI (`DmnDevxP3CapabilitiesTest`, `DmnDevxLspAndCodexSmokeTest`, `tsc` clean) |
 
 ---
 
@@ -58,7 +59,7 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
 ## 2. Unified Decision DevX MVP (IDEA-027 `C0 + P0`, `R16-12`..`R16-15`)
 
 Primary persona: a developer modifying an existing decision policy and proving its impact.
-Scope extended to include **IDEA-027 `P1 + P2`** (`R16-16`–`R16-22`); exploratory **`P3`** items (counterfactuals, advanced solvers, live step debugging) remain explicitly deferred.
+Scope extended to include **IDEA-027 `P1 + P2 + P3`** (`R16-16`–`R16-23`).
 
 | Slice | Scope | Exit gate |
 | --- | --- | --- |
@@ -92,7 +93,15 @@ Builds directly on the ratified `C0 + P0` contracts (`fixture/v1`, `DmnValueCode
 
 ---
 
-## 5. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
+## 5. Unified Decision DevX `P3` Bounded Pilot (IDEA-027 `P3`, `R16-23`)
+
+| Slice | Scope | Exit gate |
+| --- | --- | --- |
+| **R16-23** (`P3` Bounded counterfactuals & trace replay) | Bounded counterfactual search (`DmnCounterfactualSearcher`, `dmnc counterfactual`, `dmn/counterfactual` — minimal field changes respecting `immutableFields` and budget, honest `COUNTERFACTUAL_FOUND` / `NOT_FOUND_WITHIN_BUDGET` / `ALREADY_SATISFIED` status) + recorded trace replay stepper (`DmnTraceReplay`, `dmn/traceReplay`, explicitly labeled trace replay rather than live stepping) + VS Code panel controls | Counterfactual search finds minimal runtime-confirmed field changes respecting immutable fields and reports honest status on bounded misses; trace replay steps cleanly through every evaluated decision frame |
+
+---
+
+## 6. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
 
 - **Deferred until concrete external adopter pull:** KQL (`IDEA-012`), ONNX (`IDEA-018`), SHACL compiler (`IDEA-020`), repository split (`IDEA-017`, deferred by `ADR-0028`), Flow Level 2, and BPMN TCK.
 - **Bounded pilots only (require representative domain data & acceptance cases):** Policy Optimizer (`IDEA-002`), Payment Optimization (`IDEA-013`), and Sanctions Triage (`IDEA-019`).

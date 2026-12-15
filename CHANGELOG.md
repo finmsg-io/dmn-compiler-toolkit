@@ -30,6 +30,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Unified Decision DevX `P2` Extension (`R16-21`..`R16-22`):**
   - **Onboarding & LSP Authoring (`R16-21`):** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), plus LSP and VS Code `signatureHelp`, `references`, cross-overlay safe `rename`, and diagnostic `codeAction` quick fixes.
   - **Watch, Affected Tests, Linting & Build Profiles (`R16-22`):** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` findings from `HEURISTIC` recommendations), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 digest), and `dmnc watch`.
+- **Unified Decision DevX `P3` Bounded Pilot (`R16-23`):** Added `DmnCounterfactualSearcher` (`dmnc counterfactual` and `dmn/counterfactual` finding minimal runtime-confirmed field changes while honoring `immutableFields` and budget) and `DmnTraceReplay` (`dmn/traceReplay` ordered playback of recorded evaluation frames) with VS Code panel controls.
 
 ### Changed
 

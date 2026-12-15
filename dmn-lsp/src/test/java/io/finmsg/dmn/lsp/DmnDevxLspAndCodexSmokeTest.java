@@ -272,4 +272,25 @@ class DmnDevxLspAndCodexSmokeTest {
 		assertEquals(1, actions.size());
 		assertTrue(String.valueOf(actions.getFirst().get("title")).contains("Currency"));
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void p3LspCounterfactualAndTraceReplayWorkEndToEnd() {
+		DmnLspWorkspace ws = new DmnLspWorkspace();
+		String uri = "memory:/p3-policy.decision";
+		ws.open(uri, 1, POLICY_V1);
+
+		Map<String, Object> cf = ws.counterfactual(uri, Map.of("Amount", 75000, "Tier", "STANDARD"), "Action",
+				"AUTO_APPROVE", List.of("Tier"), 128, () -> false);
+		assertEquals(Boolean.TRUE, cf.get("ok"));
+		assertEquals("COUNTERFACTUAL_FOUND", cf.get("status"));
+		List<Map<String, Object>> changes = (List<Map<String, Object>>) cf.get("changedFields");
+		assertEquals(1, changes.size());
+		assertEquals("Amount", changes.getFirst().get("field"));
+
+		Map<String, Object> replay = ws.traceReplay(uri, Map.of("Amount", 5000, "Tier", "STANDARD"), () -> false);
+		assertEquals(Boolean.TRUE, replay.get("ok"));
+		assertEquals("TRACE_REPLAY", replay.get("mode"));
+		assertEquals(1, ((Number) replay.get("totalSteps")).intValue());
+	}
 }

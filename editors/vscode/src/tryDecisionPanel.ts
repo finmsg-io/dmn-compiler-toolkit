@@ -73,6 +73,14 @@ export interface TryDecisionCallbacks {
   ) => Promise<any>;
   sanitizePayload: (uri: string, payloadJson: string, caseId: string) => Promise<any>;
   explainOverlaps: (uri: string) => Promise<any>;
+  counterfactual: (
+    uri: string,
+    inputs: Record<string, any>,
+    decision: string,
+    targetOutput: any,
+    immutableFields: string[]
+  ) => Promise<any>;
+  traceReplay: (uri: string, inputs: Record<string, any>) => Promise<any>;
   updateRuleGutters: (uri: string, inputs: Record<string, any>) => Promise<void>;
 }
 
@@ -247,6 +255,39 @@ export class TryDecisionController implements vscode.Disposable {
     if (msg?.type === "explainOverlaps") {
       const res = await this.callbacks.explainOverlaps(uri);
       this.post({ type: "overlapsResult", result: res });
+      return;
+    }
+
+    if (msg?.type === "counterfactual") {
+      const parsed = parseInputsSafely(String(msg.inputsJson ?? ""));
+      if (!parsed.ok) {
+        this.post({ type: "error", message: `Invalid input JSON (inputs preserved): ${parsed.error}` });
+        return;
+      }
+      let desired: any;
+      try {
+        desired = JSON.parse(String(msg.targetOutputJson ?? "null"));
+      } catch (err: any) {
+        this.post({ type: "error", message: `Invalid target output JSON: ${err?.message ?? err}` });
+        return;
+      }
+      const immutable = String(msg.immutableFields || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await this.callbacks.counterfactual(uri, parsed.value, String(msg.decision || ""), desired, immutable);
+      this.post({ type: "counterfactualResult", result: res });
+      return;
+    }
+
+    if (msg?.type === "traceReplay") {
+      const parsed = parseInputsSafely(String(msg.inputsJson ?? ""));
+      if (!parsed.ok) {
+        this.post({ type: "error", message: `Invalid input JSON (inputs preserved): ${parsed.error}` });
+        return;
+      }
+      const res = await this.callbacks.traceReplay(uri, parsed.value);
+      this.post({ type: "traceReplayResult", result: res });
       return;
     }
 
@@ -537,6 +578,26 @@ function renderShellHtml(): string {
     <ul id="overlapsList"></ul>
   </div>
 
+  <div class="card">
+    <h3>Why Not...? (Bounded Counterfactual Search)</h3>
+    <div class="row">
+      <input id="cfTarget" type="text" placeholder='Desired JSON output (e.g. "AUTO_APPROVE")' style="min-width:220px;" />
+      <input id="cfImmutable" type="text" placeholder="Immutable fields (comma-separated)" />
+      <button id="btnCounterfactual" class="secondary">Find Counterfactual</button>
+      <button id="btnTraceReplay" class="secondary">Record Trace Replay</button>
+    </div>
+    <div id="cfOutput" class="hidden"></div>
+    <div id="replayBox" class="hidden" style="margin-top:8px;">
+      <div class="row">
+        <strong>Recorded Trace Replay (not live stepping):</strong>
+        <button id="btnReplayPrev" class="secondary">◀ Prev</button>
+        <span id="replayStepLabel">0 / 0</span>
+        <button id="btnReplayNext" class="secondary">Next ▶</button>
+      </div>
+      <pre id="replayFramePre"></pre>
+    </div>
+  </div>
+
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   let requiredInputs = [];
@@ -614,6 +675,33 @@ function renderShellHtml(): string {
     clearError();
     vscode.postMessage({ type: 'explainOverlaps' });
   });
+  let replayFrames = [];
+  let replayIdx = 0;
+  function renderReplayFrame() {
+    if (!replayFrames.length) return;
+    el('replayStepLabel').textContent = (replayIdx + 1) + ' / ' + replayFrames.length;
+    el('replayFramePre').textContent = JSON.stringify(replayFrames[replayIdx], null, 2);
+  }
+  el('btnCounterfactual').addEventListener('click', () => {
+    clearError();
+    vscode.postMessage({
+      type: 'counterfactual',
+      decision: el('decisionSelect').value,
+      inputsJson: el('inputsArea').value,
+      targetOutputJson: el('cfTarget').value,
+      immutableFields: el('cfImmutable').value
+    });
+  });
+  el('btnTraceReplay').addEventListener('click', () => {
+    clearError();
+    vscode.postMessage({ type: 'traceReplay', inputsJson: el('inputsArea').value });
+  });
+  el('btnReplayPrev').addEventListener('click', () => {
+    if (replayIdx > 0) { replayIdx--; renderReplayFrame(); }
+  });
+  el('btnReplayNext').addEventListener('click', () => {
+    if (replayIdx + 1 < replayFrames.length) { replayIdx++; renderReplayFrame(); }
+  });
   el('btnStep').addEventListener('click', () => {
     clearError();
     vscode.postMessage({
@@ -664,6 +752,21 @@ function renderShellHtml(): string {
       el('overlapsList').innerHTML = list.length
         ? list.map(o => '<li><b>' + o.decision + ' (' + o.hitPolicy + ')</b>: ' + o.explanation + ' — witness: <code>' + JSON.stringify(o.witnessInputs) + '</code></li>').join('')
         : '<li>No overlapping rule witnesses detected.</li>';
+    } else if (msg.type === 'counterfactualResult') {
+      const r = msg.result;
+      el('cfOutput').classList.remove('hidden');
+      el('cfOutput').innerHTML = '<strong>[' + (r?.status || 'ERROR') + ']</strong> ' + (r?.explanation || r?.error || '') +
+        (r?.changedFields?.length ? ' <code>' + JSON.stringify(r.changedFields) + '</code>' : '');
+    } else if (msg.type === 'traceReplayResult') {
+      const r = msg.result;
+      if (!r || !r.ok) {
+        showError('Trace replay error: ' + (r?.error || 'Unknown error'));
+        return;
+      }
+      replayFrames = r.frames || [];
+      replayIdx = 0;
+      el('replayBox').classList.remove('hidden');
+      renderReplayFrame();
     } else if (msg.type === 'setInputs') {
       el('inputsArea').value = msg.inputsJson;
     } else if (msg.type === 'baselinePinned') {

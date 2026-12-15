@@ -8,6 +8,7 @@ import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.compiler.fixture.DmnAffectedTestSelector;
 import io.finmsg.dmn.compiler.fixture.DmnBuildProfile;
+import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher;
 import io.finmsg.dmn.compiler.fixture.DmnEvidenceReport;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
@@ -174,6 +175,7 @@ public final class DmnDslCli {
 				case "lint" -> runLint(cleanArgs, json);
 				case "build" -> runBuild(cleanArgs, json);
 				case "watch" -> runWatch(cleanArgs, json, importPath);
+				case "counterfactual" -> runCounterfactual(cleanArgs, json, importPath);
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
 				default -> {
@@ -1386,6 +1388,97 @@ public final class DmnDslCli {
 			}
 			Thread.sleep(500L);
 		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private int runCounterfactual(String[] args, boolean json, Path importPath) throws Exception {
+		Path file = null;
+		String decision = null;
+		String targetJson = null;
+		String inputSpec = null;
+		Set<String> immutable = new LinkedHashSet<>();
+		int budget = DmnCounterfactualSearcher.DEFAULT_BUDGET;
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--decision") && i + 1 < args.length) {
+				decision = args[++i];
+			} else if (a.startsWith("--decision=")) {
+				decision = a.substring("--decision=".length());
+			} else if (a.equals("--target") && i + 1 < args.length) {
+				targetJson = args[++i];
+			} else if (a.startsWith("--target=")) {
+				targetJson = a.substring("--target=".length());
+			} else if (a.equals("--input") && i + 1 < args.length) {
+				inputSpec = args[++i];
+			} else if (a.startsWith("--input=")) {
+				inputSpec = a.substring("--input=".length());
+			} else if (a.equals("--immutable") && i + 1 < args.length) {
+				for (String p : args[++i].split(",")) {
+					if (!p.isBlank()) {
+						immutable.add(p.trim());
+					}
+				}
+			} else if (a.startsWith("--immutable=")) {
+				for (String p : a.substring("--immutable=".length()).split(",")) {
+					if (!p.isBlank()) {
+						immutable.add(p.trim());
+					}
+				}
+			} else if (a.equals("--budget") && i + 1 < args.length) {
+				budget = Integer.parseInt(args[++i]);
+			} else if (file == null && !a.startsWith("-")) {
+				file = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("counterfactual", json,
+						"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>]");
+			}
+		}
+		if (file == null || decision == null || targetJson == null) {
+			return usageError("counterfactual", json,
+					"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>]");
+		}
+		String rawIn = "{}";
+		if (inputSpec != null) {
+			rawIn = inputSpec.startsWith("@")
+					? Files.readString(Path.of(inputSpec.substring(1)), StandardCharsets.UTF_8)
+					: inputSpec;
+		}
+		Object parsedIn = SimpleJsonParser.parse(rawIn);
+		if (!(parsedIn instanceof Map<?, ?> m)) {
+			return usageError("counterfactual", json, "--input must be a JSON object");
+		}
+		Map<String, Object> baseInputs = (Map<String, Object>) DmnValueCodec.decode(m, "$");
+		Object desired = DmnValueCodec.decode(SimpleJsonParser.parse(targetJson), "$.target");
+
+		DmnCounterfactualSearcher.CounterfactualResult res = DmnCounterfactualSearcher.search(readSource(file),
+				resolverFor(file, importPath), baseInputs, decision, desired, immutable, budget);
+		boolean ok = res.status() == DmnCounterfactualSearcher.Status.COUNTERFACTUAL_FOUND
+				|| res.status() == DmnCounterfactualSearcher.Status.ALREADY_SATISFIED;
+		int code = ok ? EXIT_OK : EXIT_FAILURE;
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"counterfactual\",\"ok\":").append(ok).append(",\"exitCode\":").append(code)
+					.append(",\"status\":").append(jsonStr(res.status().name())).append(",\"decision\":")
+					.append(jsonStr(res.targetDecision())).append(",\"evaluatedCandidates\":")
+					.append(res.evaluatedCandidates()).append(",\"explanation\":").append(jsonStr(res.explanation()))
+					.append(",\"changedFields\":[");
+			for (int i = 0; i < res.changedFields().size(); i++) {
+				if (i > 0) {
+					sb.append(',');
+				}
+				var fc = res.changedFields().get(i);
+				sb.append("{\"field\":").append(jsonStr(fc.field())).append(",\"from\":");
+				appendJsonValue(sb, fc.fromValue());
+				sb.append(",\"to\":");
+				appendJsonValue(sb, fc.toValue());
+				sb.append('}');
+			}
+			sb.append("]}");
+			out.println(sb);
+		} else {
+			out.println("[" + res.status() + "] " + res.explanation());
+		}
+		return code;
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {
