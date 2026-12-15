@@ -567,7 +567,7 @@ public final class DmnLspServer {
 
 		Map<String, Object> serverInfo = new LinkedHashMap<>();
 		serverInfo.put("name", "dmn-lsp");
-		serverInfo.put("version", "1.5.0");
+		serverInfo.put("version", "1.6.0");
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("capabilities", capabilities);
