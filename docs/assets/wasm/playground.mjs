@@ -548,9 +548,11 @@ export async function mountDmnPlayground(rootEl, options = {}) {
       statusEl.className = "dmn-pg-pill ok";
       renderOutputs(outputs);
     } catch (err) {
-      statusEl.textContent = `Status: Error`;
+      const msg = err?.message ?? String(err);
+      statusEl.textContent = `Status: Error — ${msg}`;
       statusEl.className = "dmn-pg-pill err";
-      outputJsonEl.textContent = `Error: ${err.message}`;
+      tableBodyEl.innerHTML = `<tr><td colspan="2" style="color:var(--pg-err);">${escapeHtml(msg)}</td></tr>`;
+      outputJsonEl.textContent = `Error: ${msg}`;
     }
   }
 
@@ -832,7 +834,15 @@ export async function mountDmnPlayground(rootEl, options = {}) {
     for (const btn of switcherEl.querySelectorAll("button[data-model-id]")) {
       btn.classList.remove("active");
     }
-    await loadWasmBytes(await file.arrayBuffer(), { title: file.name });
+    try {
+      await loadWasmBytes(await file.arrayBuffer(), { title: file.name });
+    } catch (err) {
+      const msg = err?.message ?? String(err);
+      statusEl.textContent = `Status: Error — ${msg}`;
+      statusEl.className = "dmn-pg-pill err";
+      tableBodyEl.innerHTML = `<tr><td colspan="2" style="color:var(--pg-err);">${escapeHtml(msg)}</td></tr>`;
+      outputJsonEl.textContent = `Error: ${msg}`;
+    }
   }
 
   fileEl.addEventListener("change", (e) => handleCustomFile(e.target.files?.[0]));

@@ -652,10 +652,17 @@ const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
             Err(msg) => return error_json(msg),
         };
 
+        let schema_inputs = parse_json(SCHEMA_JSON).ok().and_then(|s| match s {
+            Value::Record(mut m) => m.remove("inputs"),
+            _ => None,
+        });
+
         let mut inputs: BTreeMap<(&'static str, &'static str), Value> = BTreeMap::new();
         for &(name, ns, id) in ROOT_INPUTS {
             if let Some(v) = parsed.get(name).or_else(|| parsed.get(id)) {
-                inputs.insert((ns, id), v.clone());
+                let type_schema = find_input_type_schema(schema_inputs.as_ref(), name, id);
+                let coerced = coerce_json_value(v.clone(), type_schema);
+                inputs.insert((ns, id), coerced);
             }
         }
 
@@ -678,6 +685,113 @@ const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
                 out
             }
             Err(err) => error_json(&format!("{err:?}")),
+        }
+    }
+
+    fn find_input_type_schema<'a>(
+        schema_inputs: Option<&'a Value>,
+        name: &str,
+        id: &str,
+    ) -> Option<&'a Value> {
+        let Value::List(items) = schema_inputs? else {
+            return None;
+        };
+        for item in items {
+            if let Value::Record(map) = item {
+                let name_matches = matches!(map.get("name"), Some(Value::Text(s)) if s.as_str() == name);
+                let id_matches = matches!(map.get("id"), Some(Value::Text(s)) if s.as_str() == id);
+                if name_matches || id_matches {
+                    return map.get("type");
+                }
+            }
+        }
+        None
+    }
+
+    fn parse_iso_date(s: &str) -> Option<(i32, u32, u32)> {
+        let trimmed = s.trim();
+        let (neg, rest) = match trimmed.strip_prefix('-') {
+            Some(r) => (true, r),
+            None => (false, trimmed),
+        };
+        let mut parts = rest.split('-');
+        let y: i32 = parts.next()?.parse().ok()?;
+        let m: u32 = parts.next()?.parse().ok()?;
+        let d: u32 = parts.next()?.parse().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        let year = if neg { -y } else { y };
+        Some((year, m, d))
+    }
+
+    fn coerce_json_value(val: Value, type_schema: Option<&Value>) -> Value {
+        // Unwrap exact-value codec envelopes: {"$dmnType": "...", "value": "..."}
+        if let Value::Record(ref map) = val
+            && map.len() == 2
+            && let (Some(Value::Text(tag)), Some(Value::Text(raw))) =
+                (map.get("$dmnType"), map.get("value"))
+        {
+            match tag.as_str() {
+                "decimal" => {
+                    if let Ok(num) = parse_json(raw.as_str()) {
+                        return num;
+                    }
+                }
+                "date" => {
+                    if let Some((year, month, day)) = parse_iso_date(raw.as_str()) {
+                        return Value::Date { year, month, day };
+                    }
+                }
+                "time" => return Value::Time(raw.as_str().to_string()),
+                "dateTime" => return Value::DateTime(raw.as_str().to_string()),
+                "duration" => return Value::Duration(raw.as_str().to_string()),
+                _ => {}
+            }
+        }
+
+        let Some(Value::Record(schema_map)) = type_schema else {
+            return val;
+        };
+        let kind = match schema_map.get("kind") {
+            Some(Value::Text(k)) => k.as_str(),
+            _ => return val,
+        };
+        match (kind, val) {
+            ("date", Value::Text(s)) => {
+                if let Some((year, month, day)) = parse_iso_date(s.as_str()) {
+                    Value::Date { year, month, day }
+                } else {
+                    Value::Text(s)
+                }
+            }
+            ("time", Value::Text(s)) => Value::Time(s.as_str().to_string()),
+            ("dateTime", Value::Text(s)) => Value::DateTime(s.as_str().to_string()),
+            ("duration", Value::Text(s)) => Value::Duration(s.as_str().to_string()),
+            ("record", Value::Record(mut map)) => {
+                if let Some(Value::List(fields)) = schema_map.get("fields") {
+                    for f in fields {
+                        if let Value::Record(fmap) = f
+                            && let Some(Value::Text(fname)) = fmap.get("name")
+                            && let Some(existing) = map.remove(fname.as_str())
+                        {
+                            let coerced = coerce_json_value(existing, fmap.get("type"));
+                            map.insert(fname.as_str().to_string(), coerced);
+                        }
+                    }
+                }
+                Value::Record(map)
+            }
+            ("list", Value::List(items)) => {
+                let elem_schema = schema_map.get("elementType");
+                Value::List(
+                    items
+                        .into_iter()
+                        .map(|item| coerce_json_value(item, elem_schema))
+                        .collect(),
+                )
+            }
+            (_, other) => other,
         }
     }
 

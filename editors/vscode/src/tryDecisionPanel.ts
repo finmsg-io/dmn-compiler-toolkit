@@ -303,19 +303,27 @@ export class TryDecisionController implements vscode.Disposable {
       try {
         const raw = fs.readFileSync(picked[0].fsPath, "utf8");
         const data = JSON.parse(raw);
-        let inputsObj: any;
-        if (data && data.schemaVersion === "fixture/v1" && Array.isArray(data.cases) && data.cases.length > 0) {
-          inputsObj = data.cases[0].inputs;
-        } else if (Array.isArray(data) && data.length > 0 && data[0]?.inputs) {
-          inputsObj = data[0].inputs;
-        } else if (data && typeof data === "object" && !Array.isArray(data)) {
-          inputsObj = data;
-        }
-        if (!inputsObj || typeof inputsObj !== "object" || Array.isArray(inputsObj)) {
-          this.post({ type: "error", message: "Selected fixture file does not contain a valid inputs object." });
+        const extracted = extractFixtureCases(data);
+        if (!extracted.ok) {
+          this.post({ type: "error", message: extracted.error });
           return;
         }
-        this.post({ type: "setInputs", inputsJson: JSON.stringify(inputsObj, null, 2) });
+        let chosen = extracted.cases[0];
+        if (extracted.cases.length > 1) {
+          const selection = await vscode.window.showQuickPick(
+            extracted.cases.map((c, idx) => ({
+              label: c.id || `Case ${idx + 1}`,
+              description: c.description || "",
+              caseData: c
+            })),
+            { placeHolder: "Select a fixture case to load into Inputs (JSON)" }
+          );
+          if (!selection) {
+            return;
+          }
+          chosen = selection.caseData;
+        }
+        this.post({ type: "setInputs", inputsJson: JSON.stringify(chosen.inputs, null, 2) });
       } catch (err: any) {
         this.post({ type: "error", message: `Failed to load fixture: ${err?.message ?? err}` });
       }
@@ -396,6 +404,100 @@ export class TryDecisionController implements vscode.Disposable {
   }
 }
 
+export interface ExtractedFixtureCase {
+  id?: string;
+  description?: string;
+  inputs: Record<string, any>;
+}
+
+const FIXTURE_CASE_KEYS = new Set([
+  "id",
+  "description",
+  "inputs",
+  "decisions",
+  "expected",
+  "expectedError",
+  "tags",
+  "provenance"
+]);
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function extractFixtureCases(
+  data: any
+): { ok: true; cases: ExtractedFixtureCase[] } | { ok: false; error: string } {
+  // 1. Unwrap exported redacted case report: { model, fixture: { schemaVersion, cases }, redactedPaths, results }
+  if (isPlainObject(data) && isPlainObject(data.fixture)) {
+    return extractFixtureCases(data.fixture);
+  }
+
+  // 2. Standard fixture/v1 (or any fixture container with a `cases` array)
+  if (isPlainObject(data) && (typeof data.schemaVersion === "string" || Array.isArray(data.cases))) {
+    if (!Array.isArray(data.cases) || data.cases.length === 0) {
+      return { ok: false, error: "Selected fixture file does not contain any cases." };
+    }
+    const cases: ExtractedFixtureCase[] = [];
+    for (const c of data.cases) {
+      if (isPlainObject(c) && isPlainObject(c.inputs)) {
+        cases.push({
+          id: typeof c.id === "string" ? c.id : undefined,
+          description: typeof c.description === "string" ? c.description : undefined,
+          inputs: c.inputs
+        });
+      }
+    }
+    if (cases.length === 0) {
+      return { ok: false, error: "Selected fixture file has no cases with a valid inputs object." };
+    }
+    return { ok: true, cases };
+  }
+
+  // 3. Legacy bare array of { id, inputs } cases
+  if (Array.isArray(data)) {
+    const cases: ExtractedFixtureCase[] = [];
+    for (const c of data) {
+      if (isPlainObject(c) && isPlainObject(c.inputs)) {
+        cases.push({
+          id: typeof c.id === "string" ? c.id : undefined,
+          description: typeof c.description === "string" ? c.description : undefined,
+          inputs: c.inputs
+        });
+      }
+    }
+    if (cases.length === 0) {
+      return { ok: false, error: "Selected fixture array does not contain any cases with a valid inputs object." };
+    }
+    return { ok: true, cases };
+  }
+
+  // 4. Single fixture case object: { id?, inputs: { ... }, expected?, ... }
+  if (
+    isPlainObject(data) &&
+    isPlainObject(data.inputs) &&
+    Object.keys(data).every((k) => FIXTURE_CASE_KEYS.has(k))
+  ) {
+    return {
+      ok: true,
+      cases: [
+        {
+          id: typeof data.id === "string" ? data.id : undefined,
+          description: typeof data.description === "string" ? data.description : undefined,
+          inputs: data.inputs
+        }
+      ]
+    };
+  }
+
+  // 5. Raw inputs JSON object
+  if (isPlainObject(data)) {
+    return { ok: true, cases: [{ inputs: data }] };
+  }
+
+  return { ok: false, error: "Selected fixture file does not contain a valid inputs object." };
+}
+
 function parseInputsSafely(raw: string): { ok: true; value: Record<string, any> } | { ok: false; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -443,7 +545,7 @@ function toFeelLiteral(value: any): string {
         return `duration(${JSON.stringify(value.value)})`;
       }
     }
-    const entries = Object.entries(value).map(([k, v]) => `${k}: ${toFeelLiteral(v)}`);
+    const entries = Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}: ${toFeelLiteral(v)}`);
     return `{ ${entries.join(", ")} }`;
   }
   return JSON.stringify(String(value));
@@ -457,10 +559,10 @@ export function renderDslTestBlock(
   const lines: string[] = [];
   lines.push(`test ${JSON.stringify(name)} {`);
   for (const [k, v] of Object.entries(inputs)) {
-    lines.push(`  given ${k} = ${toFeelLiteral(v)}`);
+    lines.push(`  given ${JSON.stringify(k)} = ${toFeelLiteral(v)}`);
   }
   for (const [k, v] of Object.entries(results)) {
-    lines.push(`  expect ${k} = ${toFeelLiteral(v)}`);
+    lines.push(`  expect ${JSON.stringify(k)} = ${toFeelLiteral(v)}`);
   }
   lines.push("}");
   lines.push("");
@@ -526,7 +628,10 @@ function renderShellHtml(): string {
   <div id="compareBox" class="card hidden">
     <div class="row" style="justify-content:space-between;">
       <strong>Variant B Inputs (Duplicate &amp; Compare)</strong>
-      <button id="btnRunCompare">Run Side-by-Side Compare</button>
+      <div>
+        <button id="btnRunCompare">Run Side-by-Side Compare</button>
+        <button id="btnCloseCompare" class="secondary">Close Compare</button>
+      </div>
     </div>
     <textarea id="variantArea"></textarea>
   </div>
@@ -548,7 +653,10 @@ function renderShellHtml(): string {
   </div>
 
   <div id="deltaCard" class="card hidden">
-    <h3 id="deltaTitle">Scenario Comparison</h3>
+    <div class="row" style="justify-content:space-between;">
+      <h3 id="deltaTitle" style="margin:0;">Scenario Comparison</h3>
+      <button id="btnCloseDelta" class="secondary">Close</button>
+    </div>
     <table>
       <thead><tr><th>Decision</th><th>Baseline</th><th>Candidate</th><th>Selected Rules</th><th>Status</th></tr></thead>
       <tbody id="deltaBody"></tbody>
@@ -657,6 +765,13 @@ function renderShellHtml(): string {
     clearError();
     vscode.postMessage({ type: 'compare', mode: 'duplicate_and_compare', baselineJson: el('inputsArea').value, candidateJson: el('variantArea').value });
   });
+  el('btnCloseCompare').addEventListener('click', () => {
+    el('compareBox').classList.add('hidden');
+    el('deltaCard').classList.add('hidden');
+  });
+  el('btnCloseDelta').addEventListener('click', () => {
+    el('deltaCard').classList.add('hidden');
+  });
   el('btnThresholdDiff').addEventListener('click', () => {
     clearError();
     vscode.postMessage({ type: 'compare', mode: 'threshold_diff', baselineJson: el('inputsArea').value });
@@ -747,8 +862,12 @@ function renderShellHtml(): string {
       ).join('');
     } else if (msg.type === 'overlapsResult') {
       const r = msg.result;
+      if (!r || !r.ok) {
+        showError('Explain overlaps error: ' + (r?.error || 'Unknown error'));
+        return;
+      }
       el('overlapsCard').classList.remove('hidden');
-      const list = r?.overlaps || [];
+      const list = r.overlaps || [];
       el('overlapsList').innerHTML = list.length
         ? list.map(o => '<li><b>' + o.decision + ' (' + o.hitPolicy + ')</b>: ' + o.explanation + ' — witness: <code>' + JSON.stringify(o.witnessInputs) + '</code></li>').join('')
         : '<li>No overlapping rule witnesses detected.</li>';

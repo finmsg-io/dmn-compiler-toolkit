@@ -68,7 +68,16 @@ public final class DmnLspServer {
 			if (method == null) {
 				continue;
 			}
-			handleMessage(method, id, params);
+			try {
+				handleMessage(method, id, params);
+			} catch (RuntimeException e) {
+				System.err.println("dmn-lsp error handling " + method + ": " + e);
+				e.printStackTrace(System.err);
+				if (id != null) {
+					sendError(id, -32603, "Internal error in " + method + ": "
+							+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+				}
+			}
 		}
 	}
 

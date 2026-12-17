@@ -246,7 +246,7 @@ public final class DmnCompiledModel {
 			case CONTEXT_VALUE -> {
 				Map<String, Object> map = new LinkedHashMap<>();
 				value.getContextValue().getEntriesMap().forEach((k, v) -> map.put(k, toNativeValue(v)));
-				yield Map.copyOf(map);
+				yield Collections.unmodifiableMap(map);
 			}
 			case RANGE_VALUE -> null;
 		};

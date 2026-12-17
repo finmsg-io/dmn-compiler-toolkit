@@ -498,6 +498,7 @@ public final class DmnMcpServer {
 		out.put("mermaid", graph.mermaid());
 		out.put("nodes", nodes);
 		out.put("edges", edges);
+		out.put("dslSource", dslText);
 		return out;
 	}
 

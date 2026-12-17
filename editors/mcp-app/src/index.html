@@ -19,6 +19,7 @@
       --font: var(--font-sans, system-ui, -apple-system, sans-serif);
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       padding: 12px;
@@ -30,7 +31,7 @@
     .app { display: grid; gap: 10px; }
     .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
     .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    select, button, textarea {
+    select, input[type="text"], button, textarea {
       font-family: inherit;
       font-size: 12.5px;
       border-radius: 6px;
@@ -39,11 +40,12 @@
       color: var(--fg);
       padding: 5px 9px;
     }
+    input[type="text"] { background: var(--bg3); }
     select { max-width: 420px; }
     button { cursor: pointer; font-weight: 600; }
     button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
     button.active { background: #0284c7; border-color: #0284c7; color: #fff; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .card {
       background: var(--bg2);
       border: 1px solid var(--border);
@@ -62,20 +64,69 @@
       border: 1px solid var(--border);
       color: var(--fg2);
     }
-    .pill.ok { color: var(--ok); }
-    .pill.err { color: var(--err); }
+    .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.4); }
+    .pill.err { color: var(--err); border-color: rgba(248, 113, 113, 0.4); }
+    .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.4); }
     .drg-wrap {
       background: var(--bg3);
+      background-image: radial-gradient(circle, rgba(148, 163, 184, 0.2) 1px, transparent 1px);
+      background-size: 16px 16px;
       border: 1px solid var(--border);
       border-radius: 6px;
       overflow: auto;
-      min-height: 220px;
-      max-height: 420px;
+      min-height: 150px;
+      height: 280px;
+      max-height: 80vh;
+      resize: vertical;
+      padding: 6px;
     }
-    svg.drg { display: block; min-width: 100%; }
+    .drg-resizer {
+      height: 8px;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .drg-resizer::after {
+      content: "";
+      width: 44px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+    .drg-resizer:hover::after {
+      background: #38bdf8;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--fg2);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    svg.drg { display: block; margin: 0 auto; transform-origin: top left; }
+    svg.drg .edge { fill: none; stroke-width: 1.7; }
+    svg.drg .edge-info { stroke: #2e7d32; }
+    svg.drg .edge-knowledge { stroke: #d97706; }
+    svg.drg .edge-authority { stroke: #6b7280; }
+    svg.drg .edge-selected { stroke: #38bdf8 !important; stroke-width: 2.4; }
     svg.drg .node { cursor: pointer; }
-    svg.drg .node rect { stroke-width: 1.5; }
-    svg.drg .node.selected rect { stroke-width: 3; stroke: #38bdf8; }
+    svg.drg .node .dmn-shape { stroke-width: 1.8; transition: filter 0.12s ease, stroke-width 0.12s ease; }
+    svg.drg .node:hover .dmn-shape { filter: brightness(0.96); stroke-width: 2.4; }
+    svg.drg .node.selected .dmn-shape { stroke-width: 3; stroke: #38bdf8 !important; }
+    svg.drg .node-decision .dmn-shape { fill: #f1f8f2; stroke: #2e7d32; }
+    svg.drg .node-input .dmn-shape { fill: #eef6fd; stroke: #1565c0; }
+    svg.drg .node-bkm .dmn-shape { fill: #fff7eb; stroke: #d97706; }
+    svg.drg .node-decision_service .dmn-shape { fill: #f5f3ff; stroke: #5b21b6; }
+    svg.drg .node-knowledge_source .dmn-shape { fill: #f9fafb; stroke: #4b5563; }
+    svg.drg .node-imported .dmn-shape { stroke-dasharray: 6 3; }
+    svg.drg .dmn-divider { stroke: #5b21b6; stroke-width: 1.2; opacity: 0.7; }
+    svg.drg .dmn-icon rect, svg.drg .dmn-icon line { fill: none; stroke: #2e7d32; stroke-width: 1.1; opacity: 0.75; }
+    svg.drg .node-title { font-size: 12px; font-weight: 600; fill: #1a1a1a; pointer-events: none; }
+    svg.drg .node-sub { font-size: 10px; fill: #4a4a4a; pointer-events: none; }
     textarea {
       width: 100%;
       min-height: 150px;
@@ -95,9 +146,56 @@
       font-size: 12px;
     }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--fg2); }
     .muted { color: var(--fg2); font-size: 12px; }
+    .notice {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.08);
+      color: var(--warn);
+      font-size: 12px;
+    }
+    .delta-changed { color: var(--warn); font-weight: 600; }
+    .delta-err { color: var(--err); font-weight: 600; }
+    .delta-ok { color: var(--ok); }
+    .drg-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .code-pane {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: auto;
+      min-height: 120px;
+      height: 220px;
+      max-height: 70vh;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 6px 0;
+    }
+    .code-line {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      padding: 0 8px 0 4px;
+      white-space: pre;
+      cursor: pointer;
+    }
+    .code-line:hover { background: rgba(148, 163, 184, 0.08); }
+    .code-line.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-left: 3px solid #38bdf8;
+      padding-left: 1px;
+    }
+    .code-ln {
+      color: var(--fg2);
+      opacity: 0.65;
+      text-align: right;
+      padding-right: 10px;
+      user-select: none;
+    }
+    .code-txt { color: var(--fg); overflow-x: visible; }
     .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 720px) { .split { grid-template-columns: 1fr; } }
   </style>
@@ -116,59 +214,157 @@
       </div>
     </div>
 
-    <div class="group">
-      <button id="tabDrg" class="active" type="button">DRG Graph</button>
-      <button id="tabEval" type="button">Evaluate</button>
-      <button id="tabCheck" type="button">Diagnostics &amp; Tests</button>
-      <button id="tabConvert" type="button">Convert to .decision</button>
-    </div>
-
     <section id="panelDrg" class="card">
       <div class="bar">
         <span id="drgMeta" class="muted">Select a model to inspect its Decision Requirements Graph.</span>
-        <button id="btnToggleMermaid" type="button">Show Mermaid</button>
+        <div class="group">
+          <button id="btnZoomOut" type="button" title="Zoom out">−</button>
+          <span id="zoomLabel" class="muted">100%</span>
+          <button id="btnZoomIn" type="button" title="Zoom in">+</button>
+          <button id="btnZoomFit" type="button" title="Fit graph to width">Fit</button>
+          <button id="btnToggleMermaid" type="button">Show Mermaid</button>
+          <button id="btnToggleCode" type="button" title="Show or hide .decision source">Hide .decision</button>
+          <button id="btnToggleDrg" type="button" title="Collapse or expand DRG graph">Hide Graph</button>
+        </div>
       </div>
-      <div id="drgWrap" class="drg-wrap"></div>
-      <pre id="drgMermaid" hidden></pre>
-      <div id="nodeInfo" class="muted">Click any node in the graph to inspect its type and dependencies.</div>
+      <div id="drgBody" style="display:grid;gap:8px;">
+        <div class="legend">
+          <span><svg width="24" height="14" viewBox="0 0 24 14"><rect x="1" y="1" width="22" height="12" rx="1.5" fill="#f1f8f2" stroke="#2e7d32" stroke-width="1.5"/></svg>Decision</span>
+          <span><svg width="24" height="14" viewBox="0 0 24 14"><polygon points="5,1 23,1 23,9 19,13 1,13 1,5" fill="#fff7eb" stroke="#d97706" stroke-width="1.5"/></svg>BKM</span>
+          <span><svg width="24" height="14" viewBox="0 0 24 14"><rect x="1" y="1" width="22" height="12" rx="6" ry="6" fill="#eef6fd" stroke="#1565c0" stroke-width="1.5"/></svg>Input Data</span>
+          <span><svg width="24" height="14" viewBox="0 0 24 14"><rect x="1" y="1" width="22" height="12" rx="1.5" fill="#f1f8f2" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="4 2"/></svg>Imported</span>
+          <span><svg width="24" height="12" viewBox="0 0 24 12"><line x1="1" y1="6" x2="18" y2="6" stroke="#2e7d32" stroke-width="1.5"/><polygon points="17,2.5 23,6 17,9.5" fill="#2e7d32"/></svg>Info Req</span>
+          <span><svg width="24" height="12" viewBox="0 0 24 12"><line x1="1" y1="6" x2="19" y2="6" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4 2"/><path d="M 16 2.5 L 22 6 L 16 9.5" fill="none" stroke="#d97706" stroke-width="1.5"/></svg>Knowledge Req</span>
+        </div>
+        <div id="drgSplit" class="drg-split">
+          <div>
+            <div id="drgWrap" class="drg-wrap"></div>
+            <div id="drgResizer" class="drg-resizer" title="Drag to resize graph height"></div>
+          </div>
+          <div id="decisionCodeWrap" style="display:grid;grid-template-rows:auto 1fr;gap:4px;min-width:0;">
+            <div class="bar">
+              <span id="decisionCodeLabel" class="muted">.decision source</span>
+              <button id="btnCopyDecision" type="button" style="padding:2px 7px;font-size:11px;">Copy</button>
+            </div>
+            <div id="decisionCode" class="code-pane"></div>
+          </div>
+        </div>
+        <pre id="drgMermaid" hidden></pre>
+        <div id="nodeInfo" class="muted">Click any node in the graph to inspect its type and dependencies.</div>
+      </div>
     </section>
 
-    <section id="panelEval" class="card" hidden>
+    <div class="group">
+      <button id="tabEval" class="active" type="button">Evaluate</button>
+      <button id="tabCheck" type="button">Diagnostics &amp; Tests</button>
+      <button id="tabDiff" type="button">Policy Diff</button>
+      <button id="tabConvert" type="button">Convert &amp; Export</button>
+    </div>
+
+    <section id="panelEval" class="card">
       <div class="split">
-        <div style="display:grid;gap:6px;">
+        <div style="display:grid;gap:6px;align-content:start;">
           <div class="bar">
             <strong>JSON Inputs</strong>
-            <button id="btnRunEval" class="primary" type="button">Evaluate</button>
+            <div class="group">
+              <button id="btnLoadExample" type="button">Load Example</button>
+              <button id="btnRunEval" class="primary" type="button">Evaluate + Trace</button>
+            </div>
           </div>
           <textarea id="evalInputs">{}</textarea>
         </div>
-        <div style="display:grid;gap:6px;">
-          <strong>Decision Outputs</strong>
-          <div style="overflow:auto;max-height:170px;">
+        <div style="display:grid;gap:6px;align-content:start;">
+          <div class="bar">
+            <strong>Decision Outputs</strong>
+            <button id="btnToggleEvalRaw" type="button">Raw JSON</button>
+          </div>
+          <div style="overflow:auto;max-height:180px;">
             <table id="evalTable"><thead><tr><th>Decision</th><th>Value</th></tr></thead><tbody></tbody></table>
           </div>
-          <pre id="evalOut">Click Evaluate to run the model.</pre>
+          <pre id="evalOut" hidden>Click Evaluate + Trace to run the model.</pre>
+        </div>
+      </div>
+      <div id="evalTraceSection" hidden style="display:grid;gap:6px;">
+        <strong>Rule Trace &amp; Hit Policy</strong>
+        <div style="overflow:auto;max-height:220px;">
+          <table id="traceTable">
+            <thead>
+              <tr><th>Decision</th><th>Result</th><th>Hit Policy</th><th>Matched</th><th>Selected</th><th>Dependencies</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
         </div>
       </div>
     </section>
 
     <section id="panelCheck" class="card" hidden>
       <div class="bar">
-        <strong id="checkSummary">Diagnostics &amp; Inline Tests</strong>
+        <strong id="checkSummary">Diagnostics, Tests &amp; Synthesis</strong>
         <div class="group">
-          <button id="btnRunCheck" type="button">Run Check</button>
+          <button id="btnRunCheck" class="primary" type="button">Run Check</button>
           <button id="btnRunTests" type="button">Run Inline Tests</button>
+          <button id="btnFormat" type="button">Format .decision</button>
+          <button id="btnSynthesize" type="button">Synthesize Tests</button>
+          <button id="btnCopyCheck" type="button">Copy</button>
         </div>
       </div>
+      <div id="checkNotice" class="notice" hidden></div>
       <pre id="checkOut">No check run yet.</pre>
+    </section>
+
+    <section id="panelDiff" class="card" hidden>
+      <div class="bar">
+        <strong>Policy Replay Diff (<code>dmn_diff_policy</code>)</strong>
+        <button id="btnRunDiff" class="primary" type="button">Run Policy Diff</button>
+      </div>
+      <div class="split">
+        <div style="display:grid;gap:6px;">
+          <label class="muted" for="diffBaseline">Baseline model (v1)</label>
+          <select id="diffBaseline"></select>
+        </div>
+        <div style="display:grid;gap:6px;">
+          <label class="muted" for="diffCandidate">Candidate model (v2)</label>
+          <select id="diffCandidate"></select>
+        </div>
+      </div>
+      <div style="display:grid;gap:6px;">
+        <label class="muted" for="diffDatasetPath">Fixture file path (workspace-relative <code>fixture/v1</code> or legacy JSON array — optional if inline JSON below is provided)</label>
+        <input id="diffDatasetPath" type="text" placeholder="e.g. examples/starter-workspace/fixtures/cases.fixture.json" />
+        <label class="muted" for="diffDatasetInline">Or inline JSON cases array</label>
+        <textarea id="diffDatasetInline" style="min-height:90px;" placeholder='[{"id": "case-1", "inputs": { ... }}]'></textarea>
+      </div>
+      <div id="diffSummary" class="muted"></div>
+      <div id="diffTableWrap" hidden style="overflow:auto;max-height:240px;">
+        <table id="diffTable">
+          <thead><tr><th>Case</th><th>Status</th><th>Baseline</th><th>Candidate</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <pre id="diffOut" hidden></pre>
     </section>
 
     <section id="panelConvert" class="card" hidden>
       <div class="bar">
-        <span class="muted">Convert <code>.dmn</code> XML or <code>.dmnir</code> to canonical <code>.decision</code> DSL</span>
-        <button id="btnConvert" class="primary" type="button">Convert</button>
+        <span class="muted">Convert, Compile &amp; Export for the selected model</span>
+        <div class="group">
+          <button id="btnConvert" class="primary" type="button">Convert to .decision</button>
+          <button id="btnCompileIr" type="button">Compile DMNIR v1</button>
+          <select id="exportXmlVersion" title="DMN XML version">
+            <option value="1.6">DMN 1.6 XML</option>
+            <option value="1.5">DMN 1.5 XML</option>
+            <option value="1.3">DMN 1.3 XML</option>
+          </select>
+          <button id="btnExportXml" type="button">Export XML</button>
+          <button id="btnCopyConvert" type="button">Copy</button>
+        </div>
       </div>
-      <pre id="convertOut">Click Convert to emit .decision DSL for the selected model.</pre>
+      <div class="bar">
+        <div class="group" style="flex:1;">
+          <input id="convertOutPath" type="text" style="flex:1;min-width:220px;" placeholder="Optional workspace-relative path to save (e.g. model.decision)" />
+          <button id="btnSaveConverted" type="button">Save .decision</button>
+        </div>
+      </div>
+      <pre id="convertOut">Select an action above to convert to .decision, compile DMNIR v1, or export DMN XML.</pre>
     </section>
   </div>
   <!--__APP_BUNDLE__-->
