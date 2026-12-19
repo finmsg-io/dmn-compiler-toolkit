@@ -1,6 +1,6 @@
 # Apache Kafka Streams 4.x Developer Guide
 
-Last reviewed: 2026-12-19 (`v1.6.0` / `KS-01`–`KS-03`)
+Last reviewed: 2026-12-19 (`v1.6.0` / `KS-01`–`KS-04`)
 
 This guide shows how to evaluate compiled DMN 1.3 / 1.5 / 1.6 models **in-process** inside **Apache Kafka Streams `4.x`** topologies using `io.finmsg.dmn:dmn-integration-kafka-streams` ([ADR-0029](../architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)).
 
@@ -44,21 +44,18 @@ Pair `Serdes.String()` on the input topic with `DmnFixedKeyProcessorSupplier.for
 Serde<DmnOutcomeEnvelope> envelopeSerde = DmnLosslessJsonSerde.outcomeEnvelopeSerde();
 
 StreamsBuilder builder = new StreamsBuilder();
-KStream<String, DmnOutcomeEnvelope> outcomes = builder
-        .stream("payments.raw", Consumed.with(Serdes.String(), Serdes.String()))
-        .processValues(DmnFixedKeyProcessorSupplier.<String>forLosslessJson(evaluator)
-                .tombstonePolicy(DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE)
-                .build());
-
-outcomes.split()
-        .branch(
-                (key, outcome) -> outcome == null || outcome.isOk(),
-                Branched.withConsumer(
-                        ks -> ks.to("payments.enriched", Produced.with(Serdes.String(), envelopeSerde))))
-        .defaultBranch(
-                Branched.withConsumer(
-                        ks -> ks.to("payments.dlq", Produced.with(Serdes.String(), envelopeSerde))));
+DmnKafkaStreamsTopology.enrichAndRoute(
+        builder.stream("payments.raw", Consumed.with(Serdes.String(), Serdes.String())),
+        evaluator,
+        DmnLosslessJsonSerde.jsonStringRecordCodec(),
+        DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE,
+        "payments.enriched",
+        "payments.dlq",
+        Serdes.String(),
+        envelopeSerde);
 ```
+
+For custom branching or intermediate stream transformations, call `DmnKafkaStreamsTopology.enrichJson(stream, evaluator)` or attach `DmnFixedKeyProcessorSupplier.forLosslessJson(evaluator).build()` directly via `KStream#processValues(...)`.
 
 ### Evaluator Modes
 
@@ -110,9 +107,23 @@ DmnFixedKeyProcessorSupplier.<String>forLosslessJson(evaluator)
         .build();
 ```
 
-### Custom Codecs (Avro / Protobuf / Schema Registry)
+### Protobuf & Custom Codecs (Avro / Schema Registry)
 
-Implement the `DmnRecordCodec<V>` functional interface to plug in Avro (`logicalType: decimal`), Protobuf, or Schema Registry record types without changing processor or `dmn.outcome/1` semantics:
+`DmnProtobufRecordCodec` is built in (zero additional dependencies) and decodes arbitrary Protobuf `MessageOrBuilder` payloads (`DynamicMessage`, generated `.proto` classes, `google.protobuf.Struct`, `Timestamp`, and `Duration`) into exact FEEL inputs, rejecting `NaN`/`Infinity` into `MALFORMED_INPUT`:
+
+```java
+DmnKafkaStreamsTopology.enrichAndRoute(
+        builder.stream("payments.proto", Consumed.with(Serdes.String(), protoSerde)),
+        evaluator,
+        DmnProtobufRecordCodec.forProtoFieldNames(),
+        DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE,
+        "payments.enriched",
+        "payments.dlq",
+        Serdes.String(),
+        DmnLosslessJsonSerde.outcomeEnvelopeSerde());
+```
+
+For **Apache Avro (`logicalType: decimal`)** or Schema Registry record types, implement the `DmnRecordCodec<V>` functional interface without changing processor or `dmn.outcome/1` semantics:
 
 ```java
 DmnRecordCodec<GenericRecord> avroCodec = record -> mapAvroFieldsToBigDecimalMap(record);
