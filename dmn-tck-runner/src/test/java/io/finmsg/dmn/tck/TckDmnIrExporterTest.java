@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
  * </pre>
  */
 class TckDmnIrExporterTest {
-	private static final String TCK_REVISION = "ce9dbb4fd378cd5e07f38282dd32ad253b22d940";
+	private static final String TCK_REVISION = "83608b156ec261462f55d9826ea11bc44f3d9c7d";
 	private static final String DMNIR_SCHEMA_VERSION = "1.0";
 	private static final List<String> CATALOGUE_ROOTS = List.of("compliance-level-2", "compliance-level-3");
 

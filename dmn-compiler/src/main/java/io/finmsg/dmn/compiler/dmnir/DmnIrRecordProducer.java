@@ -447,6 +447,42 @@ final class DmnIrRecordProducer {
 		return targets;
 	}
 
+	private record ResolvedServiceTarget(DmnSemanticModel model, DrgElement element) {
+	}
+
+	private ResolvedServiceTarget resolveServiceHref(String href, DmnSemanticModel owner) {
+		int hash = href.lastIndexOf('#');
+		String targetNs = hash > 0 ? href.substring(0, hash) : owner.identity().namespace();
+		String targetId = hash >= 0 ? href.substring(hash + 1) : href;
+		DmnSemanticModel targetModel = models.getOrDefault(targetNs, owner);
+		for (var el : targetModel.model().getDrgElementsList()) {
+			String id = switch (el.getElementCase()) {
+				case INPUT_DATA -> el.getInputData().getNode().getId();
+				case DECISION -> el.getDecision().getNode().getId();
+				case BUSINESS_KNOWLEDGE_MODEL -> el.getBusinessKnowledgeModel().getNode().getId();
+				case DECISION_SERVICE -> el.getDecisionService().getNode().getId();
+				default -> "";
+			};
+			if (targetId.equals(id)) {
+				return new ResolvedServiceTarget(targetModel, el);
+			}
+		}
+		return null;
+	}
+
+	private static String qualifiedServiceOutputName(String localName, String targetNs, DmnSemanticModel owner) {
+		if (owner.identity().namespace().equals(targetNs)) {
+			return localName;
+		}
+		for (var imp : owner.model().getImportsList()) {
+			if (targetNs.equals(imp.getNamespace())) {
+				String alias = imp.getName();
+				return alias == null || alias.isBlank() ? localName : alias + "." + localName;
+			}
+		}
+		return localName;
+	}
+
 	private List<InformationItem> decisionServiceParameters(DecisionService ds, DmnSemanticModel owner) {
 		List<InformationItem> params = new ArrayList<>();
 		List<ElementReference> refs = new ArrayList<>();
@@ -454,21 +490,20 @@ final class DmnIrRecordProducer {
 		refs.addAll(ds.getInputDecisionsList());
 		for (var ref : refs) {
 			String href = ref.getHref();
-			String targetId = href.startsWith("#") ? href.substring(1) : href;
-			String paramName = targetId;
+			ResolvedServiceTarget resolved = resolveServiceHref(href, owner);
+			String localName = href.lastIndexOf('#') >= 0 ? href.substring(href.lastIndexOf('#') + 1) : href;
 			TypeReference paramType = TypeReference.getDefaultInstance();
-			for (var el : owner.model().getDrgElementsList()) {
-				if (el.hasInputData() && el.getInputData().getNode().getId().equals(targetId)) {
-					paramName = el.getInputData().getVariable().getNode().getName();
-					paramType = el.getInputData().getVariable().getType();
-					break;
-				}
-				if (el.hasDecision() && el.getDecision().getNode().getId().equals(targetId)) {
-					paramName = el.getDecision().getVariable().getNode().getName();
-					paramType = el.getDecision().getVariable().getType();
-					break;
+			if (resolved != null) {
+				if (resolved.element().hasInputData()) {
+					localName = resolved.element().getInputData().getVariable().getNode().getName();
+					paramType = resolved.element().getInputData().getVariable().getType();
+				} else if (resolved.element().hasDecision()) {
+					localName = resolved.element().getDecision().getVariable().getNode().getName();
+					paramType = resolved.element().getDecision().getVariable().getType();
 				}
 			}
+			boolean isLocal = resolved == null || resolved.model() == owner;
+			String paramName = isLocal ? localName : resolved.model().identity().namespace() + "#" + localName;
 			params.add(InformationItem.newBuilder().setNode(Node.newBuilder().setName(paramName)).setType(paramType)
 					.build());
 		}
@@ -491,12 +526,18 @@ final class DmnIrRecordProducer {
 		inputRefs.addAll(ds.getInputDecisionsList());
 		for (int i = 0; i < params.size(); i++) {
 			String binding = path + "/parameter[" + i + "]";
-			var formal = variable(params.get(i), model);
+			String href = inputRefs.get(i).getHref();
+			ResolvedServiceTarget resolved = resolveServiceHref(href, model);
+			DmnSemanticModel targetModel = resolved != null ? resolved.model() : model;
+			var formal = variable(params.get(i), targetModel);
 			var paramBinding = DmnIrLocalBinding.newBuilder().setBindingId(binding).setVariable(formal).build();
 			localBindings.put(binding, paramBinding);
-			String href = inputRefs.get(i).getHref();
-			String targetId = href.startsWith("#") ? href.substring(1) : href;
-			localBindings.put("$ds$" + targetId, paramBinding);
+			String targetNs = targetModel.identity().namespace();
+			String targetId = href.lastIndexOf('#') >= 0 ? href.substring(href.lastIndexOf('#') + 1) : href;
+			localBindings.put("$ds$" + targetNs + "#" + targetId, paramBinding);
+			if (targetModel == model) {
+				localBindings.put("$ds$" + targetId, paramBinding);
+			}
 			bkmBuilder.addParameters(DmnIrBkmParameter.newBuilder().setBindingId(binding).setVariable(formal));
 		}
 		// Collect output decisions (and encapsulated decisions if needed)
@@ -504,59 +545,54 @@ final class DmnIrRecordProducer {
 		Set<DmnIrReference> globals = new HashSet<>();
 		for (int i = 0; i < ds.getEncapsulatedDecisionsCount(); i++) {
 			String href = ds.getEncapsulatedDecisions(i).getHref();
-			String encId = href.startsWith("#") ? href.substring(1) : href;
-			for (var el : model.model().getDrgElementsList()) {
-				if (el.hasDecision() && el.getDecision().getNode().getId().equals(encId)) {
-					var dec = el.getDecision();
-					String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
-					DmnIrExpression encExpr = decisionExprForService(dec, model, decPath, globals);
-					if (encExpr != null) {
-						String ep = path + "/encapsulated[" + i + "]";
-						var encVar = variable(dec.getVariable(), model, expressionType(encExpr)).toBuilder().clearId()
-								.build();
-						var encBinding = DmnIrLocalBinding.newBuilder().setBindingId(ep).setVariable(encVar)
-								.setValue(encExpr).build();
-						encapsulatedBindings.add(encBinding);
-						localBindings.put(ep, encBinding);
-						localBindings.put("$ds$" + encId, encBinding);
+			ResolvedServiceTarget resolved = resolveServiceHref(href, model);
+			if (resolved != null && resolved.element().hasDecision()) {
+				var dec = resolved.element().getDecision();
+				String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
+				DmnIrExpression encExpr = decisionExprForService(dec, resolved.model(), decPath, globals);
+				if (encExpr != null) {
+					String ep = path + "/encapsulated[" + i + "]";
+					var encVar = variable(dec.getVariable(), resolved.model(), expressionType(encExpr)).toBuilder()
+							.clearId().build();
+					var encBinding = DmnIrLocalBinding.newBuilder().setBindingId(ep).setVariable(encVar)
+							.setValue(encExpr).build();
+					encapsulatedBindings.add(encBinding);
+					localBindings.put(ep, encBinding);
+					localBindings.put("$ds$" + resolved.model().identity().namespace() + "#" + dec.getNode().getId(),
+							encBinding);
+					if (resolved.model() == model) {
+						localBindings.put("$ds$" + dec.getNode().getId(), encBinding);
 					}
-					break;
 				}
 			}
 		}
 		DmnIrExpression body = null;
 		if (ds.getOutputDecisionsCount() == 1) {
-			String href = ds.getOutputDecisions(0).getHref();
-			String outId = href.startsWith("#") ? href.substring(1) : href;
-			for (var el : model.model().getDrgElementsList()) {
-				if (el.hasDecision() && el.getDecision().getNode().getId().equals(outId)) {
-					var dec = el.getDecision();
-					String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
-					body = decisionExprForService(dec, model, decPath, globals);
-					break;
-				}
+			ResolvedServiceTarget resolved = resolveServiceHref(ds.getOutputDecisions(0).getHref(), model);
+			if (resolved != null && resolved.element().hasDecision()) {
+				var dec = resolved.element().getDecision();
+				String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
+				body = decisionExprForService(dec, resolved.model(), decPath, globals);
 			}
 		} else if (ds.getOutputDecisionsCount() > 1) {
 			usedLocalProfile = true;
 			var ctxLit = DmnIrContextLiteral.newBuilder();
 			for (int i = 0; i < ds.getOutputDecisionsCount(); i++) {
-				String href = ds.getOutputDecisions(i).getHref();
-				String outId = href.startsWith("#") ? href.substring(1) : href;
-				for (var el : model.model().getDrgElementsList()) {
-					if (el.hasDecision() && el.getDecision().getNode().getId().equals(outId)) {
-						var dec = el.getDecision();
-						String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
-						DmnIrExpression expr = decisionExprForService(dec, model, decPath, globals);
-						if (expr != null) {
-							String ep = path + "/output[" + i + "]";
-							var entryVar = DmnIrVariable.newBuilder().setName(dec.getNode().getName())
-									.setType(DmnIrScalarType.SCALAR_TYPE_NULL).build();
-							var entryBinding = DmnIrLocalBinding.newBuilder().setBindingId(ep).setVariable(entryVar)
-									.setValue(expr).build();
-							ctxLit.addEntries(entryBinding);
-							localBindings.put(ep, entryBinding);
-						}
-						break;
+				ResolvedServiceTarget resolved = resolveServiceHref(ds.getOutputDecisions(i).getHref(), model);
+				if (resolved != null && resolved.element().hasDecision()) {
+					var dec = resolved.element().getDecision();
+					String decPath = "definitions/decision[" + dec.getNode().getName() + "]/logic";
+					DmnIrExpression expr = decisionExprForService(dec, resolved.model(), decPath, globals);
+					if (expr != null) {
+						String ep = path + "/output[" + i + "]";
+						String outName = qualifiedServiceOutputName(dec.getNode().getName(),
+								resolved.model().identity().namespace(), model);
+						var entryVar = DmnIrVariable.newBuilder().setName(outName)
+								.setType(DmnIrScalarType.SCALAR_TYPE_NULL).build();
+						var entryBinding = DmnIrLocalBinding.newBuilder().setBindingId(ep).setVariable(entryVar)
+								.setValue(expr).build();
+						ctxLit.addEntries(entryBinding);
+						localBindings.put(ep, entryBinding);
 					}
 				}
 			}
@@ -1096,7 +1132,12 @@ final class DmnIrRecordProducer {
 				return typed(localType.build())
 						.setLocalReference(DmnIrLocalReference.newBuilder().setBindingId(local.getBindingId())).build();
 			}
-			var dsParam = localBindings.get("$ds$" + symbol.symbolId());
+			var dsParam = !symbol.targetNamespace().isBlank()
+					? localBindings.get("$ds$" + symbol.targetNamespace() + "#" + symbol.symbolId())
+					: null;
+			if (dsParam == null) {
+				dsParam = localBindings.get("$ds$" + symbol.symbolId());
+			}
 			if (dsParam != null && !dsParam.hasClosure()) {
 				var variable = dsParam.getVariable();
 				var localType = DmnIrTypeReference.newBuilder();

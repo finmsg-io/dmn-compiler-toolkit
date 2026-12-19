@@ -130,12 +130,28 @@ public class DmnGrpcGenerator {
 					var outputs = new ArrayList<String>();
 					if (element.hasDecisionService()) {
 						for (var reference : element.getDecisionService().getOutputDecisionsList()) {
-							String id = reference.getHref().substring(reference.getHref().lastIndexOf('#') + 1);
-							String output = semantic.model().getDrgElementsList().stream()
+							String href = reference.getHref();
+							int hash = href.lastIndexOf('#');
+							String targetNs = hash > 0 ? href.substring(0, hash) : semantic.identity().namespace();
+							String id = hash >= 0 ? href.substring(hash + 1) : href;
+							var targetSemantic = compilation.semanticResult().models().stream()
+									.filter(m -> m.identity().namespace().equals(targetNs)).findFirst()
+									.orElse(semantic);
+							String localOutput = targetSemantic.model().getDrgElementsList().stream()
 									.filter(node -> node.hasDecision()
 											&& node.getDecision().getNode().getId().equals(id))
 									.map(node -> node.getDecision().getNode().getName()).findFirst()
-									.orElseThrow(() -> new IllegalArgumentException("Unknown service output " + id));
+									.orElseThrow(() -> new IllegalArgumentException("Unknown service output " + href));
+							String output = localOutput;
+							if (!semantic.identity().namespace().equals(targetNs)) {
+								for (var imp : semantic.model().getImportsList()) {
+									if (targetNs.equals(imp.getNamespace()) && imp.getName() != null
+											&& !imp.getName().isBlank()) {
+										output = imp.getName() + "." + localOutput;
+										break;
+									}
+								}
+							}
 							outputs.add(output);
 						}
 					} else {

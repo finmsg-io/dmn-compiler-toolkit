@@ -451,8 +451,8 @@ public final class DmnSemanticAnalyzer implements DmnSemanticPass<DmnSemanticAna
 		private void validateUniqueReferences(List<ElementReference> references, String path, SourceLocation location) {
 			Set<String> seen = new HashSet<>();
 			for (int i = 0; i < references.size(); i++) {
-				String id = referenceId(references.get(i).getHref());
-				if (!id.isBlank() && !seen.add(id)) {
+				String key = canonicalReferenceKey(references.get(i).getHref());
+				if (!key.isBlank() && !seen.add(key)) {
 					error("DUPLICATE_DECISION_SERVICE_REFERENCE", path + "[" + i + "]", "Decision-service reference '"
 							+ references.get(i).getHref() + "' is listed more than once.", location);
 				}
@@ -471,11 +471,11 @@ public final class DmnSemanticAnalyzer implements DmnSemanticPass<DmnSemanticAna
 				SourceLocation location, Map<String, String> roles) {
 			Set<String> seenInRole = new HashSet<>();
 			for (int i = 0; i < references.size(); i++) {
-				String id = referenceId(references.get(i).getHref());
-				if (id.isBlank() || !seenInRole.add(id)) {
+				String key = canonicalReferenceKey(references.get(i).getHref());
+				if (key.isBlank() || !seenInRole.add(key)) {
 					continue;
 				}
-				String previous = roles.putIfAbsent(id, role);
+				String previous = roles.putIfAbsent(key, role);
 				if (previous != null && !previous.equals(role)) {
 					error("CONFLICTING_DECISION_SERVICE_ROLE", path + "/" + role + "[" + i + "]", "Decision '"
 							+ references.get(i).getHref() + "' is listed as both " + previous + " and " + role + ".",
@@ -1162,6 +1162,16 @@ public final class DmnSemanticAnalyzer implements DmnSemanticPass<DmnSemanticAna
 
 		private void error(String code, String path, String message, SourceLocation location) {
 			diagnostics.add(new DmnSemanticDiagnostic(code, path, message, location));
+		}
+
+		private String canonicalReferenceKey(String href) {
+			String id = referenceId(href);
+			if (id.isBlank()) {
+				return "";
+			}
+			int hash = href.lastIndexOf('#');
+			String ns = hash > 0 ? href.substring(0, hash) : model.getNamespace();
+			return ns + "#" + id;
 		}
 
 		private static String referenceId(String href) {
