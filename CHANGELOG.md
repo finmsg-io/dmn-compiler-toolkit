@@ -9,7 +9,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-## [1.6.0] — 2026-12-13
+## [1.6.0] — 2026-12-19
 
 ### Added
 
@@ -31,6 +31,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - **Onboarding & LSP Authoring (`R16-21`):** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), plus LSP and VS Code `signatureHelp`, `references`, cross-overlay safe `rename`, and diagnostic `codeAction` quick fixes.
   - **Watch, Affected Tests, Linting & Build Profiles (`R16-22`):** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` findings from `HEURISTIC` recommendations), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 digest), and `dmnc watch`.
 - **Unified Decision DevX `P3` Bounded Pilot (`R16-23`):** Added `DmnCounterfactualSearcher` (`dmnc counterfactual` and `dmn/counterfactual` finding minimal runtime-confirmed field changes while honoring `immutableFields` and budget) and `DmnTraceReplay` (`dmn/traceReplay` ordered playback of recorded evaluation frames) with VS Code panel controls.
+- **Decision Authoring & Delivery Tutorial:** Added [docs/guides/decision-authoring-tutorial.md](docs/guides/decision-authoring-tutorial.md) walking end-to-end from `dmnc init` through VS Code editing/stepping/counterfactuals, `dmnc` CI gates, Antigravity DMN Workbench MCP integration, and three JVM deployment modes (Interpreter, Generated Java, gRPC Sidecar).
+
+### Fixed
+
+- **VS Code, LSP, WASM & DMN Workbench Hardening:** Fixed WASM ABI schema-driven JSON input coercion (ISO dates and `$dmnType` envelopes in `dmn-generator-rust/src/wasm.rs`), improved error surfacing in the Live WASM Playground (`docs/assets/wasm/playground.mjs`), fixed VS Code DRG preview and Try-Decision panel / `dmn-lsp` edge cases, and upgraded the Antigravity DMN Workbench MCP App (`editors/mcp-app/`, `workbench.html`, and `plugin-template`).
 
 ### Changed
 

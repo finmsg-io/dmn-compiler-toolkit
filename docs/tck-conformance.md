@@ -1,6 +1,6 @@
 # TCK Conformance Record
 
-Last reviewed: 2026-12-13 (`v1.5.1`)
+Last reviewed: 2026-12-19 (`v1.6.0`)
 
 This page records the current, self-verified OMG DMN Technology Compatibility Kit (TCK) conformance status of the DMN Compiler Toolkit across all execution backends.
 
