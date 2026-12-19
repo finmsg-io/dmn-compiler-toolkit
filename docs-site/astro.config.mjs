@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'DMN Compiler Toolkit',
-      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL & gRPC.',
+      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams & gRPC.',
       logo: {
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
