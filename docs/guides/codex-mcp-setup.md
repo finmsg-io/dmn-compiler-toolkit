@@ -1,6 +1,6 @@
 # Codex Plain-MCP Setup & Smoke Workflow (`R16-15`)
 
-Pinned toolkit version: **FinMsg DMN Compiler Toolkit `1.6.0`**
+Pinned toolkit version: **FinMsg DMN Compiler Toolkit `1.5.2`**
 MCP transport: **stdio JSON-RPC 2.0** (`2025-03-26` / `2024-11-05`)
 Default filesystem mode: **read-only** (workspace-confined; no writes unless `--allow-write` is explicitly enabled)
 
@@ -16,7 +16,7 @@ command = "java"
 args = [
   "-Xmx256m",
   "-jar",
-  "/absolute/path/to/dmn-lsp-1.6.0-server.jar",
+  "/absolute/path/to/dmn-lsp-1.5.2-server.jar",
   "--mcp",
   "--workspace",
   "/absolute/path/to/your/decision-repo"

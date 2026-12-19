@@ -1,8 +1,8 @@
 # Decision Authoring & Delivery Tutorial: Author, Test, Compile & Run (Java, Generated Java & gRPC)
 
-Last reviewed: 2026-12-15 (`v1.6.0`)
+Last reviewed: 2026-12-19 (`v1.5.2`)
 
-This end-to-end tutorial walks decision authors and developers through the complete **Unified Decision Developer Experience** introduced in Release `1.6.0`:
+This end-to-end tutorial walks decision authors and developers through the complete **Unified Decision Developer Experience** introduced in Release `1.5.2`:
 
 **Scaffold & Health Check → Author in VS Code → Explore, Step, Sanitize & Explain → Verify & Gate Policy Changes → Compile (`DMNIR v1.0`) → Run as Java Interpreter, Generated Java, and gRPC Sidecar.**
 
@@ -11,7 +11,7 @@ This end-to-end tutorial walks decision authors and developers through the compl
 ## Prerequisites
 
 - **JDK 25+** (`java` on `PATH` or `JAVA_HOME`)
-- **FinMsg DMN Compiler Toolkit `1.6.0`** CLI & server JARs (built once from source or downloaded from GitHub Releases):
+- **FinMsg DMN Compiler Toolkit `1.5.2`** CLI & server JARs (built once from source or downloaded from GitHub Releases):
 
 ```bash
 # Build CLI, LSP/MCP server, and gRPC sidecar JARs
@@ -25,14 +25,14 @@ mvn -pl dmn-compiler,dmn-lsp,dmn-grpc -am -DskipTests package
 Set a convenient shell variable for the CLI (or use the GraalVM native `dmnc` binary):
 
 ```bash
-CLI="java -jar dmn-compiler/target/dmn-compiler-1.6.0-cli.jar"
+CLI="java -jar dmn-compiler/target/dmn-compiler-1.5.2-cli.jar"
 ```
 
 ---
 
 ## 1. Scaffold a Decision Project & Check Environment Health
 
-Create a minimal, runnable project with pinned `1.6.0` coordinates, sample policies, a `fixture/v1` regression suite, and a `dmn-build.json` profile:
+Create a minimal, runnable project with pinned `1.5.2` coordinates, sample policies, a `fixture/v1` regression suite, and a `dmn-build.json` profile:
 
 ```bash
 $CLI init ./payment-policy --name PaymentApproval --format json
@@ -45,13 +45,13 @@ $CLI doctor ./payment-policy
 - `payment-policy/fixtures/cases.fixture.json` (strict `fixture/v1` suite)
 - `payment-policy/dmn-build.json` (`build-profile/v1` manifest)
 
-`dmnc doctor` verifies Java 25+, CLI version (`1.6.0`), workspace directory, and `dmn-build.json` validity before you start authoring.
+`dmnc doctor` verifies Java 25+, CLI version (`1.5.2`), workspace directory, and `dmn-build.json` validity before you start authoring.
 
 ---
 
 ## 2. Install & Author the Policy in VS Code
 
-Install the VS Code extension (`editors/vscode`, backed by `dmn-lsp-1.6.0-server.jar`) with one command, then reload VS Code (`Ctrl+Shift+P` / `Cmd+Shift+P` → **Developer: Reload Window**):
+Install the VS Code extension (`editors/vscode`, backed by `dmn-lsp-1.5.2-server.jar`) with one command, then reload VS Code (`Ctrl+Shift+P` / `Cmd+Shift+P` → **Developer: Reload Window**):
 
 ```powershell
 # Windows (PowerShell)
@@ -195,7 +195,7 @@ $CLI diff payment-policy/model/policy-v1.decision \
 
 ## 5. Use the Toolkit as an MCP Plugin in Antigravity (DMN Workbench App + Tools)
 
-The exact same `dmn-lsp-1.6.0-server.jar` runs as a workspace-sandboxed, read-only-by-default **Model Context Protocol (MCP)** server (`--mcp`) with an embedded interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
+The exact same `dmn-lsp-1.5.2-server.jar` runs as a workspace-sandboxed, read-only-by-default **Model Context Protocol (MCP)** server (`--mcp`) with an embedded interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
 
 ### 5.1 Install the Antigravity Plugin
 
@@ -211,7 +211,7 @@ Copy-Item -Recurse editors\mcp-app\plugin-template "$env:USERPROFILE\.gemini\con
 cp -r editors/mcp-app/plugin-template ~/.gemini/config/plugins/dmn-workbench
 ```
 
-2. Edit `~/.gemini/config/plugins/dmn-workbench/mcp_config.json` with absolute paths to your `dmn-lsp-1.6.0-server.jar` and decision repository:
+2. Edit `~/.gemini/config/plugins/dmn-workbench/mcp_config.json` with absolute paths to your `dmn-lsp-1.5.2-server.jar` and decision repository:
 
 ```json
 {
@@ -221,7 +221,7 @@ cp -r editors/mcp-app/plugin-template ~/.gemini/config/plugins/dmn-workbench
       "args": [
         "-Xmx256m",
         "-jar",
-        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.6.0-server.jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.2-server.jar",
         "--mcp",
         "--workspace",
         "/ABSOLUTE/PATH/TO/payment-policy"
@@ -269,13 +269,13 @@ $CLI compile payment-policy/model/policy-v2.decision \
 
 Best for dynamic policy loading, hot reload, and full rule-hit explainability (`evaluateWithTrace`) with zero overhead when tracing is disabled.
 
-Add `io.finmsg.dmn:dmn-compiler:1.6.0` (which transitively brings `dmn-runtime`):
+Add `io.finmsg.dmn:dmn-compiler:1.5.2` (which transitively brings `dmn-runtime`):
 
 ```xml
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler</artifactId>
-    <version>1.6.0</version>
+    <version>1.5.2</version>
 </dependency>
 ```
 
@@ -322,7 +322,7 @@ traced.decisions().forEach(dt ->
 
 Best for ultra-low-latency, zero-reflection, AOT-compiled JVM services (including GraalVM Native Image).
 
-Add `io.finmsg.dmn:dmn-generator-java:1.6.0` at build time and `io.finmsg.dmn:dmn-runtime:1.6.0` at runtime:
+Add `io.finmsg.dmn:dmn-generator-java:1.5.2` at build time and `io.finmsg.dmn:dmn-runtime:1.5.2` at runtime:
 
 ```java
 import io.finmsg.dmn.compiler.*;
@@ -353,14 +353,14 @@ String action = (String) outputs[model.decisionSlots().get("ApprovalAction")];
 System.out.println("Generated Java ApprovalAction = " + action);
 ```
 
-### Mode C — gRPC Sidecar (`dmn-grpc-1.6.0-sidecar.jar`)
+### Mode C — gRPC Sidecar (`dmn-grpc-1.5.2-sidecar.jar`)
 
 Best for polyglot microservices (Go, Python, Node.js, .NET, Java) calling decisions over HTTP/2 gRPC with default-deny `ExternalJavaPolicy` (and optional GraalVM native binary packaging with zero JDK).
 
 1. **Verify loopback health (`--self-test`):**
 
 ```bash
-java -jar dmn-grpc/target/dmn-grpc-1.6.0-sidecar.jar \
+java -jar dmn-grpc/target/dmn-grpc-1.5.2-sidecar.jar \
   --model payment-policy/model/policy-v2.decision \
   --self-test
 ```
@@ -368,7 +368,7 @@ java -jar dmn-grpc/target/dmn-grpc-1.6.0-sidecar.jar \
 2. **Start the gRPC sidecar on port `50051`** (accepts `.decision`, `.dmn`, or portable `.dmnir`):
 
 ```bash
-java -jar dmn-grpc/target/dmn-grpc-1.6.0-sidecar.jar \
+java -jar dmn-grpc/target/dmn-grpc-1.5.2-sidecar.jar \
   --model payment-policy/build/policy-v2.dmnir \
   --port 50051
 ```

@@ -2,7 +2,7 @@
 
 ## Architecture Specification
 
-**Version 3.1 — Release `1.5.1` / `1.6.0` implementation architecture (`100.00%` self-verified TCK conformance across all 8 backends)**
+**Version 3.1 — Release `1.5.2` implementation architecture (`100.00%` self-verified TCK conformance across all 8 backends)**
 
 Related normative material:
 
@@ -21,7 +21,7 @@ Per [ADR-0026](adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](adr/adr
 
 ## Document status
 
-Last reviewed: **2026-12-13** (reflecting shipped `v1.5.1` and active `v1.6.0` work).
+Last reviewed: **2026-12-19** (reflecting `v1.5.2`).
 
 Status labels:
 

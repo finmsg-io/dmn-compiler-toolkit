@@ -1,4 +1,4 @@
-# Unified Decision DevX Contracts (`C0` — Release 1.6.0)
+# Unified Decision DevX Contracts (`C0` — Release 1.5.2)
 
 Status: **Ratified (`R16-12`)**
 
@@ -87,4 +87,4 @@ Host discovery acceptance requires:
 1. `initialize` handshake returning `protocolVersion`, `serverInfo`, and `capabilities.tools`.
 2. `tools/list` enumerating all 12 tools with valid JSON Schema `inputSchema`.
 3. Plain-MCP execution of `dmn_check` -> `dmn_evaluate` (with `trace: true`) -> `dmn_diff_policy` (with `fixture/v1` or legacy dataset) -> error recovery on malformed fixture.
-4. Non-blocking fallback: if a pinned Codex host binary is unavailable in the local environment, plain-MCP stdio smoke verification + Codex setup documentation satisfy the `R16-15` gate without blocking Release 1.6.0.
+4. Non-blocking fallback: if a pinned Codex host binary is unavailable in the local environment, plain-MCP stdio smoke verification + Codex setup documentation satisfy the `R16-15` gate without blocking Release 1.5.2.

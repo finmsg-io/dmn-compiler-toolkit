@@ -63,7 +63,7 @@ To support high-performance incremental compilation and build-tool caching:
 
 1. **Deterministic Fingerprinting (ADR-0011)**: Every compilation output is keyed by a composite SHA-256 hash comprising:
    - Content hashes of all primary and transitively imported DMN XML files.
-   - Exact toolkit release version (e.g., `1.5.1` / `1.6.0`).
+   - Exact toolkit release version (e.g., `1.5.1` / `1.5.2`).
    - Normalized `CompilerOptions` (optimization levels, package names, target dialect).
 2. **Compilation-Scoped Resolution Cache**: The `DmnModelResolver` maintains a cache during a single compilation run to prevent redundant parsing of shared imported sub-models.
 3. **No Stale Failure Caching**: Diagnostic failures are never cached indefinitely across file modification boundaries; any change in source timestamp or hash invalidates the cache immediately.

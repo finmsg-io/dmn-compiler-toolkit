@@ -1,6 +1,6 @@
 # Architecture
 
-Last reviewed: 2026-12-13 (`v1.5.1` / `v1.6.0`)
+Last reviewed: 2026-12-19 (`v1.5.2`)
 
 <!-- generated-toc:start -->
 ## Table of contents

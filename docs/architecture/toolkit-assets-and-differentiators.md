@@ -1,6 +1,6 @@
 # Toolkit Assets and Evidence
 
-Reviewed: 2026-12-13 (`v1.5.1` / `v1.6.0`).
+Reviewed: 2026-12-19 (`v1.5.2`).
 
 The toolkit compiles DMN 1.3 / 1.5 / 1.6 XML and `.decision` DSL models through parsing, semantic analysis, static optimization, Runtime IR, and portable `DMNIR v1.0`, targeting JVM interpretation, generated Java, Apache Spark SQL, Apache Flink SQL, gRPC, standalone Rust / Arrow FFI, and WebAssembly (`wasm32`). This page summarizes concrete assets and links their evidence; it does not claim measured superiority over other DMN products.
 

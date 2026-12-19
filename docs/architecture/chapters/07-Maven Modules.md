@@ -62,7 +62,7 @@ All Maven modules use:
 
 ```text
 groupId: io.finmsg.dmn
-version: 1.6.0
+version: 1.5.2
 Java:    25
 ```
 

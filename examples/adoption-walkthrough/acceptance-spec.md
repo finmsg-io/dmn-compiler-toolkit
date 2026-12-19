@@ -1,4 +1,4 @@
-# Release 1.6.0 Adoption Acceptance Scenario (`R16-06`)
+# Release 1.5.2 Adoption Acceptance Scenario (`R16-06`)
 
 This directory defines the single canonical adoption acceptance scenario shared by `R16-07` (interpreter tracing & explainability), `R16-08` (bounded policy replay diff), and `R16-10` (CI-tested end-to-end adoption walkthrough).
 

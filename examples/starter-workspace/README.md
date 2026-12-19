@@ -1,6 +1,6 @@
-# Minimal Decision Starter Workspace (v1.6.0)
+# Minimal Decision Starter Workspace (v1.5.2)
 
-Pinned toolchain version: **FinMsg DMN Compiler Toolkit `1.6.0`** (default packaging target: `DMNIR v1.0`).
+Pinned toolchain version: **FinMsg DMN Compiler Toolkit `1.5.2`** (default packaging target: `DMNIR v1.0`).
 
 This minimal workspace demonstrates the flagship policy-change loop:
 1. Validate and test a baseline `.decision` policy (`policy-v1.decision`).

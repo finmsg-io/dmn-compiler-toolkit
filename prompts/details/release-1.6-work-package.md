@@ -1,11 +1,11 @@
-# Release 1.6.0 work package — Adoption Workflow, Explainability & Policy Replay
+# Release 1.5.2 work package (retargeted from 1.6.0) — Adoption Workflow, Explainability & Policy Replay
 
-Date: 2026-12-13. Status: **active (`feature/prep-v1.6.0`)** — follows `v1.5.1` (all `v1.5.0` assessment hardening, Astro Starlight migration, and Pass 1 documentation cleanup were shipped in `v1.5.1`).
+Date: 2026-12-13 (retargeted to `v1.5.2` on 2026-12-19 so `v1.6.0` is reserved for Kafka Streams / `IDEA-022`). Status: **active (`feature/prep-v1.5.2`)** — follows `v1.5.1` (all `v1.5.0` assessment hardening, Astro Starlight migration, and Pass 1 documentation cleanup were shipped in `v1.5.1`).
 Baseline: `v1.5.1` (`main` `34e1afb0`).
 
 ---
 
-## Execution progress (`feature/prep-v1.6.0`)
+## Execution progress (`feature/prep-v1.5.2`)
 
 | Slice | Priority | Status | Key verified evidence |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Baseline: `v1.5.1` (`main` `34e1afb0`).
 
 ---
 
-## 1. Core `1.6.0` Adoption Workflow, Explainability & Documentation Slices (`R16-06`..`R16-11`)
+## 1. Core `1.5.2` Adoption Workflow, Explainability & Documentation Slices (`R16-06`..`R16-11`)
 
 Sequenced acceptance-scenario-first so all slices converge into one cohesive user workflow rather than disconnected features:
 
@@ -50,8 +50,8 @@ Sequenced acceptance-scenario-first so all slices converge into one cohesive use
    - Explicitly cover malformed inputs, null handling, and the model-version boundary.
 5. **`R16-10` — Executable End-to-End Adoption Walkthrough:**
    - Deliver one CI-tested walkthrough tying `import -> edit -> synthesize -> explain -> replay diff -> package` together on the `R16-06` model and default packaging target, keeping secondary deployment targets (e.g., Rust, WASM, Spark, Flink, gRPC) as optional extensions.
-6. **`R16-11` — Refine, Refactor & Actualize Documentation (Pre-Release Pass 2 for `v1.6.0`):**
-   - **Mandatory pre-release rerun:** Re-apply the `R151-07` standards across `docs/`, `docs-site/`, `README.md`, guides, and architecture chapters after `R16-06`..`R16-10` complete so all new `v1.6.0` features (tracing, policy diff, Flink streaming example, E2E walkthrough) are covered cleanly.
+6. **`R16-11` — Refine, Refactor & Actualize Documentation (Pre-Release Pass 2 for `v1.5.2`):**
+   - **Mandatory pre-release rerun:** Re-apply the `R151-07` standards across `docs/`, `docs-site/`, `README.md`, guides, and architecture chapters after `R16-06`..`R16-10` complete so all new `v1.5.2` features (tracing, policy diff, Flink streaming example, E2E walkthrough) are covered cleanly.
    - Maintain concise, noise-free prose, zero ideation/Business Model Canvas links, persona-driven Starlight UX, consistent code blocks, humble asset-focused tone, and green `python tools/verify_documentation.py` + `npm --prefix docs-site run build`.
 
 ---
@@ -88,7 +88,7 @@ Builds directly on the ratified `C0 + P0` contracts (`fixture/v1`, `DmnValueCode
 
 | Slice | Scope | Exit gate |
 | --- | --- | --- |
-| **R16-21** (`P2` Onboarding & LSP authoring) | `dmnc init <dir>` (runnable starter project with pinned `1.6.0` manifest, fixture, and build profile), `dmnc doctor` (Java/CLI/LSP/workspace health diagnostics), plus LSP + VS Code `signatureHelp`, `references`, `rename` (unsaved cross-file aware), and diagnostic `codeAction` quick fixes | Cross-file edits validate unsaved changes; `init` creates a starter that passes `check`/`test`/`diff` in CI; `doctor` reports environment & version health cleanly |
+| **R16-21** (`P2` Onboarding & LSP authoring) | `dmnc init <dir>` (runnable starter project with pinned `1.5.2` manifest, fixture, and build profile), `dmnc doctor` (Java/CLI/LSP/workspace health diagnostics), plus LSP + VS Code `signatureHelp`, `references`, `rename` (unsaved cross-file aware), and diagnostic `codeAction` quick fixes | Cross-file edits validate unsaved changes; `init` creates a starter that passes `check`/`test`/`diff` in CI; `doctor` reports environment & version health cleanly |
 | **R16-22** (`P2` Watch, affected tests, lint & build profiles) | `DmnModelLinter` (`dmnc lint`, separating proven findings from heuristics), `DmnBuildProfile` (`dmnc build --profile`, preflight + compile + copyable CLI), `DmnAffectedTestSelector` (dependency-based test selection with conservative full-run fallback & digest cache), and `dmnc watch` | No stale result appears current; affected selection matches full-run failures; lint separates proof from heuristic; build profile preflights and compiles cleanly |
 
 ---
@@ -101,8 +101,8 @@ Builds directly on the ratified `C0 + P0` contracts (`fixture/v1`, `DmnValueCode
 
 ---
 
-## 6. Explicitly Deferred Scope (Post-`1.6.0` / Demand-Gated)
+## 6. Explicitly Deferred Scope (Post-`1.5.2` / Demand-Gated)
 
 - **Deferred until concrete external adopter pull:** KQL (`IDEA-012`), ONNX (`IDEA-018`), SHACL compiler (`IDEA-020`), repository split (`IDEA-017`, deferred by `ADR-0028`), Flow Level 2, and BPMN TCK.
 - **Bounded pilots only (require representative domain data & acceptance cases):** Policy Optimizer (`IDEA-002`), Payment Optimization (`IDEA-013`), and Sanctions Triage (`IDEA-019`).
-- **Ideation repository cleanup (tracked alongside `1.6.0`):** Mark competing DMNIR (`SPEC-001` / `proto/dmn_ir_v1.proto`) and drifted DSL (`SPEC-002`) specs as historical/superseded pointing to the production authority, reconcile proposal statuses and broken relative links, and separate commercial claims into a Hypothesis Register.
+- **Ideation repository cleanup (tracked alongside `1.5.2`):** Mark competing DMNIR (`SPEC-001` / `proto/dmn_ir_v1.proto`) and drifted DSL (`SPEC-002`) specs as historical/superseded pointing to the production authority, reconcile proposal statuses and broken relative links, and separate commercial claims into a Hypothesis Register.

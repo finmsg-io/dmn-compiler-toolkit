@@ -9,7 +9,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-## [1.6.0] — 2026-12-19
+## [1.5.2] — 2026-12-19
 
 ### Added
 
@@ -41,7 +41,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **Architecture & Documentation Accuracy Pass (`R16-11`):** Updated architecture chapters, toolkit assets, module READMEs, `docs/ci-and-publishing.md`, and `tools/verify_documentation.py` to align with implemented APIs, separate future optimizations from implemented behavior, and enforce canonical TCK counts (`3,437` on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`) across maintained docs.
 - **Security & CI Hardening:** Switched `DmnRuntime` external Java class lookup to `Class.forName(..., false, ...)`, added non-loopback bind warnings to `DmnGrpcSidecarMain`, added `dmn-generator-flinksql` to JaCoCo coverage floors (`docs/assets/coverage-floors-1.4.json`), and enabled `cargo clippy` in `.github/workflows/rust-ci.yml`.
-- Release reactor, `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, `docs-site`, and `dmnc` CLI versions bumped to `1.6.0`.
+- Release reactor, `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, `docs-site`, and `dmnc` CLI versions bumped to `1.5.2`.
 
 ## [1.5.1] — 2026-12-13
 

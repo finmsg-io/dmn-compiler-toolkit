@@ -25,7 +25,7 @@
 - [19.20 Summary](#contents-section-20)
 <!-- generated-toc:end -->
 
-> **Backend Status Baseline (`v1.5.1` / `v1.6.0`):** Java (`dmn-generator-java`), Apache Spark SQL (`dmn-generator-sparksql`), Apache Flink SQL (`dmn-generator-flinksql`), generic & typed gRPC (`dmn-grpc` + `dmn-grpc-native`), and standalone Rust / Arrow FFI / WebAssembly (`dmn-generator-rust`, `--target wasm`) are all **implemented and verified** (`3,437 / 3,437` official OMG DMN TCK across all 8 execution backends). The remaining sections in this `[FUTURE]` chapter document exploratory/deferred language targets (Go, C++, LLVM, Python) per [ADR-0028](../adr/adr-0028-release-1-5-capability-and-topology-decision.md).
+> **Backend Status Baseline (`v1.5.2`):** Java (`dmn-generator-java`), Apache Spark SQL (`dmn-generator-sparksql`), Apache Flink SQL (`dmn-generator-flinksql`), generic & typed gRPC (`dmn-grpc` + `dmn-grpc-native`), and standalone Rust / Arrow FFI / WebAssembly (`dmn-generator-rust`, `--target wasm`) are all **implemented and verified** (`3,437 / 3,437` official OMG DMN TCK across all 8 execution backends). The remaining sections in this `[FUTURE]` chapter document exploratory/deferred language targets (Go, C++, LLVM, Python) per [ADR-0028](../adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 <a id="contents-section-1"></a>
 ## 19.1 Purpose

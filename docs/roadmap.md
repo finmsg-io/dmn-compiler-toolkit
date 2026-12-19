@@ -5,7 +5,7 @@ Last reviewed: 2026-12-19
 <!-- generated-toc:start -->
 ## Table of contents
 
-- [`v1.6.0` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v160)
+- [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
 - [`v1.5.0` — WebAssembly, Apache Flink SQL, Bounded MCP Server & Scenario Synthesis](#v150)
 - [`v1.4.0` — Multi-Backend Performance, Arrow FFI, LSP Phase 2, GraalVM `dmnc` CLI & Hardening](#v140)
@@ -15,8 +15,8 @@ Last reviewed: 2026-12-19
 - [`v1.0.0` — Compiler Foundation, 100% Java TCK & Static Optimizer](#v100)
 <!-- generated-toc:end -->
 
-<a id="v160"></a>
-## `v1.6.0` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX
+<a id="v152"></a>
+## `v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX
 
 - [x] **Interpreter Tracing & Explainability (`R16-07`):** Added zero-overhead-when-disabled `DmnRuntime.evaluateWithTrace(...)`, `DmnCompiledModel.evaluateWithTrace(...)`, `dmnc eval --trace`, and MCP `dmn_evaluate` `trace: true` capturing matched vs. selected rules, dynamic dependencies, and intermediate values
 - [x] **Bounded Policy Replay Diff & CI Gates (`R16-08`, `R16-18`):** Added `DmnPolicyDiff`, `dmnc diff` (`--dataset`, `--format pr-md`, `--evidence`, `--bundle-out`, `--fail-on-output-change`, `--fail-on-trace-change`), and MCP `dmn_diff_policy` (12th MCP tool) with FEEL-aware equality and deterministic replay bundles

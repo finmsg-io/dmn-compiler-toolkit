@@ -397,7 +397,7 @@ flowchart TD
 The implemented CLI is `io.finmsg.dmn.compiler.cli.DmnDslCli` (packaged as the shaded `dmn-compiler-*-cli.jar`, usage name `dmnc`):
 
 ```bash
-CLI="dmn-compiler/target/dmn-compiler-1.6.0-cli.jar"
+CLI="dmn-compiler/target/dmn-compiler-1.5.2-cli.jar"
 
 java -jar "$CLI" check      model.decision [--strict] [--format text|json]
 java -jar "$CLI" format     model.decision [--write|--check]

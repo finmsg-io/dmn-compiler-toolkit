@@ -6,7 +6,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-const app = new App({ name: "dmn-workbench", version: "1.6.0" }, {});
+const app = new App({ name: "dmn-workbench", version: "1.5.2" }, {});
 
 let currentPath = "";
 let activeTab = "eval";

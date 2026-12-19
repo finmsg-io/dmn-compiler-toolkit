@@ -30,7 +30,7 @@
 - [21.25 Performance Summary](#contents-section-25)
 <!-- generated-toc:end -->
 
-> **Performance Verification Baseline (`v1.5.1` / `v1.6.0`):** Zero-reflection Java codegen (`JAVA-OPT-01/02`), stack-inline `DECIMAL128` standalone Rust / Arrow FFI (`RUST-OPT-01..03`), and pure-CTE Spark SQL / Flink SQL (`0` UDFs) are implemented and measured in cross-provider benchmarks (`dmn-benchmarks`, `benchmarks/cross-provider/`). See the [Performance & Benchmarks Guide](../../guides/performance-and-benchmarks.md) for current host-scoped figures and methodology boundaries.
+> **Performance Verification Baseline (`v1.5.2`):** Zero-reflection Java codegen (`JAVA-OPT-01/02`), stack-inline `DECIMAL128` standalone Rust / Arrow FFI (`RUST-OPT-01..03`), and pure-CTE Spark SQL / Flink SQL (`0` UDFs) are implemented and measured in cross-provider benchmarks (`dmn-benchmarks`, `benchmarks/cross-provider/`). See the [Performance & Benchmarks Guide](../../guides/performance-and-benchmarks.md) for current host-scoped figures and methodology boundaries.
 
 <a id="contents-section-1"></a>
 ## 21.1 Purpose
