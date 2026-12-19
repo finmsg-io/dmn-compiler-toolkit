@@ -153,17 +153,17 @@ def verify_parity(
             assert (j_xml_dir / fname).read_bytes() == (c_xml_dir / fname).read_bytes(), f"XML mismatch in {fname}"
         checks["export"] = {"exitCode": c_rc, "byteIdentical": True, "files": c_exp["files"]}
 
-        # 6. Negative exit codes: usage error (2) and broken input (1)
-        j_rc2, _, _, _ = run_cli(jvm_cmd, ["nonexistent-cmd"])
-        c_rc2, _, _, _ = run_cli(candidate_cmd, ["nonexistent-cmd"], candidate_env)
-        assert j_rc2 == 2 and c_rc2 == 2, f"Expected exit 2 for unknown cmd, got jvm={j_rc2}, cand={c_rc2}"
+        # 6. Negative exit codes (dmn.outcome/1): usage error (3) and compile/parse error (2)
+        j_rc3, _, _, _ = run_cli(jvm_cmd, ["nonexistent-cmd"])
+        c_rc3, _, _, _ = run_cli(candidate_cmd, ["nonexistent-cmd"], candidate_env)
+        assert j_rc3 == 3 and c_rc3 == 3, f"Expected exit 3 for unknown cmd, got jvm={j_rc3}, cand={c_rc3}"
 
         broken = tmp_path / "broken.decision"
         broken.write_text('model Broken\nnamespace "urn:broken"\ndecision D:\n', encoding="utf-8")
-        j_rc1, _, _, _ = run_cli(jvm_cmd, ["check", str(broken), "--format", "json"])
-        c_rc1, _, _, _ = run_cli(candidate_cmd, ["check", str(broken), "--format", "json"], candidate_env)
-        assert j_rc1 == 1 and c_rc1 == 1, f"Expected exit 1 for broken model, got jvm={j_rc1}, cand={c_rc1}"
-        checks["exitCodes"] = {"usageError": c_rc2, "parseError": c_rc1}
+        j_rc2, _, _, _ = run_cli(jvm_cmd, ["check", str(broken), "--format", "json"])
+        c_rc2, _, _, _ = run_cli(candidate_cmd, ["check", str(broken), "--format", "json"], candidate_env)
+        assert j_rc2 == 2 and c_rc2 == 2, f"Expected exit 2 for broken model, got jvm={j_rc2}, cand={c_rc2}"
+        checks["exitCodes"] = {"usageError": c_rc3, "parseError": c_rc2}
 
         # Startup & check latency measurement (5 runs)
         help_times = [run_cli(candidate_cmd, ["--help"], candidate_env)[3] for _ in range(5)]
