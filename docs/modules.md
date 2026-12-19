@@ -18,6 +18,7 @@
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-generator-flinksql](#dmn-generator-flinksql)
 - [dmn-grpc](#contents-section-11)
+- [dmn-integration-kafka-streams](#dmn-integration-kafka-streams)
 - [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
 - [Opt-in: dmn-tck & dmn-tck-runner](#contents-section-13)
@@ -206,6 +207,12 @@ Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR
 ## `dmn-grpc`
 
 Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`), and a standalone/GraalVM Native Image gRPC sidecar (`dmn-grpc-*-sidecar.jar` / `dmn-grpc-native`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead; verified at `3,437 / 3,437` TCK on both generic and typed gRPC.
+
+
+<a id="dmn-integration-kafka-streams"></a>
+## `dmn-integration-kafka-streams`
+
+Provides deterministic, in-process **Apache Kafka Streams `4.x`** integration (`DmnKafkaStreamsEvaluator`, `DmnFixedKeyProcessorSupplier`, `DmnLosslessJsonSerde`, `DmnRecordCodec`, `DmnOutcomeEnvelope`, `DmnOutcomeHeaders`, and `DmnTombstonePolicy`) without pulling Kafka dependencies into `dmn-runtime` or compiler modules into streaming runtimes. Preserves exact `BigDecimal` precision and `$dmnType` temporals, honors Kafka tombstone policies (`PASS_THROUGH_TOMBSTONE` by default), distinguishes FEEL `null` results from tombstones, and routes malformed payloads or domain errors into typed `dmn.outcome/1` envelopes with Kafka headers for zero-deserialization DLQ routing. See [ADR-0029](architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md).
 
 
 <a id="dmn-lsp"></a>
