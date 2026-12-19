@@ -246,8 +246,9 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Data & Streaming (Spark / Flink)',
+          label: 'Data & Streaming (Spark / Flink / Kafka)',
           items: [
+            { label: 'Apache Kafka Streams Guide', slug: 'guides/kafka-streams-developer-guide' },
             { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
             { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
           ],

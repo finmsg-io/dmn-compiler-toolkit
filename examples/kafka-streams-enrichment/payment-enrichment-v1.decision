@@ -1,0 +1,63 @@
+model "Kafka Streams Payment Enrichment v1"
+namespace "urn:finmsg:examples:kafka:payment-enrichment:v1"
+
+input Amount: number
+input Currency: string
+input Channel: string
+
+decision InputStatus: string
+  requires Amount, Currency, Channel
+  = if Amount = null then "MISSING_AMOUNT"
+    else if Currency = null then "MISSING_CURRENCY"
+    else if Channel = null then "MISSING_CHANNEL"
+    else if Amount <= 0 then "MALFORMED_AMOUNT"
+    else if not(Currency = "EUR" or Currency = "USD" or Currency = "CHF") then "UNSUPPORTED_CURRENCY"
+    else if not(Channel = "SEPA" or Channel = "INSTANT" or Channel = "WIRE") then "MALFORMED_CHANNEL"
+    else "VALID"
+
+decision RiskTier: string
+  requires InputStatus, Amount, Channel
+  table FIRST {
+    when InputStatus: string | Amount: number | Channel: string => RiskTier: string
+    | != "VALID" | -        | -         => "INVALID"
+    | "VALID"    | >= 50000 | -         => "HIGH"
+    | "VALID"    | >= 10000 | "INSTANT" => "MEDIUM"
+    | "VALID"    | -        | -         => "LOW"
+  }
+
+decision ReleaseAction: string
+  requires InputStatus, RiskTier
+  table FIRST {
+    when InputStatus: string | RiskTier: string => ReleaseAction: string
+    | != "VALID" | -        => "QUARANTINE"
+    | "VALID"    | "HIGH"   => "MANUAL_REVIEW"
+    | "VALID"    | "MEDIUM" => "AUTO_RELEASE_MONITORED"
+    | "VALID"    | "LOW"    => "AUTO_RELEASE"
+  }
+
+test "valid small SEPA payment auto-releases" {
+  given Amount = 2500.05
+  given Currency = "EUR"
+  given Channel = "SEPA"
+  expect InputStatus = "VALID"
+  expect RiskTier = "LOW"
+  expect ReleaseAction = "AUTO_RELEASE"
+}
+
+test "valid instant payment at exact boundary triggers monitored release" {
+  given Amount = 10000
+  given Currency = "EUR"
+  given Channel = "INSTANT"
+  expect InputStatus = "VALID"
+  expect RiskTier = "MEDIUM"
+  expect ReleaseAction = "AUTO_RELEASE_MONITORED"
+}
+
+test "malformed negative amount is quarantined" {
+  given Amount = -100
+  given Currency = "EUR"
+  given Channel = "SEPA"
+  expect InputStatus = "MALFORMED_AMOUNT"
+  expect RiskTier = "INVALID"
+  expect ReleaseAction = "QUARANTINE"
+}
