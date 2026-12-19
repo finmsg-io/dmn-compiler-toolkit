@@ -10,6 +10,7 @@ This guide shows how to evaluate compiled DMN 1.3 / 1.5 / 1.6 models **in-proces
 - **Minimal runtime footprint:** Depends only on `dmn-runtime`, `dmn-runtime-ir`, `dmn-ir-codec`, and `slf4j-api`, with `org.apache.kafka:kafka-streams` declared `provided`. No compiler, XML, ANTLR, or Jackson/Gson dependencies are pulled into your streaming service.
 - **Exact `BigDecimal` precision:** Built-in `DmnLosslessJsonSerde` conforms bit-for-bit to `docs/assets/exact-value-codec-vectors-v1.json` — JSON numbers parse directly to `BigDecimal` and serialize via `BigDecimal#toPlainString()` without IEEE-754 `double` rounding, and `$dmnType` temporals (`date`, `time`, `dateTime`, `duration`) round-trip losslessly.
 - **Tombstone & poison-pill safe:** Kafka tombstones (`key -> null`) pass through untouched by default (`DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE`), FEEL `null` results emit a valid `OK` envelope (never a tombstone), and malformed payloads or domain evaluation errors emit typed `dmn.outcome/1` envelopes routable to a DLQ topic without crashing the stream thread.
+- **Full OMG DMN TCK verified:** Verified **`3,439 / 3,439` (`100.00%`)** official CL2/CL3 cases end-to-end through `DmnKafkaStreamsTopology`, `DmnLosslessJsonSerde`, and `TopologyTestDriver` (`mvn -Ptck,tck-kafka -pl dmn-tck-runner -am test -Dtest=KafkaStreamsTckExecutionTest`).
 
 ---
 
@@ -22,7 +23,7 @@ Add `dmn-integration-kafka-streams` alongside your application's `kafka-streams`
     <dependency>
         <groupId>io.finmsg.dmn</groupId>
         <artifactId>dmn-integration-kafka-streams</artifactId>
-        <version>1.5.2</version>
+        <version>1.6.0</version>
     </dependency>
     <dependency>
         <groupId>org.apache.kafka</groupId>

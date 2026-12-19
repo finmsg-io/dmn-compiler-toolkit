@@ -196,6 +196,11 @@ public final class DmnLosslessJsonCodec {
 	}
 
 	private static Object parseTime(String raw) {
+		int at = raw.indexOf('@');
+		if (at > 0) {
+			return new DmnRuntime.NamedZoneTime(LocalTime.parse(raw.substring(0, at)),
+					java.time.ZoneId.of(raw.substring(at + 1)));
+		}
 		if (raw.contains("Z") || raw.contains("z") || raw.contains("+") || raw.lastIndexOf('-') > 2) {
 			return OffsetTime.parse(raw);
 		}
@@ -203,6 +208,11 @@ public final class DmnLosslessJsonCodec {
 	}
 
 	private static Object parseDateTime(String raw) {
+		int at = raw.indexOf('@');
+		if (at > 0) {
+			return new DmnRuntime.NamedZoneDateTime(LocalDateTime.parse(raw.substring(0, at)),
+					java.time.ZoneId.of(raw.substring(at + 1)));
+		}
 		if (raw.contains("[")) {
 			return ZonedDateTime.parse(raw);
 		}

@@ -11,7 +11,7 @@ from documentation_links import documentation_link_errors
 
 ROOT = Path(__file__).resolve().parents[1]
 SPARK_BACKEND = "optimized-generated-sparksql-hybrid"
-TCK_REVISION = "ce9dbb4fd378cd5e07f38282dd32ad253b22d940"
+TCK_REVISION = "83608b156ec261462f55d9826ea11bc44f3d9c7d"
 
 
 def validate_spark_evidence(data: dict, page: str) -> list[str]:
@@ -23,8 +23,8 @@ def validate_spark_evidence(data: dict, page: str) -> list[str]:
             raise ValueError("expected the optimized Spark hybrid backend only")
         outcomes = data["outcomes"]
         denominator = data["inventory"]["decodedCases"]
-        if denominator != 3437 or len(outcomes) != denominator:
-            raise ValueError("expected all 3,437 pinned official cases")
+        if denominator != 3439 or len(outcomes) != denominator:
+            raise ValueError("expected all 3,439 pinned official cases")
         keys = set()
         counts = Counter()
         for outcome in outcomes:
@@ -125,7 +125,7 @@ def main() -> int:
             if page in current_tck_pages and stale_tck.search(line):
                 errors.append(
                     f"{page.relative_to(ROOT)}:{line_number}: stale TCK count or revision hash "
-                    f"(expected 3,437 on {TCK_REVISION})"
+                    f"(expected 3,439 on {TCK_REVISION})"
                 )
 
     if errors:
@@ -133,7 +133,7 @@ def main() -> int:
         print("\n".join(f"- {error}" for error in errors))
         return 1
     print(f"Documentation facts verified for {len(expected)} reactor modules; "
-          "current Spark checkpoint matches 3,437 unique native passing outcomes. "
+          "current Spark checkpoint matches 3,439 unique native passing outcomes. "
           f"Publication/orphan policy enforced; local links/fragments checked on {page_count} maintained pages and all navigation targets. "
           "Historical/proposal/ADR bodies and remote URLs are outside the link-check scope; "
           "architectural claims are not proved by these checks.")

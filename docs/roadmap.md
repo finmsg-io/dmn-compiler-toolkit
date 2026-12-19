@@ -5,6 +5,7 @@ Last reviewed: 2026-12-19
 <!-- generated-toc:start -->
 ## Table of contents
 
+- [`v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance](#v160)
 - [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
 - [`v1.5.0` — WebAssembly, Apache Flink SQL, Bounded MCP Server & Scenario Synthesis](#v150)
@@ -14,6 +15,13 @@ Last reviewed: 2026-12-19
 - [`v1.1.0` — Spark SQL & gRPC Backends](#v110)
 - [`v1.0.0` — Compiler Foundation, 100% Java TCK & Static Optimizer](#v100)
 <!-- generated-toc:end -->
+
+<a id="v160"></a>
+## `v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance
+
+- [x] **Apache Kafka Streams `4.x` Integration (`KS-01`–`KS-04`, [ADR-0029](architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)):** Added `dmn-integration-kafka-streams` (`kafka.version = 4.1.0` `provided`), `DmnKafkaStreamsEvaluator`, `DmnFixedKeyProcessorSupplier`, `DmnKafkaStreamsTopology`, `DmnLosslessJsonSerde`, `DmnProtobufRecordCodec`, `dmn.outcome/1` envelope & headers, `DmnTombstonePolicy`, CI-verified `examples/kafka-streams-enrichment/`, 16-thread concurrency & Generated-Java parity tests, and [Apache Kafka Streams 4.x Developer Guide](guides/kafka-streams-developer-guide.md)
+- [x] **Official OMG DMN TCK Upgraded to `3,439 / 3,439` (`100.00%`, `TCK-01`):** Upgraded `tck-official` to `83608b156ec261462f55d9826ea11bc44f3d9c7d` (adding `#753` imported child inputs and decisions in `0085-decision-services`), fixed cross-namespace `DecisionService` lowering across semantic analysis, Runtime IR, DMNIR, and gRPC, regenerated the `3,439`-case `.dmnir` archive, and verified `3,439 / 3,439` across all engines
+- [x] **Documentation & CI Modernization:** Added [Apache Spark SQL Developer Guide](guides/spark-sql-developer-guide.md), updated Starlight `Data & Streaming` navigation, and upgraded GitHub Actions to Node 24 (`v7`)
 
 <a id="v152"></a>
 ## `v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX

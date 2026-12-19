@@ -43,7 +43,7 @@ public final class DmnBuildProfile {
 		String source = requireNonBlank(map, "source");
 		String target = map.get("target") instanceof String s && !s.isBlank() ? s : "dmnir";
 		String out = map.get("out") instanceof String s && !s.isBlank() ? s : "build/model.dmnir";
-		String ver = map.get("toolkitVersion") instanceof String s ? s : "1.5.2";
+		String ver = map.get("toolkitVersion") instanceof String s ? s : "1.6.0";
 		boolean preflight = !Boolean.FALSE.equals(map.get("preflight"));
 		boolean strict = Boolean.TRUE.equals(map.get("strict"));
 		return new Profile(sv, ver, source, target, out, preflight, strict);

@@ -9,6 +9,28 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-19
+
+### Added
+
+- **Apache Kafka Streams `4.x` Integration (`KS-01`–`KS-04`, `dmn-integration-kafka-streams`, [ADR-0029](docs/architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)):**
+  - Added optional `io.finmsg.dmn:dmn-integration-kafka-streams` module pinned to Apache Kafka `4.1.0` (`provided`, zero `dmn-compiler` compile dependencies, zero impact on `dmn-runtime`).
+  - Shipped immutable, thread-safe `DmnKafkaStreamsEvaluator` (`DmnRuntime` with optional `evaluateWithTrace`, Generated Java `forFunction`, and `DMNIR v1.0` canonical SHA-256), `DmnFixedKeyProcessorSupplier` (`FixedKeyProcessor` API with deterministic `recordTimestampInputKey` binding), and ergonomic `DmnKafkaStreamsTopology` (`enrich`, `enrichJson`, `enrichAndRoute`).
+  - Shipped zero-dependency `DmnLosslessJsonCodec` / `DmnLosslessJsonSerde` (conformance-verified against `docs/assets/exact-value-codec-vectors-v1.json`) and `DmnProtobufRecordCodec` (`MessageOrBuilder`, `DynamicMessage`, `google.protobuf.Struct`, `Timestamp`, `Duration`, rejecting non-finite `NaN`/`Infinity`).
+  - Implemented `dmn.outcome/1` `DmnOutcomeEnvelope`, `DmnOutcomeHeaders`, and `DmnTombstonePolicy` (`PASS_THROUGH_TOMBSTONE` default, `DROP_TOMBSTONE`, `EVALUATE_AS_EMPTY`), distinguishing FEEL `null` results from Kafka tombstones and routing malformed payloads / evaluation errors to DLQ topics without crashing stream threads.
+  - Added CI-verified `examples/kafka-streams-enrichment/` (`KafkaStreamsEnrichmentExampleTest`), 16-thread concurrency & `DmnRuntime` vs. `DmnJavaGenerator` parity tests (`DmnKafkaStreamsConcurrencyAndParityTest`), calibrated JaCoCo floor (`75.0%`), and [Apache Kafka Streams 4.x Developer Guide](docs/guides/kafka-streams-developer-guide.md).
+- **Apache Spark SQL Developer Guide:** Added [docs/guides/spark-sql-developer-guide.md](docs/guides/spark-sql-developer-guide.md) and added Spark SQL and Kafka Streams guides to the Starlight `Data & Streaming` navigation.
+
+### Fixed
+
+- **Imported `DecisionService` Child Inputs & Decisions (OMG DMN TCK `#753`):** Fixed cross-namespace `DecisionService` reference deduplication and role checks in `DmnSemanticAnalyzer`, namespace-qualified `DecisionService` parameter/output lowering in `RuntimeIrLowerer`, `RuntimeExpressionLowerer`, `DmnIrRecordProducer`, `DmnGrpcGenerator`, and `TypedGrpcTckExecution`, and `namespacedInputs` invocable parameter resolution across all TCK runners.
+
+### Changed
+
+- **Official OMG DMN TCK Upgraded to `3,439 / 3,439` (`100.00%`):** Pinned `tck-official` to `83608b156ec261462f55d9826ea11bc44f3d9c7d` (`3,439` CL2/CL3 cases), verified **3,439 / 3,439 (100.00%)** across Java Interpreter, Direct Generated Java, Portable DMNIR Java, Apache Spark SQL (`0` fallback), Apache Flink SQL (`0` fallback), Generic gRPC, Typed gRPC, and Apache Kafka Streams `4.x` (`-Ptck,tck-kafka` / `KafkaStreamsTckExecutionTest`), regenerated the `3,439`-case `.dmnir` archive, and updated the TCK regression ratchet.
+- **GitHub Actions Node 24 Upgrade:** Upgraded `actions/setup-node@v4` → `@v7` and `crazy-max/ghaction-import-gpg@v6` → `@v7` across `.github/workflows/`.
+- Release reactor, `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, `docs-site`, and `dmnc` CLI versions bumped to `1.6.0`.
+
 ## [1.5.2] — 2026-12-19
 
 ### Added

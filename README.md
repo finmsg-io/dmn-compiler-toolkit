@@ -44,19 +44,19 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 8 execution backends** (**3,437 / 3,437** pinned official OMG DMN TCK cases each on revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
-  - **Portable DMNIR Java (`dmnir -> java`)**: **3,437 / 3,437 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
-  - **Standalone Rust (`dmnir -> rust`)**: **3,437 / 3,437 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
-  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,437 / 3,437 (100.00%)** each
-  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
-  - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,437 / 3,437 native (100.00%, 0 fallback)**
-  - **Generic gRPC (`optimized-generated-grpc`)**: **3,437 / 3,437 (100.00%)** over real HTTP/2 and binary Protobuf
-  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,437 / 3,437 (100.00%)** across 3,540 completed typed RPCs
+- **100.00% self-verified conformance across all 8 execution backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+  - **Portable DMNIR Java (`dmnir -> java`)**: **3,439 / 3,439 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
+  - **Standalone Rust (`dmnir -> rust`)**: **3,439 / 3,439 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
+  - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,439 / 3,439 (100.00%)** each
+  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
+  - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
+  - **Generic gRPC (`optimized-generated-grpc`)**: **3,439 / 3,439 (100.00%)** over real HTTP/2 and binary Protobuf
+  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,439 / 3,439 (100.00%)** across 3,540 completed typed RPCs
 - **Verified Cross-Provider Benchmarks (Java, Rust & Spark SQL)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries) and [Executive PDF Report](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf):
   - **Generated Java (`dmn-generator-java`, `JAVA-OPT-02`, Forked JMH `1.37`)**: **13.70M ops/s** (Small), **3.44M ops/s** (Medium `abigone`), and **209.5k ops/s** (Big OMG Ch. 11) — ~**3.4×–5.2×** faster than our earlier Java baseline, ~**10× Small / ~52× Medium** vs. tested Goldman Sachs jDMN AOT `10.2.0`, and ~**185×–552×** vs. tested Apache KIE `10.2.0`
   - **Standalone Rust (`dmn-generator-rust` `pub mod typed`, 0 JVM, 0 crates)**: **68.99M ops/s** (`0.014 µs` amortized) on Small, **263.22M ops/s** (`0.004 µs` amortized batch) on Medium, and **1.21M full / 1.38M routing ops/s** (`0.825 / 0.722 µs` amortized; **495k ops/s** on 100k unique worst-case payloads) on Big OMG Ch. 11 (1 thread), plus zero-copy **Apache Arrow FFI** (`757k` Big rows/s) and **WebAssembly (`--target wasm`)**
   - **Pure-CTE Spark SQL `4.2.0` (0 UDFs)**: **946k rows/s** (Small), **358k rows/s** (Medium), and **52k rows/s** (Big OMG Ch. 11) with **600/600 exact parity**
-- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,437 / 3,437 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (172 / 172 artifacts) plus multi-file `dmn-models` suites
+- **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,439 / 3,439 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (172 / 172 artifacts) plus multi-file `dmn-models` suites
 - **`.decision` Authoring DSL, CLI, Scenario Synthesizer, LSP/VS Code & MCP Server**: ANTLR4 grammar (`DecisionDsl.g4`), canonical formatter, inline `test` blocks, `check` / `format` / `test` / `synthesize` / `compile` / `export` CLI (`dmn-compiler-*-cli.jar` and GraalVM `dmnc` native CLI), bounded sandboxed MCP server (`dmn-lsp-*-server.jar --mcp`), and composable pattern catalog (`examples/pattern-catalog/`); see the [Authoring DSL guide](docs/dsl.md), [LSP, VS Code & MCP guide](docs/guides/lsp-and-vscode-guide.md), and [WebAssembly usage guide](docs/guides/webassembly-guide.md)
 - Static optimization passes (`dmn-optimizer`) enabled by default through `DmnCompiler`
 - TCK and benchmarks isolated behind opt-in verification profiles to preserve fast builds
@@ -96,12 +96,12 @@ The architecture separates parsing, semantic analysis, optimization, and runtime
 | `dmn-compiler` | Compiler orchestration, DMNIR producer/adapter/XML exporter, inline test runner, and standalone CLI (`dmn-compiler-*-cli.jar`) |
 | `dmn-lsp` | Pure-Java LSP 3.17 language server (`dmn-lsp-*-server.jar`) powering the bounded VS Code extension (`editors/vscode`) |
 | `dmn-generator-java` | High-performance Java source code generator directly from Runtime IR |
-| `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,437 pinned official TCK cases |
-| `dmn-generator-flinksql` | Apache Flink SQL pure-CTE generator with verified native execution of all 3,437 pinned official TCK cases |
+| `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,439 pinned official TCK cases |
+| `dmn-generator-flinksql` | Apache Flink SQL pure-CTE generator with verified native execution of all 3,439 pinned official TCK cases |
 | `dmn-grpc` | Generic and strongly-typed Protobuf schema & gRPC service adapter generator |
 | `dmn-smoke-test` | Downstream consumer integration smoke tests |
-| `dmn-generator-rust` | Standalone Rust & WebAssembly (`wasm32`) crate generating zero-JVM code directly from `.dmnir` (3,437/3,437 TCK cases) with canonical SHA-256 parity |
-| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 8 backends (3,437 cases) |
+| `dmn-generator-rust` | Standalone Rust & WebAssembly (`wasm32`) crate generating zero-JVM code directly from `.dmnir` (3,439/3,439 TCK cases) with canonical SHA-256 parity |
+| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 8 backends (3,439 cases) |
 | `dmn-benchmarks` | Opt-in JMH microbenchmarks & DataFaker reference model workloads |
 | `dmn-models` | Opt-in benchmark models and streaming ingestion fixtures |
 
@@ -175,7 +175,7 @@ Example dependency:
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler</artifactId>
-    <version>1.5.2</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
