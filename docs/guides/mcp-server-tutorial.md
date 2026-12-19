@@ -1,6 +1,6 @@
 # MCP Server & DMN Workbench App — Step-by-Step Tutorial
 
-The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context Protocol (MCP)** stdio server inside `dmn-lsp-*-server.jar` (`--mcp`), complete with 11 compiler-backed tools, workspace resources, authoring prompts, and an interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
+The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context Protocol (MCP)** stdio server inside `dmn-lsp-*-server.jar` (`--mcp`), complete with 12 compiler-backed tools, workspace resources, authoring prompts, and an interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
 
 ---
 
@@ -8,10 +8,12 @@ The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context 
 
 - **Java 25+**
 - Built `dmn-lsp-*-server.jar` (or build it from source):
+
   ```bash
   mvn -pl dmn-lsp -am package -DskipTests
   ```
-  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.5.1-server.jar`.
+
+  The shaded server JAR is written to `dmn-lsp/target/dmn-lsp-1.5.2-server.jar`.
 
 ---
 
@@ -32,15 +34,19 @@ The **DMN Compiler Toolkit** ships a pure-Java, zero-dependency **Model Context 
 Antigravity automatically discovers plugins placed under `~/.gemini/config/plugins/<name>/` and renders the embedded `ui://dmn/workbench.html` MCP App inline in chat, in the side pane (`+` menu -> **DMN Workbench**), and full-page in the sidebar.
 
 1. Copy the template directory `editors/mcp-app/plugin-template/` to `~/.gemini/config/plugins/dmn-workbench/`:
+
    ```powershell
    # Windows PowerShell
    Copy-Item -Recurse editors\mcp-app\plugin-template "$env:USERPROFILE\.gemini\config\plugins\dmn-workbench"
    ```
+
    ```bash
    # macOS / Linux
    cp -r editors/mcp-app/plugin-template ~/.gemini/config/plugins/dmn-workbench
    ```
+
 2. Edit `~/.gemini/config/plugins/dmn-workbench/mcp_config.json` with your absolute paths:
+
    ```json
    {
      "mcpServers": {
@@ -48,7 +54,7 @@ Antigravity automatically discovers plugins placed under `~/.gemini/config/plugi
          "command": "java",
          "args": [
            "-jar",
-           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.5.1-server.jar",
+           "C:/00-finmsg.io/dmn-compiler-toolkit/dmn-lsp/target/dmn-lsp-1.5.2-server.jar",
            "--mcp",
            "--workspace",
            "C:/00-finmsg.io/dmn-compiler-toolkit"
@@ -57,6 +63,7 @@ Antigravity automatically discovers plugins placed under `~/.gemini/config/plugi
      }
    }
    ```
+
    *(Add `"--allow-write"` to `args` if you want tools to write output files into your workspace.)*
 3. Ask Antigravity to **"Open the DMN Workbench"** (calls `dmn_workbench`), or open **DMN Workbench** directly from the side pane `+` menu!
 
@@ -71,7 +78,7 @@ Add the same stdio command to your client's `mcpServers` JSON configuration:
       "command": "java",
       "args": [
         "-jar",
-        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.1-server.jar",
+        "/ABSOLUTE/PATH/TO/dmn-lsp/target/dmn-lsp-1.5.2-server.jar",
         "--mcp",
         "--workspace",
         "/ABSOLUTE/PATH/TO/YOUR/DMN/WORKSPACE"
@@ -81,9 +88,13 @@ Add the same stdio command to your client's `mcpServers` JSON configuration:
 }
 ```
 
+### Option C: Codex (Plain-MCP Setup)
+
+For Codex stdio MCP configuration, `fixture/v1` policy-diff verification, and the model-patch vs. expectation-update review guardrail, see the [Codex Plain-MCP Setup & Smoke Workflow](codex-mcp-setup.md).
+
 ---
 
-## Step 3: Explore All 11 MCP Tools
+## Step 3: Explore All 12 MCP Tools
 
 Once connected, your AI agent (and the DMN Workbench MCP App) has access to:
 
@@ -92,7 +103,8 @@ Once connected, your AI agent (and the DMN Workbench MCP App) has access to:
 | `dmn_workbench` | Opens the interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`) | `.decision`, `.dmn` |
 | `dmn_list_models` | Lists workspace `.decision` and `.dmn` files (skipping `target/`, `node_modules/`, `site/`, `.git/`) | Workspace |
 | `dmn_check` | Validates syntax, cross-file imports, types, and embedded FEEL | `.decision`, `.dmn` |
-| `dmn_evaluate` | Evaluates a model against ad-hoc JSON inputs and returns decision outputs | `.decision`, `.dmn` |
+| `dmn_evaluate` | Evaluates a model against ad-hoc JSON inputs and returns decision outputs (pass `"trace": true` for matched/selected rules & dynamic dependencies) | `.decision`, `.dmn` |
+| `dmn_diff_policy` | Compares two policy versions (`baselinePath` vs. `candidatePath`) over a bounded dataset using FEEL-aware equality, reporting output changes, errors, and trace-only deltas separately | `.decision`, `.dmn` |
 | `dmn_drg_graph` | Returns the Decision Requirements Graph (JSON nodes/edges + Mermaid diagram) | `.decision`, `.dmn` |
 | `dmn_format` | Formats a `.decision` file with the comment-preserving canonical formatter | `.decision` |
 | `dmn_test` | Executes inline `test "..." { given ... expect ... }` blocks | `.decision` |
@@ -118,7 +130,7 @@ You can test the exact JSON-RPC 2.0 stdio protocol directly from your terminal u
 node tools/test_mcp_stdio.mjs
 ```
 
-It starts `dmn-lsp-1.5.1-server.jar --mcp`, verifies `initialize`, `tools/list` (all 11 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
+It starts `dmn-lsp-1.5.2-server.jar --mcp`, verifies `initialize`, `tools/list` (all 12 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
 
 ---
 

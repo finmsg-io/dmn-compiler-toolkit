@@ -30,20 +30,21 @@ Thin, zero-duplication VS Code extension for authoring FinMsg `.decision` DMN mo
 
 ```bash
 # 1. Build the shaded dmn-lsp server JAR from the repository root
-mvn -pl dmn-lsp -am package -DskipTests
+mvn -pl dmn-lsp -am -DskipTests package
 
-# 2. Bundle the JAR (optional — makes the .vsix self-contained outside this repo)
+# 2. Bundle the JAR (makes the .vsix self-contained outside this repo)
 mkdir -p editors/vscode/server
+rm -f editors/vscode/server/dmn-lsp-*.jar
 cp dmn-lsp/target/dmn-lsp-*-server.jar editors/vscode/server/
 
 # 3. Compile and package the .vsix
 cd editors/vscode
-npm install
+npm ci
 npm run compile
-npx @vscode/vsce package
+npx --yes @vscode/vsce package
 
 # 4. Install in VS Code
-code --install-extension dmn-decision-dsl-*.vsix
+code --install-extension dmn-decision-dsl-*.vsix --force
 ```
 
 For interactive extension debugging, open `editors/vscode` in VS Code and press **F5** (Extension Development Host).

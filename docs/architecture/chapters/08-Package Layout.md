@@ -79,17 +79,33 @@ flowchart TD
 <a id="contents-section-5"></a>
 ## 8.5 Public entry points
 
-Currently usable stage-level entry points:
+High-level compiler facade, CLI, diff, and runtime entry points:
+
+```text
+io.finmsg.dmn.compiler.DmnCompiler
+io.finmsg.dmn.compiler.DmnCompiledModel
+io.finmsg.dmn.compiler.cli.DmnDslCli
+io.finmsg.dmn.compiler.diff.DmnPolicyDiff
+io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader
+io.finmsg.dmn.runtime.DmnRuntime
+io.finmsg.dmn.generator.java.DmnJavaGenerator
+io.finmsg.dmn.generator.sparksql.DmnSparkSqlGenerator
+io.finmsg.dmn.generator.flinksql.DmnFlinkSqlGenerator
+io.finmsg.dmn.grpc.DmnGrpcGenerator
+io.finmsg.dmn.lsp.DmnLspServerMain
+io.finmsg.dmn.lsp.DmnMcpServer
+```
+
+Stage-level entry points remain available for direct pipeline integration:
 
 ```text
 io.finmsg.dmn.frontend.xml.dmn.DmnXmlReader
 io.finmsg.dmn.frontend.xml.dmn.DmnWriter
+io.finmsg.dmn.frontend.dsl.DmnDslReader
 io.finmsg.dmn.feel.parser.FeelParserFacade
 io.finmsg.dmn.feel.parser.DmnFeelParser
 io.finmsg.dmn.semantic.analysis.DmnSemanticAnalyzer
 ```
-
-These are compiler-stage APIs. A stable high-level compiler facade remains future work.
 
 <a id="contents-section-6"></a>
 ## 8.6 Package rules

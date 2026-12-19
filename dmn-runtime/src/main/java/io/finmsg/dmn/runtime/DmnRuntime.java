@@ -38,6 +38,20 @@ public final class DmnRuntime {
 	}
 
 	public DmnEvaluationResult evaluate(RuntimeModel model, Map<Integer, ?> inputs) {
+		return evaluateInternal(model, inputs, null).result();
+	}
+
+	/**
+	 * Evaluates the model with optional execution tracing enabled, preserving the
+	 * exact result of {@link #evaluate(RuntimeModel, Map)}.
+	 */
+	public DmnTracedEvaluationResult evaluateWithTrace(RuntimeModel model, Map<Integer, ?> inputs) {
+		TraceCollector collector = new TraceCollector(model);
+		return evaluateInternal(model, inputs, collector);
+	}
+
+	private DmnTracedEvaluationResult evaluateInternal(RuntimeModel model, Map<Integer, ?> inputs,
+			TraceCollector trace) {
 		Objects.requireNonNull(model, "model");
 		Objects.requireNonNull(inputs, "inputs");
 		Object[] slots = new Object[model.valueSlotCount()];
@@ -51,7 +65,7 @@ public final class DmnRuntime {
 		model.decisions().forEach(value -> decisions.put(value.id(), value));
 		Map<Integer, RuntimeBkm> bkms = new HashMap<>();
 		model.businessKnowledgeModels().forEach(value -> bkms.put(value.id(), value));
-		State state = new State(slots, externalJavaPolicy);
+		State state = new State(slots, externalJavaPolicy, trace);
 		for (int id : model.evaluationOrder()) {
 			RuntimeBkm bkm = bkms.get(id);
 			if (bkm != null) {
@@ -65,15 +79,27 @@ public final class DmnRuntime {
 			if (decision == null)
 				throw new DmnEvaluationException("Unknown aggregate ID " + id);
 			if (inputs.containsKey(decision.resultSlot())) {
-				slots[decision.resultSlot()] = bind(inputs.get(decision.resultSlot()), decision.type());
+				Object bound = bind(inputs.get(decision.resultSlot()), decision.type());
+				slots[decision.resultSlot()] = bound;
+				if (trace != null) {
+					trace.recordOverriddenDecision(decision, bound);
+				}
 				continue;
+			}
+			if (trace != null) {
+				trace.beginDecision(decision);
 			}
 			Frame frame = new Frame(Frame.EMPTY, decision.localSlotCount());
 			Object value = decision.expression().map(it -> state.expression(it, frame)).orElseGet(() -> decision
 					.decisionTable().map(it -> state.table(it, frame)).orElse(slots[decision.resultSlot()]));
-			slots[decision.resultSlot()] = bind(value, decision.type());
+			Object bound = bind(value, decision.type());
+			slots[decision.resultSlot()] = bound;
+			if (trace != null) {
+				trace.endDecision(bound);
+			}
 		}
-		return new DmnEvaluationResult(model, Arrays.asList(slots.clone()));
+		DmnEvaluationResult result = new DmnEvaluationResult(model, Arrays.asList(slots.clone()));
+		return new DmnTracedEvaluationResult(result, trace != null ? trace.build() : new DmnExecutionTrace(List.of()));
 	}
 
 	/**
@@ -247,18 +273,95 @@ public final class DmnRuntime {
 		}
 	}
 
+	private static final class TraceCollector {
+		private final Map<Integer, Integer> slotToElementId = new HashMap<>();
+		private final List<DmnDecisionTrace> completed = new ArrayList<>();
+		private RuntimeDecision activeDecision;
+		private LinkedHashSet<Integer> activeDepIds;
+		private LinkedHashSet<Integer> activeSlots;
+		private RuntimeHitPolicy activeHitPolicy;
+		private List<Integer> activeMatchedRules;
+		private List<Integer> activeSelectedRules;
+		private boolean activeUsedDefault;
+
+		TraceCollector(RuntimeModel model) {
+			for (RuntimeDecision d : model.decisions()) {
+				slotToElementId.put(d.resultSlot(), d.id());
+			}
+			for (RuntimeBkm b : model.businessKnowledgeModels()) {
+				slotToElementId.put(b.resultSlot(), b.id());
+			}
+		}
+
+		void beginDecision(RuntimeDecision decision) {
+			this.activeDecision = decision;
+			this.activeDepIds = new LinkedHashSet<>();
+			this.activeSlots = new LinkedHashSet<>();
+			this.activeHitPolicy = null;
+			this.activeMatchedRules = List.of();
+			this.activeSelectedRules = List.of();
+			this.activeUsedDefault = false;
+		}
+
+		void recordSlotRead(int slot) {
+			if (activeDecision == null) {
+				return;
+			}
+			activeSlots.add(slot);
+			Integer elemId = slotToElementId.get(slot);
+			if (elemId != null && elemId != activeDecision.id()) {
+				activeDepIds.add(elemId);
+			}
+		}
+
+		void recordTable(RuntimeHitPolicy hitPolicy, List<Integer> matchedRuleIndices,
+				List<Integer> selectedRuleIndices, boolean usedDefaultOutput) {
+			if (activeDecision == null) {
+				return;
+			}
+			this.activeHitPolicy = hitPolicy;
+			this.activeMatchedRules = List.copyOf(matchedRuleIndices);
+			this.activeSelectedRules = List.copyOf(selectedRuleIndices);
+			this.activeUsedDefault = usedDefaultOutput;
+		}
+
+		void endDecision(Object result) {
+			completed.add(new DmnDecisionTrace(activeDecision.id(), activeDecision.resultSlot(), false, result,
+					List.copyOf(activeDepIds), List.copyOf(activeSlots), Optional.ofNullable(activeHitPolicy),
+					activeMatchedRules, activeSelectedRules, activeUsedDefault));
+			activeDecision = null;
+		}
+
+		void recordOverriddenDecision(RuntimeDecision decision, Object result) {
+			completed.add(new DmnDecisionTrace(decision.id(), decision.resultSlot(), true, result, List.of(), List.of(),
+					Optional.empty(), List.of(), List.of(), false));
+		}
+
+		DmnExecutionTrace build() {
+			return new DmnExecutionTrace(completed);
+		}
+	}
+
 	private static final class State {
 		private final Object[] slots;
 		private final ExternalJavaPolicy externalJavaPolicy;
-		State(Object[] slots, ExternalJavaPolicy externalJavaPolicy) {
+		private final TraceCollector trace;
+
+		State(Object[] slots, ExternalJavaPolicy externalJavaPolicy, TraceCollector trace) {
 			this.externalJavaPolicy = externalJavaPolicy;
 			this.slots = slots;
+			this.trace = trace;
 		}
 
 		Object expression(RuntimeExpression value, Frame frame) {
 			return switch (value) {
 				case RuntimeConstant it -> constant(it);
-				case RuntimeValueReference it -> slots[it.sourceSlot()];
+				case RuntimeValueReference it -> {
+					if (trace != null) {
+						trace.recordSlotRead(it.sourceSlot());
+					}
+					yield slots[it.sourceSlot()];
+				}
 				case RuntimeLocalReference it -> frame.get(it.lexicalDepth(), it.localSlot());
 				case RuntimeUnaryExpression it -> unary(it.operator(), expression(it.operand(), frame));
 				case RuntimeBinaryExpression it ->
@@ -804,24 +907,51 @@ public final class DmnRuntime {
 		Object table(RuntimeDecisionTable table, Frame frame) {
 			List<Object> inputValues = table.inputs().stream().map(it -> expression(it.expression(), frame)).toList();
 			List<List<Object>> matches = new ArrayList<>();
+			List<Integer> matchedRuleIndices = trace != null ? new ArrayList<>() : null;
 			for (RuntimeDecisionTableRule rule : table.rules()) {
 				boolean matchesRule = true;
 				for (int index = 0; index < inputValues.size(); index++)
 					matchesRule &= tests(inputValues.get(index), rule.inputEntries().get(index), frame);
-				if (matchesRule)
+				if (matchesRule) {
 					matches.add(rule.outputEntries().stream().map(it -> expression(it, frame)).toList());
+					if (matchedRuleIndices != null) {
+						matchedRuleIndices.add(rule.ruleIndex());
+					}
+				}
 			}
-			if (matches.isEmpty())
+			if (matches.isEmpty()) {
+				if (trace != null) {
+					trace.recordTable(table.hitPolicy(), List.of(), List.of(), true);
+				}
 				return defaultOutput(table, frame);
+			}
 			return switch (table.hitPolicy()) {
 				case UNIQUE -> {
 					if (matches.size() != 1)
 						throw new DmnEvaluationException("UNIQUE table matched " + matches.size() + " rules");
+					if (trace != null) {
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, List.of(matchedRuleIndices.getFirst()),
+								false);
+					}
 					yield output(matches.getFirst(), table.outputs());
 				}
-				case FIRST -> output(matches.getFirst(), table.outputs());
+				case FIRST -> {
+					if (trace != null) {
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, List.of(matchedRuleIndices.getFirst()),
+								false);
+					}
+					yield output(matches.getFirst(), table.outputs());
+				}
 				case PRIORITY -> {
 					List<Object> all = matches.stream().map(row -> output(row, table.outputs())).toList();
+					if (trace != null) {
+						List<Integer> order = sortedIndices(all, table.outputs());
+						List<Integer> selected = order.isEmpty()
+								? List.of()
+								: List.of(matchedRuleIndices.get(order.getFirst()));
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, selected, false);
+						yield order.isEmpty() ? null : all.get(order.getFirst());
+					}
 					List<Object> sorted = sortOutputOrder(all, table.outputs());
 					yield sorted.isEmpty() ? null : sorted.getFirst();
 				}
@@ -830,13 +960,34 @@ public final class DmnRuntime {
 					if (matches.stream().map(row -> output(row, table.outputs()))
 							.anyMatch(row -> !Boolean.TRUE.equals(equal(first, row))))
 						throw new DmnEvaluationException("ANY table produced different outputs");
+					if (trace != null) {
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, matchedRuleIndices, false);
+					}
 					yield first;
 				}
-				case RULE_ORDER -> matches.stream().map(row -> output(row, table.outputs())).toList();
-				case OUTPUT_ORDER -> sortOutputOrder(matches.stream().map(row -> output(row, table.outputs())).toList(),
-						table.outputs());
-				case COLLECT ->
-					aggregate(matches.stream().map(row -> output(row, table.outputs())).toList(), table.aggregation());
+				case RULE_ORDER -> {
+					if (trace != null) {
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, matchedRuleIndices, false);
+					}
+					yield matches.stream().map(row -> output(row, table.outputs())).toList();
+				}
+				case OUTPUT_ORDER -> {
+					List<Object> all = matches.stream().map(row -> output(row, table.outputs())).toList();
+					if (trace != null) {
+						List<Integer> order = sortedIndices(all, table.outputs());
+						List<Integer> selected = order.stream().map(matchedRuleIndices::get).toList();
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, selected, false);
+						yield order.stream().map(all::get).toList();
+					}
+					yield sortOutputOrder(all, table.outputs());
+				}
+				case COLLECT -> {
+					if (trace != null) {
+						trace.recordTable(table.hitPolicy(), matchedRuleIndices, matchedRuleIndices, false);
+					}
+					yield aggregate(matches.stream().map(row -> output(row, table.outputs())).toList(),
+							table.aggregation());
+				}
 			};
 		}
 
@@ -865,6 +1016,19 @@ public final class DmnRuntime {
 		}
 
 		private List<Object> sortOutputOrder(List<Object> results, List<RuntimeDecisionTableOutput> outputs) {
+			List<Integer> order = sortedIndices(results, outputs);
+			List<Object> sorted = new ArrayList<>(order.size());
+			for (int idx : order) {
+				sorted.add(results.get(idx));
+			}
+			return sorted;
+		}
+
+		private List<Integer> sortedIndices(List<Object> results, List<RuntimeDecisionTableOutput> outputs) {
+			List<Integer> indices = new ArrayList<>(results.size());
+			for (int i = 0; i < results.size(); i++) {
+				indices.add(i);
+			}
 			List<List<Object>> domains = new ArrayList<>();
 			boolean hasAnyDomain = false;
 			for (RuntimeDecisionTableOutput out : outputs) {
@@ -878,10 +1042,11 @@ public final class DmnRuntime {
 				}
 			}
 			if (!hasAnyDomain) {
-				return results;
+				return indices;
 			}
-			List<Object> sorted = new ArrayList<>(results);
-			sorted.sort((a, b) -> {
+			indices.sort((ia, ib) -> {
+				Object a = results.get(ia);
+				Object b = results.get(ib);
 				for (int i = 0; i < outputs.size(); i++) {
 					List<Object> domain = domains.get(i);
 					if (domain.isEmpty())
@@ -901,7 +1066,7 @@ public final class DmnRuntime {
 				}
 				return 0;
 			});
-			return sorted;
+			return indices;
 		}
 
 		private List<Object> extractAllowedValues(RuntimeUnaryTests tests) {
@@ -2790,7 +2955,7 @@ public final class DmnRuntime {
 				if (paramClasses[i] == null)
 					return null;
 			}
-			Class<?> targetClass = Class.forName(className);
+			Class<?> targetClass = Class.forName(className, false, DmnRuntime.class.getClassLoader());
 			java.lang.reflect.Method targetMethod = targetClass.getMethod(methodName, paramClasses);
 			Object[] convertedArgs = new Object[paramClasses.length];
 			for (int i = 0; i < paramClasses.length; i++) {
@@ -2825,7 +2990,7 @@ public final class DmnRuntime {
 			case "java.util.Map", "Map", "context" -> Map.class;
 			default -> {
 				try {
-					yield Class.forName(name);
+					yield Class.forName(name, false, DmnRuntime.class.getClassLoader());
 				} catch (Exception e) {
 					yield null;
 				}

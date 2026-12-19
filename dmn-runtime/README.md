@@ -6,7 +6,7 @@ Deterministic process-local interpreter for executable `RuntimeModel` IR.
 
 - **`DmnRuntime`**: Evaluates slot maps, lexical frames, FEEL built-in functions, and decision table hit policies (`UNIQUE`, `FIRST`, `COLLECT`, `RULE ORDER`, `OUTPUT ORDER`).
 - **Zero Framework Dependencies**: Evaluates decisions without dependencies on XML parsers, ANTLR, or Protobuf reflection.
-- **Spec Conformance**: 100% OMG DMN 1.5 TCK certified across 3,611 compliant test cases.
+- **Spec Conformance**: Self-verified across all **3,437 / 3,437** pinned official OMG DMN TCK CL2/CL3 cases (100.00%, revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`). See the [TCK Conformance Record](../docs/tck-conformance.md).
 
 ## Usage
 

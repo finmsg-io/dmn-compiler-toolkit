@@ -25,8 +25,7 @@
 - [19.20 Summary](#contents-section-20)
 <!-- generated-toc:end -->
 
-!!! note "Backend Status Baseline"
-    The primary production Java generator (`dmn-generator-java`) is fully implemented in the main reactor. The distributed Spark SQL generator (`dmn-generator-sparksql`) and gRPC adapter (`dmn-grpc`) are implemented in the incubating profile (`-Pincubator`). The remaining language backends (Rust, Go, LLVM, WebAssembly, and Python) are planned extensions following the decoupled Generator SPI.
+> **Backend Status Baseline (`v1.5.2`):** Java (`dmn-generator-java`), Apache Spark SQL (`dmn-generator-sparksql`), Apache Flink SQL (`dmn-generator-flinksql`), generic & typed gRPC (`dmn-grpc` + `dmn-grpc-native`), and standalone Rust / Arrow FFI / WebAssembly (`dmn-generator-rust`, `--target wasm`) are all **implemented and verified** (`3,437 / 3,437` official OMG DMN TCK across all 8 execution backends). The remaining sections in this `[FUTURE]` chapter document exploratory/deferred language targets (Go, C++, LLVM, Python) per [ADR-0028](../adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 <a id="contents-section-1"></a>
 ## 19.1 Purpose
@@ -56,6 +55,7 @@ flowchart TD
     rust --> native["Native App"]
     spark --> db["Databricks / Spark"]
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-2"></a>
 ## 19.2 Backend Design Principle
@@ -63,6 +63,7 @@ flowchart TD
 ### BG-001 --- Runtime IR Is the Universal Contract
 
 Every backend consumes **only Runtime IR**.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -75,16 +76,19 @@ flowchart TD
         sem["Semantic Model"] -.->|Never| bg
     end
 ```
+
 ------------------------------------------------------------------------
 
 Example: Adding a Rust backend
 
 Requires:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     ir["Runtime IR"] --> rust["Rust Generator"]
 ```
+
 Does not require:
 -   XML changes
 -   FEEL changes
@@ -95,6 +99,7 @@ Does not require:
 ## 19.3 Backend Module Architecture
 
 Recommended Maven structure:
+
 ```text
 dmn-generator-java
 dmn-generator-rust
@@ -103,8 +108,10 @@ dmn-generator-spark
 dmn-generator-llvm
 dmn-generator-wasm
 ```
+
 ------------------------------------------------------------------------
 Dependency rule:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -112,17 +119,21 @@ flowchart TD
     ir --> rust["Rust Generator"]
     ir --> spark["Spark SQL Generator"]
 ```
+
 Forbidden dependency:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
     rust["Rust Generator"] -. "forbidden dependency" .-> feel["FEEL Parser"]
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-4"></a>
 ## 19.4 Generator SPI
 
 All generators implement the same interface:
+
 ```java
 public interface CodeGenerator {
     String target();
@@ -132,9 +143,11 @@ public interface CodeGenerator {
     );
 }
 ```
+
 ------------------------------------------------------------------------
 Example:
 Java:
+
 ```java
 public class JavaGenerator
 implements CodeGenerator {
@@ -143,8 +156,10 @@ implements CodeGenerator {
     }
 }
 ```
+
 ------------------------------------------------------------------------
 Rust:
+
 ```java
 public class RustGenerator
 implements CodeGenerator {
@@ -153,11 +168,13 @@ implements CodeGenerator {
     }
 }
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-5"></a>
 ## 19.5 Backend Capability Model
 
 Not every backend supports every feature:
+
 ```java
 public interface BackendCapabilities {
     boolean supportsContexts();
@@ -165,9 +182,11 @@ public interface BackendCapabilities {
     boolean supportsCustomFunctions();
 }
 ```
+
 ------------------------------------------------------------------------
 
 Compiler validates capabilities before emission:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -175,6 +194,7 @@ flowchart TD
     check -- Supported --> gen["Emit Target Code"]
     check -- Unsupported Feature --> diag["Emit Diagnostic Warning / Error"]
 ```
+
 ------------------------------------------------------------------------
 
 Example: Spark SQL limitation
@@ -188,6 +208,7 @@ A recursive FEEL function may not be supported by distributed SQL engines.
 Generate native high-performance decision engines.
 
 Architecture:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -195,15 +216,19 @@ flowchart TD
     gen --> src["Rust Source Code"]
     src --> bin["Native Binary / WASM"]
 ```
+
 ------------------------------------------------------------------------
 Generated example:
 Runtime IR:
+
 ```text
 LOAD speed
 LOAD 100
 COMPARE_GT
 ```
+
 Rust:
+
 ```rust
 pub fn evaluate(
     input: &TrafficInput
@@ -215,6 +240,7 @@ pub fn evaluate(
     }
 }
 ```
+
 ------------------------------------------------------------------------
 Advantages:
 -   native execution
@@ -229,6 +255,7 @@ Advantages:
 Generate cloud-native, statically compiled decision services with minimal memory footprint.
 
 Architecture:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -236,15 +263,19 @@ flowchart TD
     gen --> src["Go Source (.go)"]
     src --> srv["Go Microservice / Static Binary"]
 ```
+
 ------------------------------------------------------------------------
 Generated example:
 Runtime IR:
+
 ```text
 LOAD speed
 LOAD 100
 COMPARE_GT
 ```
+
 Go:
+
 ```go
 package decision
 
@@ -266,6 +297,7 @@ func Evaluate(input TrafficInput) Penalty {
     return Low
 }
 ```
+
 ------------------------------------------------------------------------
 Advantages:
 
@@ -281,6 +313,7 @@ Advantages:
 Generate distributed decision execution pipelines for massive tabular datasets and data warehouses.
 
 Architecture:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -289,15 +322,19 @@ flowchart TD
     sql --> tungsten["Tungsten Whole-Stage CodeGen"]
     tungsten --> spark["Distributed Spark Tasks"]
 ```
+
 ------------------------------------------------------------------------
 Generated example:
 DMN Decision:
-```text
+
+```feel
 if speed > 100
 then "HIGH"
 else "LOW"
 ```
+
 Generated Spark SQL query:
+
 ```sql
 SELECT
     transaction_id,
@@ -308,6 +345,7 @@ SELECT
     END AS penalty_category
 FROM traffic_events
 ```
+
 ------------------------------------------------------------------------
 Advantages:
 
@@ -324,6 +362,7 @@ Runtime IR enables advanced distributed query optimizations:
 ### Predicate Pushdown
 
 Filter upstream partitions and parquet row groups before evaluating decisions:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -334,9 +373,11 @@ flowchart LR
         scan2["Read Filtered Partitions"] --> flt2["Filter: active = true"] --> dec2["Evaluate Decision"]
     end
 ```
+
 ------------------------------------------------------------------------
 ### Column Pruning
 Only required decision inputs are loaded into memory:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -344,9 +385,11 @@ flowchart LR
     pruner --> read["Read 2 columns:<br/>speed, age"]
     read --> dec["Decision Kernel"]
 ```
+
 ------------------------------------------------------------------------
 ### Vectorized Execution
 Emits columnar batch operations targeting Spark Tungsten and Apache Arrow memory:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -357,6 +400,7 @@ flowchart TD
         cb["ColumnBatch Buffer<br/>(4,096 rows in off-heap memory)"] --> ve["SIMD Columnar Decision Kernel"]
     end
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-10"></a>
 ## 19.10 LLVM Generator
@@ -364,6 +408,7 @@ flowchart TD
 Generate bare-metal, native machine code via LLVM compiler infrastructure.
 
 Architecture:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -373,16 +418,20 @@ flowchart TD
     opt --> llc["LLVM CodeGen (llc)"]
     llc --> mc["Bare-Metal Machine Code (.o / .so)"]
 ```
+
 ------------------------------------------------------------------------
 Generated example:
 Runtime IR:
+
 ```text
 LOAD speed
 LOAD 100
 COMPARE_GT
 ```
+
 LLVM IR:
-```text
+
+```llvm
 define i32 @evaluate_penalty(i32 %speed) {
 entry:
   %cmp = icmp sgt i32 %speed, 100
@@ -390,6 +439,7 @@ entry:
   ret i32 %res
 }
 ```
+
 ------------------------------------------------------------------------
 Benefits:
 
@@ -404,6 +454,7 @@ Benefits:
 Execute decisions in client-side browsers, edge workers, and sandboxed runtimes.
 
 Architecture:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -413,6 +464,7 @@ flowchart TD
     wasm --> edge["Edge Workers (Cloudflare / Fastly)"]
     wasm --> embed["Embedded Host (Wasmtime / Wasmer)"]
 ```
+
 ------------------------------------------------------------------------
 Advantages:
 
@@ -440,6 +492,7 @@ Each backend performs target-specific instruction mappings while preserving exac
 Every backend target must satisfy 100% semantic equivalence against the reference interpreter:
 
 ### Semantic Equivalence Tests
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -448,11 +501,13 @@ flowchart LR
     ref --> cmp{"Assert Equivalent<br/>Result: HIGH"}
     gen --> cmp
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-14"></a>
 ## 19.14 Backend Registry
 
 Decoupled SPI mechanism for pluggable generator registration:
+
 ```java
 public final class BackendRegistry {
     private static final Map<String, CodeGenerator> GENERATORS = new ConcurrentHashMap<>();
@@ -469,11 +524,13 @@ public final class BackendRegistry {
     }
 }
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-15"></a>
 ## 19.15 Custom Backend Development
 
 A contributor creating a new backend implements four discrete stages:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -481,6 +538,7 @@ flowchart LR
     s2 --> s3["Step 3<br/>Emit Artifact Source"]
     s3 --> s4["Step 4<br/>Run Compliance Tests"]
 ```
+
 1. **Read RuntimeModel**: Consume the immutable Runtime IR graph.
 2. **Map Opcodes**: Translate IR opcodes into target language constructs.
 3. **Emit Artifact Source**: Output clean, compilable source code or binary files.
@@ -491,13 +549,16 @@ flowchart LR
 ## 19.16 Example: Adding Python Backend
 
 Adding a new target backend requires **zero modifications** to frontend parsing, FEEL AST construction, or semantic analysis:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     ir["Runtime IR (Unchanged)"] --> py["Python Generator"]
     py --> mod["Python Decision Module"]
 ```
+
 Generated Python example:
+
 ```python
 from dataclasses import dataclass
 from enum import Enum
@@ -516,11 +577,13 @@ def evaluate(input_data: TrafficInput) -> Penalty:
         return Penalty.HIGH
     return Penalty.LOW
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-17"></a>
 ## 19.17 Generated Artifact Metadata
 
 Every generated artifact includes structured provenance metadata:
+
 ```json
 {
   "compilerVersion": "1.0",
@@ -530,6 +593,7 @@ Every generated artifact includes structured provenance metadata:
   "timestamp": "2026-09-06T00:00:00Z"
 }
 ```
+
 Benefits:
 
 -   traceability across build environments
@@ -553,6 +617,7 @@ Benefits:
 ## 19.19 Long-Term Vision
 
 The DMN Compiler Toolkit follows the multi-target architectural paradigm established by modern compiler frameworks like LLVM:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -566,6 +631,7 @@ flowchart TD
         rir --> dmnTargets["Java / Rust / Go / Spark / WASM"]
     end
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-20"></a>
 ## 19.20 Summary
@@ -576,6 +642,7 @@ The universal Runtime IR enables:
 -   complete language independence
 -   backend innovation and specialized code generation
 -   future extensibility without compiler pipeline regressions
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD

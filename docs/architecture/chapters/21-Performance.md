@@ -21,17 +21,16 @@
 - [21.16 Decision Inlining](#contents-section-16)
 - [21.17 Common Subexpression Elimination](#contents-section-17)
 - [21.18 Batch Execution](#contents-section-18)
-- [21.19 Parallel Execution](#contents-section-19)
-- [21.20 Compilation Performance](#contents-section-20)
-- [21.21 Performance Metrics](#contents-section-21)
+- [21.19 Parallel Execution [FUTURE OPTIMIZATION]](#contents-section-19)
+- [21.20 Compilation Performance [FUTURE OPTIMIZATION]](#contents-section-20)
+- [21.21 Performance Metrics (Illustrative Targets)](#contents-section-21)
 - [21.22 Benchmark Strategy](#contents-section-22)
 - [21.23 Performance Testing Rules](#contents-section-23)
 - [21.24 Expected Performance Levels](#contents-section-24)
 - [21.25 Performance Summary](#contents-section-25)
 <!-- generated-toc:end -->
 
-!!! note "Performance Verification Baseline"
-    The performance architectural principles (zero reflection, integer slot dispatch, constant folding, and XML-free execution) are implemented across `dmn-runtime` and `dmn-generator-java`. Latency and memory allocation are continuously tracked and asserted using the JMH microbenchmark suite in `dmn-benchmarks` (`mvn -Pbenchmarks test`).
+> **Performance Verification Baseline (`v1.5.2`):** Zero-reflection Java codegen (`JAVA-OPT-01/02`), stack-inline `DECIMAL128` standalone Rust / Arrow FFI (`RUST-OPT-01..03`), and pure-CTE Spark SQL / Flink SQL (`0` UDFs) are implemented and measured in cross-provider benchmarks (`dmn-benchmarks`, `benchmarks/cross-provider/`). See the [Performance & Benchmarks Guide](../../guides/performance-and-benchmarks.md) for current host-scoped figures and methodology boundaries.
 
 <a id="contents-section-1"></a>
 ## 21.1 Purpose
@@ -78,10 +77,12 @@ flowchart TD
         ResolveTypes --> Eval["Evaluate Decision"]
     end
 ```
+
 Every execution repeats work.
 
 ------------------------------------------------------------------------
 Compiler approach:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -96,11 +97,13 @@ flowchart TD
     end
     Gen -.-> Exec
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-3"></a>
 ## 21.3 Performance Goals
 
 Target characteristics:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -112,6 +115,7 @@ flowchart TD
         det["Deterministic Execution<br/>Immutable Runtime IR & thread safety"]
     end
 ```
+
 | Area | Goal |
 | :--- | :--- |
 | **Runtime latency** | Microsecond to low millisecond range |
@@ -130,12 +134,15 @@ flowchart TD
 The most fundamental optimization.
 
 One compilation:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     DMN["traffic.dmn"] --> IR["Runtime IR"]
 ```
+
 Millions of executions:
+
 ```text
 request 1
 request 2
@@ -143,23 +150,28 @@ request 3
 ...
 request N
 ```
+
 No repeated parsing.
 ------------------------------------------------------------------------
 <a id="contents-section-5"></a>
 ## 21.5 No Runtime XML Processing
 
 Forbidden:
+
 ```java
 Decision execute() {
     parseXml();
 }
 ```
+
 Correct:
+
 ```java
 Decision execute() {
     executeRuntimeIR();
 }
 ```
+
 Benefits:
 
 -   no XML allocations
@@ -171,20 +183,24 @@ Benefits:
 ## 21.6 No Runtime FEEL Parsing
 
 Traditional:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
     expression["speed > 100"] --> parser["Parser"] --> evaluation["Evaluation"]
 ```
+
 Every execution re-parses expressions.
 
 ------------------------------------------------------------------------
 Compiler:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
     expression["speed > 100"] --> ast["FEEL AST"] --> ir["Runtime IR"] --> bytecode["Java Bytecode"]
 ```
+
 Parsed once at compile time.
 
 ------------------------------------------------------------------------
@@ -194,6 +210,7 @@ Parsed once at compile time.
 The runtime avoids heap object churn.
 
 ### Object-heavy design
+
 ```java
 public class Expression {
     Operator operator;
@@ -201,22 +218,27 @@ public class Expression {
     Metadata metadata;
 }
 ```
+
 Many allocations per node.
 
 ------------------------------------------------------------------------
 
 ### Runtime IR design
+
 ```text
 ExpressionOpcode
 operand1
 operand2
 ```
+
 Compact representation:
+
 ```text
 COMPARE_GT
 variableId = 5
 constantId = 12
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-8"></a>
 ## 21.8 Integer-Based References
@@ -224,24 +246,32 @@ constantId = 12
 Runtime IR avoids string map lookups.
 
 Slow:
+
 ```java
 variables.get("customer.age");
 ```
+
 Fast:
+
 ```java
 variables[12];
 ```
+
 Runtime representation:
+
 ```text
 Variable Table
 0 -> customerId
 1 -> age
 2 -> country
 ```
+
 Expression:
+
 ```text
 LOAD_VARIABLE 1
 ```
+
 Benefits:
 -   cache friendly
 -   faster array-index lookup
@@ -258,12 +288,14 @@ Benefits:
 -   reusable
 -   cacheable
 -   shareable
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     Model["Immutable RuntimeModel"] --> T1["Worker Thread 1"]
     Model --> T2["Worker Thread 2"]
 ```
+
 Zero synchronization overhead.
 ------------------------------------------------------------------------
 <a id="contents-section-10"></a>
@@ -272,13 +304,17 @@ Zero synchronization overhead.
 Reflection introduces performance degradation, prevents JIT inlining, and creates extra metadata:
 
 Forbidden:
+
 ```java
 method.invoke(target, args);
 ```
+
 Preferred (Generated direct calls):
+
 ```java
 decision.evaluate(input);
 ```
+
 Benefits:
 -   JVM inlining
 -   escape analysis
@@ -291,16 +327,20 @@ Benefits:
 Generated Java looks like manually tuned, idiomatic Java code.
 
 Generated:
+
 ```java
 if (input.speed() > 100) {
     return HIGH;
 }
 return LOW;
 ```
+
 Not:
+
 ```java
 Expression.evaluate(tree, context);
 ```
+
 The JVM HotSpot JIT compiler can aggressively optimize direct code.
 
 ------------------------------------------------------------------------
@@ -319,6 +359,7 @@ The Java backend leverages key JVM optimization mechanisms:
 ## 21.13 Runtime IR Memory Layout
 
 The Runtime IR layout prioritizes contiguous array storage over pointer-rich node graphs:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -329,14 +370,19 @@ flowchart TD
         f["Functions: ExecutableBkm Array"]
     end
 ```
+
 Contiguous primitive arrays are preferred over linked heap structures:
+
 ```java
 RuntimeExpression[] expressions;
 ```
+
 instead of:
+
 ```java
 List<Node> expressionTree;
 ```
+
 Benefits:
 
 -   optimal CPU L1/L2 cache locality
@@ -348,6 +394,7 @@ Benefits:
 ## 21.14 Decision Graph Optimization
 
 DMN decision requirements form an execution graph:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -355,9 +402,11 @@ flowchart TD
     A --> B["Decision B"]
     B --> C["Decision C"]
 ```
+
 ### Dead Decision Elimination
 
 Unused decision nodes and unreachable logic branches are pruned at compile time:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -368,6 +417,7 @@ flowchart LR
         a2["Decision A"] --> b2["Decision B"] --> c2["Decision C (Root Output)"]
     end
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-15"></a>
 ## 21.15 Constant Folding
@@ -380,9 +430,11 @@ Compile time:
 -   Compiler fold: `30`
 
 Runtime:
+
 ```java
 return 30;
 ```
+
 Zero evaluation overhead during runtime execution.
 
 ------------------------------------------------------------------------
@@ -390,6 +442,7 @@ Zero evaluation overhead during runtime execution.
 ## 21.16 Decision Inlining
 
 Small intermediate decisions are collapsed directly into downstream expressions:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart LR
@@ -400,6 +453,7 @@ flowchart LR
         inlined["Single Inlined Expression<br/>(baseRate * multiplier) + fee"]
     end
 ```
+
 Benefits:
 
 -   eliminates method invocation frame overhead
@@ -412,21 +466,26 @@ Benefits:
 Redundant identical subexpressions within a decision scope are computed once:
 
 Before:
-```text
+
+```feel
 customer.age > 18
 ...
 customer.age > 18
 ```
+
 After:
-```text
-isAdult = customer.age > 18
+
+```java
+boolean isAdult = customer.age() > 18;
 // Reuse isAdult across all downstream rules
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-18"></a>
 ## 21.18 Batch Execution
 
 High-throughput dataset processing avoids per-row object instantiation by evaluating contiguous columnar vectors:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -434,20 +493,24 @@ flowchart TD
         inCols["Input Column Arrays<br/>speeds: int array, ages: int array"]
     end
     subgraph VectorEngine["Vectorized Decision Kernel"]
-        vExec["SIMD / Unboxed Stride-1 Evaluation"]
+        vExec["Columnar / Set-Based Evaluation"]
     end
     subgraph BatchOutput["Contiguous Output Arrays"]
         outCols["Output Column Arrays<br/>penalties: byte array"]
     end
     BatchInput --> VectorEngine --> BatchOutput
 ```
-Essential for distributed processing engines (Spark SQL, Databricks, Flink).
+
+In the current implementation, set-based and columnar batch execution is realized through the pure-CTE SQL backends (`dmn-generator-sparksql`, `dmn-generator-flinksql`) and the Rust Arrow FFI backend (`dmn-generator-rust`), while the Java interpreter (`DmnRuntime`) and generated Java engines (`DmnJavaGenerator`) evaluate one decision context per call.
 
 ------------------------------------------------------------------------
 <a id="contents-section-19"></a>
-## 21.19 Parallel Execution
+## 21.19 Parallel Execution [FUTURE OPTIMIZATION]
 
-Independent decision branches within a DAG can execute concurrently across threads:
+> **Status: Proposed / Not Implemented.** Currently, both `DmnRuntime` and `DmnJavaGenerator` evaluate decisions **sequentially** in topological `model.evaluationOrder()`. Concurrency in production today is achieved at the **request or record level** because `DmnCompiledModel` and generated `GeneratedDecisionEngine` instances are stateless and thread-safe (and Spark/Flink parallelize across partitions/subtasks).
+
+As a future optimization for very large DAGs with expensive independent subgraphs, independent decision branches could execute concurrently across threads:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -457,17 +520,21 @@ flowchart TD
     B --> D["Decision D (Join / Aggregation)"]
     C --> D
 ```
-Branch `B` and Branch `C` execute concurrently via Java Virtual Threads (Project Loom) or `ForkJoinPool`.
+
+Under that future design, independent branches `B` and `C` could be scheduled via Java Virtual Threads or `ForkJoinPool` when the synchronization overhead is outweighed by branch evaluation cost.
 
 ------------------------------------------------------------------------
 <a id="contents-section-20"></a>
-## 21.20 Compilation Performance
+## 21.20 Compilation Performance [FUTURE OPTIMIZATION]
 
-The compilation pipeline scales horizontally across large enterprise DMN repositories:
+> **Status: Proposed / Not Implemented.** Currently, `DmnCompiler` compiles a model and its resolved imports sequentially per invocation, and `.dmnir` artifacts record SHA-256 digests for artifact integrity verification rather than automatic cross-build caching.
 
-### Compiler Caching
+Planned compilation-scaling optimizations for large enterprise DMN repositories include:
 
-Models are hashed using SHA-256 to enable instant build caching:
+### Compiler Caching (Proposed)
+
+Models hashed using SHA-256 to enable incremental build caching:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -476,9 +543,11 @@ flowchart TD
     cacheCheck -- Cache Hit --> reuse["Reuse Cached Runtime IR"]
     cacheCheck -- Cache Miss --> compile["Compile & Store in Cache"]
 ```
-### Parallel Compilation
 
-Independent DMN files compile simultaneously across available CPU cores:
+### Parallel Compilation (Proposed)
+
+Independent DMN files compiling simultaneously across available CPU cores:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -488,31 +557,32 @@ flowchart TD
         m3["Model C"] --> t3["Worker Thread 3"] --> ir3["Runtime IR C"]
     end
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-21"></a>
-## 21.21 Performance Metrics
+## 21.21 Performance Metrics (Illustrative Targets)
 
-The compiler and runtime expose fine-grained telemetry:
+> **Note:** The tables below represent **illustrative architectural target profiles**, not measured benchmark output. For actual measured, host-scoped benchmark figures across targets, see the [Performance & Benchmarks Guide](../../guides/performance-and-benchmarks.md).
 
-### Compilation Metrics
+### Illustrative Compilation Stage Budget
 
-| Stage | Duration |
+| Stage | Target Budget |
 | :--- | :--- |
-| **XML Parsing & Validation** | 42 ms |
-| **FEEL AST Construction** | 15 ms |
-| **Semantic Analysis & Type Inference** | 12 ms |
-| **IR Optimization Passes** | 8 ms |
-| **Code Generation** | 20 ms |
+| **XML Parsing & Validation** | ~40 ms |
+| **FEEL AST Construction** | ~15 ms |
+| **Semantic Analysis & Type Inference** | ~12 ms |
+| **IR Optimization Passes** | ~8 ms |
+| **Code Generation** | ~20 ms |
 
-### Runtime Metrics
+### Illustrative Runtime Target Profile
 
 | Metric | Target Profile |
 | :--- | :--- |
 | **Decision Model** | `TrafficViolation` |
-| **Throughput** | 1,000,000 evaluations / sec |
-| **Mean Latency** | 4 µs |
-| **P99 Latency** | 12 µs |
-| **Hot Path Allocations** | 0 bytes |
+| **Throughput** | ~1,000,000 evaluations / sec |
+| **Mean Latency** | ~4 µs |
+| **P99 Latency** | ~12 µs |
+| **Hot Path Allocations** | Minimal / near-zero per call |
 
 ------------------------------------------------------------------------
 <a id="contents-section-22"></a>
@@ -539,6 +609,7 @@ Every optimization must satisfy three non-negotiable criteria:
 ## 21.24 Expected Performance Levels
 
 Target latency hierarchy across execution targets:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -549,11 +620,13 @@ flowchart TD
     p5["5. Generated Native / LLVM Machine Code (Fastest: < 1 µs)"]
     p1 --> p2 --> p3 --> p4 --> p5
 ```
+
 ------------------------------------------------------------------------
 <a id="contents-section-25"></a>
 ## 21.25 Performance Summary
 
 The toolkit achieves predictable, ultra-low latency execution by shifting complexity:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD

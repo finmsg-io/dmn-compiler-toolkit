@@ -98,10 +98,10 @@ class DmnMcpServerTest {
 		Map<String, Object> initRes = (Map<String, Object>) byId.get(1L).get("result");
 		assertEquals(DmnMcpServer.PROTOCOL_VERSION, initRes.get("protocolVersion"));
 
-		// id=2: tools/list has all 11 tools with annotations
+		// id=2: tools/list has all 12 tools with annotations
 		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L).get("result"))
 				.get("tools");
-		assertEquals(11, tools.size());
+		assertEquals(12, tools.size());
 		Map<String, Object> firstTool = tools.getFirst();
 		Map<String, Object> annotations = (Map<String, Object>) firstTool.get("annotations");
 		assertNotNull(annotations);
@@ -369,5 +369,113 @@ class DmnMcpServerTest {
 		assertEquals(Boolean.TRUE, wbPayload.get("ok"), wbPayload.toString());
 		assertEquals("simple.dmn", wbPayload.get("selectedPath"));
 		assertNotNull(wbPayload.get("drg"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void evaluateWithTraceAndDiffPolicyToolsWorkOverMcp(@TempDir Path workspace) throws Exception {
+		String v1 = """
+				model "Tier v1"
+				namespace "urn:test:tier:v1"
+				input Amount: number
+				decision Tier: string
+				  requires Amount
+				  table FIRST {
+				    when Amount: number => Tier: string
+				    | >= 100 => "HIGH"
+				    | >= 50  => "MEDIUM"
+				    | -      => "LOW"
+				  }
+				""";
+		String v2 = """
+				model "Tier v2"
+				namespace "urn:test:tier:v2"
+				input Amount: number
+				decision Tier: string
+				  requires Amount
+				  table FIRST {
+				    when Amount: number => Tier: string
+				    | >= 80 => "HIGH"
+				    | >= 50 => "MEDIUM"
+				    | < 10  => "LOW"
+				    | -     => "LOW"
+				  }
+				""";
+		Files.writeString(workspace.resolve("v1.decision"), v1);
+		Files.writeString(workspace.resolve("v2.decision"), v2);
+
+		List<Map<String, Object>> requests = List.of(
+				Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_EVALUATE, "arguments",
+								Map.of("path", "v1.decision", "inputs", Map.of("Amount", 120), "trace", true))),
+				Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_DIFF_POLICY, "arguments",
+								Map.of("baselinePath", "v1.decision", "candidatePath", "v2.decision", "dataset",
+										List.of(Map.of("id", "small", "inputs", Map.of("Amount", 5)),
+												Map.of("id", "mid", "inputs", Map.of("Amount", 90)),
+												Map.of("id", "high", "inputs", Map.of("Amount", 150)))))));
+
+		List<Map<String, Object>> responses = runSession(workspace, false, requests);
+		Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+		for (var r : responses) {
+			byId.put(((Number) r.get("id")).longValue(), r);
+		}
+
+		Map<String, Object> evalPayload = parseToolPayload(byId.get(1L));
+		assertEquals(Boolean.TRUE, evalPayload.get("ok"));
+		List<Map<String, Object>> trace = (List<Map<String, Object>>) evalPayload.get("trace");
+		assertNotNull(trace);
+		assertEquals(1, trace.size());
+		assertEquals(List.of(0L, 1L, 2L), trace.getFirst().get("matchedRuleIds"));
+		assertEquals(List.of(0L), trace.getFirst().get("selectedRuleIds"));
+
+		Map<String, Object> diffPayload = parseToolPayload(byId.get(2L));
+		assertEquals(Boolean.TRUE, diffPayload.get("ok"));
+		assertEquals(3L, ((Number) diffPayload.get("totalCases")).longValue());
+		assertEquals(1L, ((Number) diffPayload.get("outputChangedCases")).longValue());
+		assertEquals(2L, ((Number) diffPayload.get("traceChangedOnlyCases")).longValue());
+		assertEquals(0L, ((Number) diffPayload.get("unchangedCases")).longValue());
+		assertEquals(0L, ((Number) diffPayload.get("errorCases")).longValue());
+		List<Map<String, Object>> cases = (List<Map<String, Object>>) diffPayload.get("cases");
+		List<Map<String, Object>> firstDeltas = (List<Map<String, Object>>) cases.getFirst().get("deltas");
+		assertTrue(firstDeltas.getFirst().containsKey("baselineDependencies"));
+		assertTrue(firstDeltas.getFirst().containsKey("candidateDependencies"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void diffPolicyOverMcpPreservesHighPrecisionDecimalsFromDatasetPath(@TempDir Path workspace) throws Exception {
+		String v1 = """
+				model "Precision v1"
+				namespace "urn:test:precision:v1"
+				input Rate: number
+				decision Flag: string
+				  requires Rate
+				  = if Rate > 0.12345678901234567890123456788 then "ABOVE" else "BELOW"
+				""";
+		String v2 = """
+				model "Precision v2"
+				namespace "urn:test:precision:v2"
+				input Rate: number
+				decision Flag: string
+				  requires Rate
+				  = if Rate > 0.12345678901234567890123456789 then "ABOVE" else "BELOW"
+				""";
+		Files.writeString(workspace.resolve("prec-v1.decision"), v1);
+		Files.writeString(workspace.resolve("prec-v2.decision"), v2);
+		Files.writeString(workspace.resolve("prec-dataset.json"),
+				"[{\"id\":\"threshold\",\"inputs\":{\"Rate\":0.12345678901234567890123456789}}]");
+
+		List<Map<String, Object>> responses = runSession(workspace, false,
+				List.of(Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_DIFF_POLICY, "arguments",
+								Map.of("baselinePath", "prec-v1.decision", "candidatePath", "prec-v2.decision",
+										"datasetPath", "prec-dataset.json")))));
+		Map<String, Object> diffPayload = parseToolPayload(responses.getFirst());
+		assertEquals(1L, ((Number) diffPayload.get("outputChangedCases")).longValue());
+		List<Map<String, Object>> cases = (List<Map<String, Object>>) diffPayload.get("cases");
+		List<Map<String, Object>> deltas = (List<Map<String, Object>>) cases.getFirst().get("deltas");
+		assertEquals("ABOVE", deltas.getFirst().get("baselineValue"));
+		assertEquals("BELOW", deltas.getFirst().get("candidateValue"));
 	}
 }

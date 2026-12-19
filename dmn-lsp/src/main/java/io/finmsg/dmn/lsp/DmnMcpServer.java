@@ -3,8 +3,14 @@ package io.finmsg.dmn.lsp;
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.compiler.cli.DmnDslTestRunner;
 import io.finmsg.dmn.compiler.cli.DmnScenarioSynthesizer;
+import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnFixture;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
+import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
+import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
+import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
 import io.finmsg.dmn.frontend.dsl.DmnDslEmitter;
@@ -14,7 +20,6 @@ import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
 import io.finmsg.dmn.frontend.xml.dmn.DmnXmlReader;
 import io.finmsg.dmn.model.Definitions;
 import java.io.*;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
@@ -55,6 +60,7 @@ public final class DmnMcpServer {
 	public static final String TOOL_FORMAT = "dmn_format";
 	public static final String TOOL_TEST = "dmn_test";
 	public static final String TOOL_EVALUATE = "dmn_evaluate";
+	public static final String TOOL_DIFF_POLICY = "dmn_diff_policy";
 	public static final String TOOL_DRG_GRAPH = "dmn_drg_graph";
 	public static final String TOOL_COMPILE_DMNIR = "dmn_compile_dmnir";
 	public static final String TOOL_EXPORT_DMN_XML = "dmn_export_dmn_xml";
@@ -158,6 +164,7 @@ public final class DmnMcpServer {
 				case TOOL_FORMAT -> runFormat(args);
 				case TOOL_TEST -> runTest(args);
 				case TOOL_EVALUATE -> runEvaluate(args);
+				case TOOL_DIFF_POLICY -> runDiffPolicy(args);
 				case TOOL_DRG_GRAPH -> runDrgGraph(args);
 				case TOOL_COMPILE_DMNIR -> runCompileDmnIr(args);
 				case TOOL_EXPORT_DMN_XML -> runExportDmnXml(args);
@@ -175,6 +182,23 @@ public final class DmnMcpServer {
 			}
 		} catch (SecurityException se) {
 			sendResult(id, toolError("SANDBOX_VIOLATION", se.getMessage()));
+		} catch (DmnFixtureException fe) {
+			Map<String, Object> errPayload = new LinkedHashMap<>();
+			errPayload.put("ok", false);
+			errPayload.put("outcomeSchema", DmnOutcomeStatus.SCHEMA_VERSION);
+			errPayload.put("outcome", DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code());
+			errPayload.put("errorCode", DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.code());
+			errPayload.put("error", fe.getMessage());
+			Map<String, Object> detail = new LinkedHashMap<>();
+			detail.put("file", fe.file());
+			fe.recordIndex().ifPresent(idx -> detail.put("recordIndex", idx));
+			detail.put("fieldPath", fe.fieldPath());
+			errPayload.put("fixtureError", detail);
+			Map<String, Object> res = new LinkedHashMap<>();
+			res.put("content", List.of(Map.of("type", "text", "text", JsonCodec.stringify(errPayload))));
+			res.put("structuredContent", errPayload);
+			res.put("isError", true);
+			sendResult(id, res);
 		} catch (Exception e) {
 			sendResult(id,
 					toolError("TOOL_ERROR", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
@@ -293,8 +317,35 @@ public final class DmnMcpServer {
 			feelInputs.put(e.getKey(), toFeelValue(e.getValue()));
 		}
 		String decisionName = stringArg(args, "decision");
+		boolean includeTrace = Boolean.TRUE.equals(args.get("trace"));
 		Map<String, Object> results = new LinkedHashMap<>();
-		if (decisionName != null && !decisionName.isBlank()) {
+		List<Map<String, Object>> traceList = null;
+		if (includeTrace) {
+			DmnNamedTracedResult traced = model.evaluateWithTrace(feelInputs);
+			if (decisionName != null && !decisionName.isBlank()) {
+				if (!model.decisionSlots().containsKey(decisionName)) {
+					throw new IllegalArgumentException(
+							"Unknown decision '" + decisionName + "'. Available: " + model.decisionSlots().keySet());
+				}
+				results.put(decisionName, toJsonValue(traced.outputs().get(decisionName)));
+			} else {
+				traced.outputs().forEach((name, val) -> results.put(name, toJsonValue(val)));
+			}
+			traceList = new ArrayList<>();
+			for (DmnNamedDecisionTrace dt : traced.decisions()) {
+				Map<String, Object> entry = new LinkedHashMap<>();
+				entry.put("decision", dt.decisionName());
+				entry.put("decisionId", dt.decisionId());
+				entry.put("overridden", dt.overridden());
+				entry.put("result", toJsonValue(dt.result()));
+				entry.put("evaluatedDependencies", dt.evaluatedDependencies());
+				dt.hitPolicy().ifPresent(hp -> entry.put("hitPolicy", hp.name()));
+				entry.put("matchedRuleIds", dt.matchedRuleIds());
+				entry.put("selectedRuleIds", dt.selectedRuleIds());
+				entry.put("usedDefaultOutput", dt.usedDefaultOutput());
+				traceList.add(entry);
+			}
+		} else if (decisionName != null && !decisionName.isBlank()) {
 			if (!model.decisionSlots().containsKey(decisionName)) {
 				throw new IllegalArgumentException(
 						"Unknown decision '" + decisionName + "'. Available: " + model.decisionSlots().keySet());
@@ -309,69 +360,104 @@ public final class DmnMcpServer {
 		out.put("ok", true);
 		out.put("modelName", model.modelName());
 		out.put("results", results);
+		if (traceList != null) {
+			out.put("trace", traceList);
+		}
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> runDiffPolicy(Map<String, Object> args) throws IOException {
+		String baselinePath = stringArg(args, "baselinePath");
+		String candidatePath = stringArg(args, "candidatePath");
+		if (baselinePath == null || baselinePath.isBlank() || candidatePath == null || candidatePath.isBlank()) {
+			throw new IllegalArgumentException("dmn_diff_policy requires both 'baselinePath' and 'candidatePath'");
+		}
+		LoadedInput baseInput = loadInput(Map.of("path", baselinePath));
+		LoadedInput candInput = loadInput(Map.of("path", candidatePath));
+		DmnCompilationResult baseCompiled = compiler.compile(baseInput.source(), baseInput.resolver(),
+				DmnCompilerOptions.optimized());
+		if (!baseCompiled.isSuccess()) {
+			throw new IllegalArgumentException("Baseline model failed to compile: " + baseCompiled.diagnostics());
+		}
+		DmnCompilationResult candCompiled = compiler.compile(candInput.source(), candInput.resolver(),
+				DmnCompilerOptions.optimized());
+		if (!candCompiled.isSuccess()) {
+			throw new IllegalArgumentException("Candidate model failed to compile: " + candCompiled.diagnostics());
+		}
+
+		DmnFixture fixture;
+		if (args.get("dataset") != null) {
+			fixture = DmnFixtureLoader.fromParsedObject(args.get("dataset"), "<inline-dataset>");
+		} else {
+			String datasetPath = stringArg(args, "datasetPath");
+			if (datasetPath == null || datasetPath.isBlank()) {
+				throw new IllegalArgumentException("dmn_diff_policy requires either 'dataset' or 'datasetPath'");
+			}
+			Path resolved = workspaceRoot.resolve(datasetPath).normalize();
+			if (!resolved.startsWith(workspaceRoot)) {
+				throw new SecurityException("Path escapes workspace root: " + datasetPath);
+			}
+			assertRealPathWithinWorkspace(resolved, datasetPath);
+			fixture = DmnFixtureLoader.parse(Files.readString(resolved, StandardCharsets.UTF_8), datasetPath);
+		}
+
+		List<DmnPolicyDiff.ReplayCase> cases = fixture.toReplayCases();
+
+		DmnPolicyDiff.Report report = DmnPolicyDiff.compare(baseCompiled.compiledModel().orElseThrow(),
+				candCompiled.compiledModel().orElseThrow(), cases);
+
+		List<Map<String, Object>> caseOut = new ArrayList<>(report.cases().size());
+		for (DmnPolicyDiff.CaseResult cr : report.cases()) {
+			Map<String, Object> c = new LinkedHashMap<>();
+			c.put("caseId", cr.caseId());
+			c.put("status", cr.status().name());
+			cr.baselineError().ifPresent(err -> c.put("baselineError", err));
+			cr.candidateError().ifPresent(err -> c.put("candidateError", err));
+			List<Map<String, Object>> deltas = new ArrayList<>(cr.decisionDeltas().size());
+			for (DmnPolicyDiff.DecisionDelta d : cr.decisionDeltas()) {
+				Map<String, Object> dm = new LinkedHashMap<>();
+				dm.put("decision", d.decisionName());
+				dm.put("baselineValue", toJsonValue(d.baselineValue()));
+				dm.put("candidateValue", toJsonValue(d.candidateValue()));
+				dm.put("outputChanged", d.outputChanged());
+				dm.put("traceChanged", d.traceChanged());
+				dm.put("baselineMatchedRules", d.baselineMatchedRules());
+				dm.put("candidateMatchedRules", d.candidateMatchedRules());
+				dm.put("baselineSelectedRules", d.baselineSelectedRules());
+				dm.put("candidateSelectedRules", d.candidateSelectedRules());
+				dm.put("baselineDependencies", d.baselineDependencies());
+				dm.put("candidateDependencies", d.candidateDependencies());
+				deltas.add(dm);
+			}
+			c.put("deltas", deltas);
+			caseOut.add(c);
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", true);
+		out.put("outcomeSchema", DmnOutcomeStatus.SCHEMA_VERSION);
+		out.put("outcome",
+				report.errorCases() > 0
+						? DmnOutcomeStatus.REGRESSION_OR_TEST_FAILURE.code()
+						: DmnOutcomeStatus.OK.code());
+		out.put("fixtureSchema", fixture.schemaVersion());
+		out.put("totalCases", report.totalCases());
+		out.put("unchangedCases", report.unchangedCases());
+		out.put("outputChangedCases", report.outputChangedCases());
+		out.put("traceChangedOnlyCases", report.traceChangedOnlyCases());
+		out.put("errorCases", report.errorCases());
+		out.put("scopeDisclaimer", report.scopeDisclaimer());
+		out.put("cases", caseOut);
 		return out;
 	}
 
 	private static Object toFeelValue(Object value) {
-		if (value == null || value instanceof Boolean || value instanceof String || value instanceof BigDecimal) {
-			return value;
-		}
-		if (value instanceof Number n) {
-			if (n instanceof Long || n instanceof Integer || n instanceof Short || n instanceof Byte) {
-				return BigDecimal.valueOf(n.longValue());
-			}
-			return new BigDecimal(n.toString());
-		}
-		if (value instanceof List<?> list) {
-			List<Object> converted = new ArrayList<>(list.size());
-			for (Object item : list) {
-				converted.add(toFeelValue(item));
-			}
-			return converted;
-		}
-		if (value instanceof Map<?, ?> map) {
-			Map<String, Object> converted = new LinkedHashMap<>();
-			for (var e : map.entrySet()) {
-				converted.put(String.valueOf(e.getKey()), toFeelValue(e.getValue()));
-			}
-			return converted;
-		}
-		return value;
+		return DmnValueCodec.decode(value, "$");
 	}
 
 	private static Object toJsonValue(Object value) {
-		if (value == null || value instanceof Boolean || value instanceof String) {
-			return value;
-		}
-		if (value instanceof BigDecimal bd) {
-			BigDecimal stripped = bd.stripTrailingZeros();
-			if (stripped.scale() <= 0) {
-				try {
-					return stripped.longValueExact();
-				} catch (ArithmeticException ignored) {
-					return stripped.toPlainString();
-				}
-			}
-			return stripped.doubleValue();
-		}
-		if (value instanceof Number n) {
-			return n;
-		}
-		if (value instanceof List<?> list) {
-			List<Object> converted = new ArrayList<>(list.size());
-			for (Object item : list) {
-				converted.add(toJsonValue(item));
-			}
-			return converted;
-		}
-		if (value instanceof Map<?, ?> map) {
-			Map<String, Object> converted = new LinkedHashMap<>();
-			for (var e : map.entrySet()) {
-				converted.put(String.valueOf(e.getKey()), toJsonValue(e.getValue()));
-			}
-			return converted;
-		}
-		return value.toString();
+		return DmnValueCodec.toExactJsonObject(value);
 	}
 
 	private Map<String, Object> runDrgGraph(Map<String, Object> args) throws IOException {
@@ -412,6 +498,7 @@ public final class DmnMcpServer {
 		out.put("mermaid", graph.mermaid());
 		out.put("nodes", nodes);
 		out.put("edges", edges);
+		out.put("dslSource", dslText);
 		return out;
 	}
 
@@ -909,7 +996,7 @@ public final class DmnMcpServer {
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("protocolVersion", negotiated);
 		result.put("capabilities", capabilities);
-		result.put("serverInfo", Map.of("name", "dmn-mcp", "version", "1.5.0"));
+		result.put("serverInfo", Map.of("name", "dmn-mcp", "version", "1.5.2"));
 		return result;
 	}
 
@@ -931,12 +1018,22 @@ public final class DmnMcpServer {
 								prop("string", "Optional inline .decision source text")),
 						true, true),
 				toolSchema(TOOL_EVALUATE,
-						"Evaluate a .decision or .dmn model against ad-hoc JSON input values and return decision outputs.",
+						"Evaluate a .decision or .dmn model against ad-hoc JSON input values and return decision outputs (and optional execution trace).",
 						Map.of("path", prop("string", "Workspace-relative path to .decision or .dmn file"), "source",
 								prop("string", "Optional inline .decision or .dmn source text"), "inputs",
 								prop("object", "JSON object mapping input names to values"), "decision",
-								prop("string",
-										"Optional single decision name to evaluate (defaults to all decisions)")),
+								prop("string", "Optional single decision name to evaluate (defaults to all decisions)"),
+								"trace",
+								prop("boolean",
+										"Optional: when true, include per-decision matched/selected rule IDs and evaluated dependencies")),
+						true, true),
+				toolSchema(TOOL_DIFF_POLICY,
+						"Compare two DMN/.decision policy versions (baseline vs. candidate) over a bounded dataset using FEEL-aware equality, reporting output changes, errors, and trace-only differences separately.",
+						Map.of("baselinePath", prop("string", "Workspace-relative path to baseline (v1) model"),
+								"candidatePath", prop("string", "Workspace-relative path to candidate (v2) model"),
+								"datasetPath",
+								prop("string", "Optional workspace-relative path to JSON array of {id, inputs} cases"),
+								"dataset", prop("array", "Optional inline JSON array of {id, inputs} cases")),
 						true, true),
 				toolSchema(TOOL_DRG_GRAPH,
 						"Return the read-only Decision Requirements Graph (JSON nodes/edges + Mermaid flowchart) for a .decision or .dmn model.",

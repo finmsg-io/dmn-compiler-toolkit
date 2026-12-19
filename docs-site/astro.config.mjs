@@ -207,6 +207,7 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'index' },
             { label: 'Getting Started', slug: 'getting-started' },
+            { label: 'Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
             { label: 'TCK Conformance', slug: 'tck-conformance' },
             { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
             { label: 'Live WASM Playground', slug: 'playground' },
@@ -221,6 +222,7 @@ export default defineConfig({
             { label: 'Authoring DSL (.decision)', slug: 'dsl' },
             { label: 'User Manual', slug: 'guides/user-manual' },
             { label: 'VS Code Plugin Tutorial', slug: 'guides/vscode-plugin-tutorial' },
+            { label: 'Decision Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
           ],
         },
         {
@@ -230,6 +232,8 @@ export default defineConfig({
             { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
             { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
             { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },
+            { label: 'Codex Plain-MCP Setup', slug: 'guides/codex-mcp-setup' },
+            { label: 'Decision DevX Contracts (v1)', slug: 'specs/decision-devx-contracts-v1' },
           ],
         },
         {

@@ -10,9 +10,9 @@ The VS Code extension (`editors/vscode`) is intentionally a thin client. It **ne
 
 ```mermaid
 flowchart LR
-    VSCode["VS Code Extension<br/>(editors/vscode)<br/>TextMate + Thin LSP Client + TestController"]
-    LSP["dmn-lsp Server<br/>(dmn-lsp-*-server.jar)<br/>LSP 3.17 stdio JSON-RPC 2.0"]
-    Compiler["dmn-compiler + dmn-frontend-dsl<br/>OverlayDmnModelResolver<br/>DmnDslFormatter + DmnDslTestRunner"]
+    VSCode["VS Code Extension (editors/vscode) — TextMate + Thin LSP Client + TestController"]
+    LSP["dmn-lsp Server (dmn-lsp-1.5.2-server.jar) — LSP 3.17 stdio JSON-RPC 2.0"]
+    Compiler["dmn-compiler + dmn-frontend-dsl — OverlayDmnModelResolver + DmnDslFormatter + DmnDslTestRunner"]
     VSCode <-->|Content-Length JSON-RPC| LSP
     LSP --> Compiler
 ```
@@ -30,15 +30,24 @@ flowchart LR
 
 ```bash
 # 1. Build the shaded dmn-lsp server JAR
-mvn -pl dmn-lsp -am package -DskipTests
+mvn -pl dmn-lsp -am -DskipTests package
 
-# 2. Build the VS Code extension
+# 2. Bundle the shaded server JAR into the extension
+mkdir -p editors/vscode/server
+rm -f editors/vscode/server/dmn-lsp-*.jar
+cp dmn-lsp/target/dmn-lsp-*-server.jar editors/vscode/server/
+
+# 3. Build the VS Code extension
 cd editors/vscode
-npm install
+npm ci
 npm run compile
+
+# 4. (Optional) Package and install as a .vsix
+npx --yes @vscode/vsce package
+code --install-extension dmn-decision-dsl-*.vsix --force
 ```
 
-Open `editors/vscode` in VS Code and press **F5** (Extension Development Host), or package a `.vsix` with `npx vsce package` and install it via `code --install-extension *.vsix`.
+Alternatively, run the one-command installer script (`./scripts/install-vscode-plugin.sh` on Linux/macOS or `.\scripts\install-vscode-plugin.ps1` on Windows), or open `editors/vscode` in VS Code and press **F5** (Extension Development Host).
 
 ### Configuration Settings
 
@@ -116,7 +125,7 @@ The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Con
       "args": [
         "-Xmx256m",
         "-jar",
-        "/path/to/dmn-lsp-1.5.1-server.jar",
+        "/path/to/dmn-lsp-1.5.2-server.jar",
         "--mcp",
         "--workspace",
         "/path/to/your/decision-repo"

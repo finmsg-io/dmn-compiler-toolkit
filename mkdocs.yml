@@ -1,6 +1,6 @@
 
 site_name: DMN Compiler Toolkit
-site_description: High-performance compiler infrastructure for DMN 1.5
+site_description: High-performance compiler infrastructure for DMN (1.3–1.6)
 site_url: https://finmsg-io.github.io/dmn-compiler-toolkit/
 repo_name: finmsg-io/dmn-compiler-toolkit
 repo_url: https://github.com/finmsg-io/dmn-compiler-toolkit
@@ -47,7 +47,10 @@ nav:
       - Portable DMNIR (v1.0): dmnir.md
       - LSP & VS Code Extension: guides/lsp-and-vscode-guide.md
       - VS Code Plugin Tutorial: guides/vscode-plugin-tutorial.md
+      - Decision Authoring & Delivery Tutorial: guides/decision-authoring-tutorial.md
       - MCP Server & Workbench Tutorial: guides/mcp-server-tutorial.md
+      - Codex Plain-MCP Setup: guides/codex-mcp-setup.md
+      - Decision DevX Contracts (v1): specs/decision-devx-contracts-v1.md
       - GraalVM Native Image & dmnc CLI: guides/graalvm-native-guide.md
       - Standalone Rust Generator: guides/rust-generator-guide.md
       - WebAssembly (wasm32): guides/webassembly-guide.md

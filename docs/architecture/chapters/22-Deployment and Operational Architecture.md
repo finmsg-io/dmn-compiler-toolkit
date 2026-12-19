@@ -18,14 +18,16 @@ This chapter defines the deployment topologies, execution lifecycle, concurrency
 <a id="contents-section-2"></a>
 ## 22.2 Deployment Topologies and Operating Modes
 
-The toolkit supports four distinct operational deployment topologies:
+The toolkit supports six distinct operational deployment topologies:
 
 | Deployment Mode | Build vs Runtime Characteristics | Target Use Case & Operational Profile |
 | --- | --- | --- |
-| **Ahead-of-Time (AOT) Generation** | XML parsed & compiled during Maven build. Generates pure Java source classes compiled directly into application JARs. | Mission-critical low-latency systems (HFT, risk engines). Zero XML/FEEL parsing overhead at runtime; instant cold-start. |
-| **Embedded In-Process Engine** | DMN sources compiled in-process at application startup into immutable `CompiledModel` instances. | Long-running microservices, Spring Boot applications, dynamic decision management platforms. |
-| **gRPC Decision Microservice** | Compiled models packaged behind a high-performance gRPC network daemon (`dmn-grpc`). | Polyglot enterprise ecosystems (Python, Go, Node.js, C#) requiring centralized, high-throughput decision services. |
-| **Offline CI/CD Validation Gate** | Command-line and build-time analysis of entire DMN model repositories. Emits machine-readable diagnostics. | Continuous integration pipelines, model governance, pull-request verification before production promotion. |
+| **Ahead-of-Time (AOT) Java Generation** | DMN XML / `.decision` compiled during build into zero-reflection Java classes (`dmn-generator-java`). | Low-latency JVM services (risk engines, payment routing); sub-microsecond hot paths with zero XML/FEEL parsing at runtime. |
+| **Embedded JVM Interpreter & Tracing** | Models compiled into immutable `DmnCompiledModel` instances (`dmn-compiler` / `dmn-runtime`), with optional `evaluateWithTrace`. | Dynamic decision platforms, hot-reloadable policies, explainability, and bounded policy replay (`DmnPolicyDiff`). |
+| **Standalone Native Rust, Arrow FFI & WebAssembly** | Portable `DMNIR v1.0` compiled by `dmn-generator-rust` into zero-JVM, zero-crate Rust (`typed`, `arrow_ffi`) or standalone `wasm32` (`--target wasm`). | Native binaries, Python/Polars/DuckDB Arrow FFI, browsers, Cloudflare Workers, and Wasmtime edge runtimes. |
+| **Distributed SQL (Apache Spark & Apache Flink)** | Pure-CTE SQL (`dmn-generator-sparksql`, `dmn-generator-flinksql`, 0 UDFs, 0 fallback across 3,437 TCK cases). | Lakehouse batch/streaming enrichment on Spark 4.2.0 and append-only streaming on Flink 2.3.1. |
+| **gRPC Decision Microservice & Native Sidecar** | Generic and strongly-typed Protobuf/gRPC over Netty HTTP/2 (`dmn-grpc` and GraalVM `dmn-grpc-native`). | Polyglot enterprise microservices requiring centralized decision serving. |
+| **Developer CLI, IDE & Agentic Tooling** | `dmnc` CLI (JVM & GraalVM Native), `dmn-lsp` VS Code extension (`.vsix`), and workspace-sandboxed 12-tool MCP server (`--mcp`) + DMN Workbench. | CI/CD validation, scenario synthesis, policy diffing, and interactive authoring. |
 
 <a id="contents-section-3"></a>
 ## 22.3 Deployment Architecture Pipeline
@@ -74,8 +76,8 @@ flowchart TD
 
 The operational runtime architecture strictly enforces immutability and thread safety:
 
-- **Immutable `CompiledModel`**: Once compiled, `CompiledModel` instances are completely immutable and thread-safe. A single instance can be shared across thousands of concurrent worker threads without synchronization locks.
-- **Invocation-Scoped `EvaluationContext`**: All evaluation state (input bindings, intermediate slot values, transient collections) is strictly scoped to the invoking thread or request. No state is persisted across requests.
+- **Immutable `DmnCompiledModel`**: Once compiled, `DmnCompiledModel` and `RuntimeModel` instances are completely immutable and thread-safe. A single instance can be shared across concurrent worker threads without synchronization locks (verified by `DmnRuntimeAndBackendConcurrencyTest`).
+- **Invocation-Scoped Evaluation State**: All evaluation state (input bindings, intermediate slot values, optional `TraceCollector`) is strictly scoped to the invoking thread or request. No state is persisted across requests.
 - **Garbage Collection Optimization**: Slot-based evaluation and primitive boxing elimination minimize runtime object allocations, maintaining flat GC pause profiles even under heavy load.
 - **Zero Background Threads**: The core compiler and runtime do not spawn daemon threads, thread pools, or static background workers. Resource management remains completely under host application control.
 

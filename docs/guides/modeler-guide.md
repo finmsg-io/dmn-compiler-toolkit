@@ -18,7 +18,6 @@ The **DMN Compiler Toolkit** achieves **100.00% strict self-verified conformance
 ## 2. Supported Boxed Expressions
 
 ```mermaid
-%%{init: {'theme':'neutral'}}%%
 flowchart TB
     Root["DMN 1.5 Boxed Expressions"]
 
@@ -121,8 +120,8 @@ some(riskFlags, item = "HIGH_VOLATILITY")
 
 You can view the full interactive TCK Conformance Dashboard locally:
 
-1. Generate the dashboard:
-   ```bash
-   python tools/generate_tck_dashboard.py
-   ```
-2. Open `docs/tck-dashboard.html` in any web browser to search and filter across all 3,437 test cases, inspect decision table outputs, and review diagnostics.
+```bash
+python tools/generate_tck_dashboard.py
+```
+
+Then open `docs/tck-dashboard.html` in any web browser to search and filter across all 3,437 test cases, inspect decision table outputs, and review diagnostics.

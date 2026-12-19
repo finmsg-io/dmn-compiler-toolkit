@@ -2,8 +2,10 @@ package io.finmsg.dmn.compiler;
 
 import io.finmsg.dmn.ir.*;
 import io.finmsg.dmn.model.*;
+import io.finmsg.dmn.runtime.DmnDecisionTrace;
 import io.finmsg.dmn.runtime.DmnEvaluationResult;
 import io.finmsg.dmn.runtime.DmnRuntime;
+import io.finmsg.dmn.runtime.DmnTracedEvaluationResult;
 import java.math.BigDecimal;
 import java.time.*;
 import java.time.temporal.TemporalAmount;
@@ -128,6 +130,50 @@ public final class DmnCompiledModel {
 		return val == null ? null : toNativeValue(val);
 	}
 
+	/**
+	 * Evaluates the model with interpreter tracing enabled, returning both named
+	 * decision outputs and explainable per-decision traces (matched vs. selected
+	 * rules, dynamically evaluated dependencies, and intermediate values).
+	 */
+	public DmnNamedTracedResult evaluateWithTrace(Map<String, Object> namedInputs) {
+		Map<Integer, Object> slotInputs = new HashMap<>();
+		if (namedInputs != null) {
+			for (Map.Entry<String, Object> entry : namedInputs.entrySet()) {
+				Integer slot = inputSlots.get(entry.getKey());
+				if (slot != null) {
+					slotInputs.put(slot, entry.getValue());
+				}
+			}
+		}
+		RuntimeModel runtimeModel = optimizedModel.model();
+		DmnTracedEvaluationResult traced = runtime.evaluateWithTrace(runtimeModel, slotInputs);
+
+		Map<Integer, String> slotToDecisionName = new HashMap<>();
+		decisionSlots.forEach((name, slot) -> slotToDecisionName.put(slot, name));
+
+		Map<Integer, String> idToName = new HashMap<>();
+		for (RuntimeDecision dec : runtimeModel.decisions()) {
+			String name = slotToDecisionName.getOrDefault(dec.resultSlot(), "decision#" + dec.id());
+			idToName.put(dec.id(), name);
+		}
+		for (RuntimeBkm bkm : runtimeModel.businessKnowledgeModels()) {
+			idToName.putIfAbsent(bkm.id(), "bkm#" + bkm.id());
+		}
+
+		Map<String, Object> outputs = new LinkedHashMap<>();
+		decisionSlots.forEach((name, slot) -> outputs.put(name, traced.result().value(slot)));
+
+		List<DmnNamedDecisionTrace> namedTraces = new ArrayList<>();
+		for (DmnDecisionTrace dt : traced.trace().decisions()) {
+			String name = idToName.getOrDefault(dt.decisionId(), "decision#" + dt.decisionId());
+			List<String> depNames = dt.evaluatedDependencyIds().stream()
+					.map(id -> idToName.getOrDefault(id, "element#" + id)).toList();
+			namedTraces.add(new DmnNamedDecisionTrace(name, dt.decisionId(), dt.overridden(), dt.result(), depNames,
+					dt.hitPolicy(), dt.matchedRuleIndices(), dt.selectedRuleIndices(), dt.usedDefaultOutput()));
+		}
+		return new DmnNamedTracedResult(outputs, namedTraces, traced.trace());
+	}
+
 	public static Value toProtobufValue(Object value) {
 		Value.Builder builder = Value.newBuilder();
 		if (value == null) {
@@ -200,7 +246,7 @@ public final class DmnCompiledModel {
 			case CONTEXT_VALUE -> {
 				Map<String, Object> map = new LinkedHashMap<>();
 				value.getContextValue().getEntriesMap().forEach((k, v) -> map.put(k, toNativeValue(v)));
-				yield Map.copyOf(map);
+				yield Collections.unmodifiableMap(map);
 			}
 			case RANGE_VALUE -> null;
 		};

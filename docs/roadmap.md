@@ -1,10 +1,11 @@
 # Roadmap
 
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-19
 
 <!-- generated-toc:start -->
 ## Table of contents
 
+- [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
 - [`v1.5.0` — WebAssembly, Apache Flink SQL, Bounded MCP Server & Scenario Synthesis](#v150)
 - [`v1.4.0` — Multi-Backend Performance, Arrow FFI, LSP Phase 2, GraalVM `dmnc` CLI & Hardening](#v140)
@@ -13,6 +14,14 @@ Last reviewed: 2026-12-13
 - [`v1.1.0` — Spark SQL & gRPC Backends](#v110)
 - [`v1.0.0` — Compiler Foundation, 100% Java TCK & Static Optimizer](#v100)
 <!-- generated-toc:end -->
+
+<a id="v152"></a>
+## `v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX
+
+- [x] **Interpreter Tracing & Explainability (`R16-07`):** Added zero-overhead-when-disabled `DmnRuntime.evaluateWithTrace(...)`, `DmnCompiledModel.evaluateWithTrace(...)`, `dmnc eval --trace`, and MCP `dmn_evaluate` `trace: true` capturing matched vs. selected rules, dynamic dependencies, and intermediate values
+- [x] **Bounded Policy Replay Diff & CI Gates (`R16-08`, `R16-18`):** Added `DmnPolicyDiff`, `dmnc diff` (`--dataset`, `--format pr-md`, `--evidence`, `--bundle-out`, `--fail-on-output-change`, `--fail-on-trace-change`), and MCP `dmn_diff_policy` (12th MCP tool) with FEEL-aware equality and deterministic replay bundles
+- [x] **Adoption Examples & Walkthroughs (`R16-06`, `R16-09`, `R16-10`):** Added CI-verified Apache Flink 2.3.1 streaming enrichment example (`examples/flink-streaming-enrichment/`), end-to-end Payment Release adoption walkthrough (`examples/adoption-walkthrough/`), starter workspace (`examples/starter-workspace/`), and [Decision Authoring & Delivery Tutorial](guides/decision-authoring-tutorial.md)
+- [x] **Unified Decision DevX (`R16-12`..`R16-23`):** Froze `fixture/v1`, `DmnValueCodec`, and `dmn.outcome/1` exit codes; delivered `dmnc init`/`doctor`/`lint`/`build --profile`/`test --affected`/`watch`/`sanitize`/`counterfactual`; upgraded `dmn-lsp`, VS Code (`Try This Decision`, exact-decimal boundary stepper, live rule gutters, target preflight, multi-hop null provenance, overlap explainer, `signatureHelp`/`references`/`rename`/`codeAction`, counterfactuals & trace replay), and Antigravity DMN Workbench MCP App
 
 <a id="v151"></a>
 ## `v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish

@@ -2,19 +2,20 @@
 
 This module is conformance test infrastructure. It reads input and expected result values from DMN TCK-style `*-test-01.xml` files, binds them to adjacent DMN models by name, compiles those models through `DmnCompiler`, and evaluates them across both `DmnRuntime` (interpreter) and `dmn-generator-java` (compiled Java code).
 
-It also supports Spark SQL and the opt-in generic gRPC backend. Generic gRPC
-achieved **3,391/3,391 official expected-result passes**, with 3,391 actual RPC
-attempts and completed responses over HTTP/2/protobuf (2026-10-27), including all
-eleven direct-invocation cases. Generated production handlers execute generated
-Java; no interpreter fallback or compilation rejection counts as a pass. See
-the [dated conformance record](../docs/tck-conformance.md#generic-grpc-checkpoint-2026-10-27).
+It also supports Spark SQL, Apache Flink SQL, and the opt-in generic/typed gRPC
+backends. On pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`,
+generic gRPC achieved **3,437/3,437 official expected-result passes**, with
+3,437 actual RPC attempts and completed responses over HTTP/2/protobuf.
+Generated production handlers execute generated Java; no interpreter fallback or
+compilation rejection counts as a pass. See the
+[TCK Conformance Record](../docs/tck-conformance.md).
 
 The model-specific typed backend (`tck.backend=typed-grpc`) is measured separately:
-**3,391/3,391 cases passed**, with **3,494 completed typed RPCs**, zero assertion
+**3,437/3,437 cases passed**, with **3,540 completed typed RPCs**, zero assertion
 failures, execution errors, unsupported invocations or compilation errors. Each
 requested decision uses its own typed RPC, so calls outnumber cases. Generated
 typed BKM/service invocation methods cover direct invocation cases. See the
-[typed checkpoint](../docs/tck-conformance.md#typed-grpc-checkpoint-2026-10-29).
+[TCK Conformance Record](../docs/tck-conformance.md).
 
 After installing the reactor dependencies, reproduce with:
 
@@ -34,15 +35,13 @@ The module embeds the official vendor-neutral [OMG DMN Technology Compatibility 
 
 | Measure | Count |
 |---|---:|
-| CL2/CL3 XML test files | 146 |
-| CL2/CL3 DMN files | 150 |
-| Available CL2/CL3 cases | 3,391 |
-| Passing cases | **3,391 / 3,391 (100%)** |
-| Passing optimized-interpreter outcomes | **3,391 / 3,391 (100%)** |
-| Passing optimized-generated-Java outcomes | **3,391 / 3,391 (100%)** |
-| Non-passing or excluded outcomes | **0 / 6,782** |
+| Decoded CL2/CL3 cases | 3,437 |
+| Passing cases (per backend, all 8 backends) | **3,437 / 3,437 (100.00%)** |
+| Passing optimized-interpreter outcomes | **3,437 / 3,437 (100.00%)** |
+| Passing optimized-generated-Java outcomes | **3,437 / 3,437 (100.00%)** |
+| Non-passing or excluded outcomes (across all 8 backends) | **0 / 27,496** |
 
-This result is tied to official TCK revision `20274cd2ba9cad805db6114f331c743f4b2603a1`.
+This result is tied to official TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`.
 The strict runner accounts for every discovered case on both backends; discovery, decoding,
 compilation, execution, unsupported, invalid, and excluded outcomes cannot disappear from the
 denominator. Only `PASSED` counts as passing.

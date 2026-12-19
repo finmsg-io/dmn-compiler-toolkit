@@ -7,19 +7,19 @@
 - [9.2 API Design Principles](#contents-section-2)
 - [9.3 Public API Modules](#contents-section-3)
 - [9.4 Compiler API](#contents-section-4)
-- [9.5 Compiler Builder](#contents-section-5)
+- [9.5 Compiler Options](#contents-section-5)
 - [9.6 Compilation Result](#contents-section-6)
 - [9.7 Diagnostics API](#contents-section-7)
-- [9.8 Decision Model API](#contents-section-8)
+- [9.8 Compiled Model API](#contents-section-8)
 - [9.9 Decision Execution API](#contents-section-9)
 - [9.10 Input API](#contents-section-10)
 - [9.11 Result API](#contents-section-11)
-- [9.12 Backend Selection](#contents-section-12)
-- [9.13 Compilation Pipeline API](#contents-section-13)
-- [9.14 Streaming Compilation API](#contents-section-14)
-- [9.15 Incremental Compilation API](#contents-section-15)
-- [9.16 Maven Plugin API](#contents-section-16)
-- [9.17 CLI API](#contents-section-17)
+- [9.12 Backend Generators](#contents-section-12)
+- [9.13 Compilation Pipeline API [PROPOSED]](#contents-section-13)
+- [9.14 Streaming Compilation API [PROPOSED]](#contents-section-14)
+- [9.15 Incremental Compilation API [PROPOSED]](#contents-section-15)
+- [9.16 Maven Plugin API [PROPOSED]](#contents-section-16)
+- [9.17 CLI API (`dmnc`)](#contents-section-17)
 - [9.18 IDE Integration](#contents-section-18)
 - [9.19 Versioning Strategy](#contents-section-19)
 - [9.20 API Compatibility Rules](#contents-section-20)
@@ -27,28 +27,24 @@
 - [9.22 Public API Summary](#contents-section-22)
 <!-- generated-toc:end -->
 
+> **Implementation Alignment Note:** Sections `9.1–9.12`, `9.17`, `9.18` (`dmn-lsp`), and `9.21` reflect the currently implemented Java and CLI APIs (`DmnCompiler`, `DmnCompiledModel`, `DmnRuntime`, `DmnDslCli`). Sections marked **`[PROPOSED]`** (`9.13–9.16`) describe planned future extensions that are not yet implemented in the repository.
 
 <a id="contents-section-1"></a>
 ## 9.1 Purpose
 
-The Public API defines the stable, zero-reflection integration boundary between host applications and the DMN Compiler Toolkit. Orchestrated via `io.finmsg.dmn.compiler.DmnCompiler` and `io.finmsg.dmn.runtime.DmnRuntime`, the public interface shields callers from compiler internals (VTD-XML parsing, ANTLR token trees, lowering passes, and AST optimizations).
+The Public API defines the stable, zero-reflection integration boundary between host applications and the DMN Compiler Toolkit. Orchestrated via `io.finmsg.dmn.compiler.DmnCompiler`, `io.finmsg.dmn.compiler.DmnCompiledModel`, and `io.finmsg.dmn.runtime.DmnRuntime`, the public interface shields callers from compiler internals (VTD-XML parsing, ANTLR token trees, lowering passes, and AST optimizations).
 
 The architecture separates:
 
--   internal compiler implementation
--   public developer-facing interfaces (`DmnCompiler`, `DmnCompilerOptions`, `DmnCompiledModel`, `DmnEvaluationResult`)
-
-Users and integrations interact exclusively with high-level immutable contracts:
--   compiler passes
--   optimization
--   Runtime IR internals
+-   internal compiler implementation (XML/DSL frontends, semantic passes, optimizer passes, Runtime IR lowering)
+-   public developer-facing contracts (`DmnCompiler`, `DmnCompilerOptions`, `DmnCompilationResult`, `DmnCompiledModel`, `DmnRuntime`, `DmnEvaluationResult`)
 
 The public API provides a simple abstraction:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    Model["DMN Model"] --> API["Compiler API"] --> Exec["Executable Decision Model"]
+    Model["DMN / .decision Source"] --> API["DmnCompiler"] --> Exec["DmnCompiledModel / RuntimeOptimizedModel"]
 ```
 
 ------------------------------------------------------------------------
@@ -58,509 +54,450 @@ flowchart TD
 
 ### 9.2.1 API-001 --- Simple Entry Point
 
-The common use case should require minimal code.
-
-Example:
+The common use case requires minimal code using the implemented `DmnCompiler` facade:
 
 ```java
-Compiler compiler =
-    Compiler.builder()
-            .build();
+DmnSource source = new DmnSource(
+    DmnSourceId.of(path.toUri().toString()),
+    Files.readAllBytes(path)
+);
 
-DecisionModel model =
-    compiler.compile(
-        Path.of("traffic.dmn")
-    );
+DmnCompilationResult result = new DmnCompiler().compile(
+    source,
+    new FilesystemDmnModelResolver(path.getParent()),
+    DmnCompilerOptions.optimized()
+);
+
+DmnCompiledModel model = result.compiledModel().orElseThrow();
 ```
+
 ------------------------------------------------------------------------
 ### 9.2.2 API-002 --- Hide Compiler Internals
 
-Application code should never directly access:
-```java
-XmlReader
-FeelParser
-SemanticAnalyzer
-Optimizer
-RuntimeBuilder
+Application code should never need to orchestrate internal stages directly:
+
+```text
+DmnModelLoader
+DmnModelSetSemanticAnalyzer
+RuntimeIrLowerer
+DmnOptimizer
+RuntimeIrOptimizer
 ```
-------------------------------------------------------------------------
-Instead:
-```java
-Compiler
-```
-is the facade.
+
+Instead, `DmnCompiler` is the single-call public facade.
+
 ------------------------------------------------------------------------
 ### 9.2.3 API-003 --- Stable Contracts
 
-Public interfaces evolve slowly.
+Public interfaces evolve conservatively. Internal modules may change:
 
-Internal modules may change:
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     current["VTD-XML"] --> replacement["Different XML parser"]
 ```
-without affecting users.
+
+without affecting host applications consuming `DmnCompiler`, `DmnCompiledModel`, or `DmnRuntime`.
+
 ------------------------------------------------------------------------
 <a id="contents-section-3"></a>
 ## 9.3 Public API Modules
 
-Recommended module:
-```text
-dmn-api
-```
-Dependencies:
-```text
-dmn-runtime-api
-dmn-model-api
-```
-The API module must NOT depend on:
-```text
-antlr
-vtd-xml
-compiler passes
-```
-------------------------------------------------------------------------
-Package:
-```text
-io.finmsg.dmn.api
-```
-Structure:
+Implemented Maven modules exposing the public Java APIs:
+
+-   `dmn-compiler` (`io.finmsg.dmn.compiler.*`): `DmnCompiler`, `DmnSource`, `DmnSourceId`, `DmnModelResolver`, `DmnCompilerOptions`, `DmnCompilationResult`, `DmnCompiledModel`, `DmnCompilerDiagnostic`, and the `dmnc` CLI (`io.finmsg.dmn.compiler.cli.DmnDslCli`).
+-   `dmn-runtime` (`io.finmsg.dmn.runtime.*`): `DmnRuntime`, `DmnEvaluationResult`, `DmnTracedEvaluationResult`, `ExternalJavaPolicy`.
+-   `dmn-runtime-ir` (`io.finmsg.dmn.ir.*`): Immutable `RuntimeModel`, `RuntimeOptimizedModel`, `RuntimeType`.
+-   `dmn-ir-codec`: Portable DMNIR v1.0 serialization/deserialization (`DmnIrArtifactReader`).
+-   Backend generator modules: `dmn-generator-java`, `dmn-generator-sparksql`, `dmn-generator-flinksql`, `dmn-generator-rust`, `dmn-grpc`.
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    API["api"] --> C1["Compiler"]
-    API --> C2["CompilerConfiguration"]
-    API --> C3["CompilationResult"]
-    API --> C4["DecisionModel"]
-    API --> C5["DecisionExecutor"]
-    API --> C6["Diagnostic"]
-    API --> C7["Backend"]
-    API --> C8["Version"]
+    Compiler["io.finmsg.dmn.compiler"] --> C1["DmnCompiler"]
+    Compiler --> C2["DmnCompilerOptions"]
+    Compiler --> C3["DmnCompilationResult"]
+    Compiler --> C4["DmnCompiledModel"]
+    Compiler --> C5["DmnCompilerDiagnostic"]
+    Runtime["io.finmsg.dmn.runtime"] --> R1["DmnRuntime"]
+    Runtime --> R2["DmnEvaluationResult"]
+    Runtime --> R3["DmnTracedEvaluationResult"]
 ```
+
+*(Note: A standalone `dmn-api` facade artifact decoupled from compiler implementation dependencies is a future packaging consideration, not a current module.)*
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-4"></a>
 ## 9.4 Compiler API
 
-Main entry point:
+Main entry point (`io.finmsg.dmn.compiler.DmnCompiler`):
+
 ```java
-public interface Compiler {
-    CompilationResult compile(
-        Source source
+public final class DmnCompiler {
+    public DmnCompiler();
+
+    public DmnCompilationResult compile(DmnSource root);
+    public DmnCompilationResult compile(DmnSource root, DmnModelResolver resolver);
+    public DmnCompilationResult compile(
+        DmnSource root,
+        DmnModelResolver resolver,
+        DmnCompilerOptions options
     );
 }
 ```
-------------------------------------------------------------------------
+
 Example:
+
 ```java
-CompilationResult result =
-    compiler.compile(
-        Source.file(
-            "traffic.dmn"
-        )
-    );
+DmnSource root = new DmnSource(
+    DmnSourceId.of(modelPath.toUri().toString()),
+    Files.readAllBytes(modelPath)
+);
+
+DmnCompilationResult result = new DmnCompiler().compile(
+    root,
+    new FilesystemDmnModelResolver(modelPath.getParent()),
+    DmnCompilerOptions.optimized()
+);
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-5"></a>
-## 9.5 Compiler Builder
+## 9.5 Compiler Options
 
-Configuration is explicit.
-Example:
+Configuration is passed explicitly via the immutable `DmnCompilerOptions` record:
+
 ```java
-Compiler compiler =
-    Compiler.builder()
-        .backend(
-            Backend.JAVA
-        )
-        .optimization(
-            OptimizationLevel.MAX
-        )
-        .build();
+public record DmnCompilerOptions(
+    DmnModelLoadOptions modelLoadOptions,
+    RuntimeModelMode runtimeModelMode
+) {
+    public static DmnCompilerOptions defaults();  // same as optimized()
+    public static DmnCompilerOptions optimized(); // RuntimeModelMode.OPTIMIZED
+    public static DmnCompilerOptions lowered();   // RuntimeModelMode.LOWERED
+}
 ```
-------------------------------------------------------------------------
-Possible options:
-```text
-backend
-optimization level
-diagnostic mode
-cache
-security limits
-source mapping
+
+Example:
+
+```java
+DmnCompilerOptions options = DmnCompilerOptions.optimized();
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-6"></a>
 ## 9.6 Compilation Result
 
-Compilation returns a structured result.
+Compilation returns an immutable `DmnCompilationResult` record:
 
-Example:
 ```java
-public interface CompilationResult {
-    boolean successful();
-    DecisionModel model();
-    List<Diagnostic> diagnostics();
+public record DmnCompilationResult(
+    DmnSourceId rootId,
+    DmnModelLoadResult loadedModels,
+    DmnModelSetSemanticResult semanticResult,
+    Optional<RuntimeOptimizedModel> optimizedRuntimeModel,
+    List<DmnCompilerDiagnostic> diagnostics
+) {
+    public boolean isSuccess();
+    public boolean hasErrors();
+    public Optional<DmnCompiledModel> compiledModel();
 }
 ```
-------------------------------------------------------------------------
+
 Usage:
+
 ```java
-if(result.successful()) {
-    DecisionModel model =
-        result.model();
+if (result.isSuccess()) {
+    DmnCompiledModel model = result.compiledModel().orElseThrow();
+    RuntimeOptimizedModel runtimeIr = result.optimizedRuntimeModel().orElseThrow();
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-7"></a>
 ## 9.7 Diagnostics API
 
-Compiler errors are first-class objects.
+Compiler diagnostics are structured, sorted records (`DmnCompilerDiagnostic`) carrying severity (`DmnDiagnosticSeverity`), compilation phase (`DmnCompilerPhase`), diagnostic code, message, origin (`DmnDiagnosticOrigin`), and optional source location.
 
-Example:
 ```java
-public record Diagnostic(
-    Severity severity,
-    String code,
-    String message,
-    SourceLocation location
-){}
+for (DmnCompilerDiagnostic diag : result.diagnostics()) {
+    System.err.printf(
+        "%s [%s] (%s): %s%n",
+        diag.severity(),
+        diag.code(),
+        diag.phase(),
+        diag.message()
+    );
+}
 ```
-------------------------------------------------------------------------
-Example result:
-```text
-ERROR DMN-2004
-Unknown variable:
-speedLimit
-traffic.dmn
-line 25
-```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-8"></a>
-## 9.8 Decision Model API
+## 9.8 Compiled Model API
 
-The compiled decision model represents executable output.
+`DmnCompiledModel` is an immutable, thread-safe facade exposing model metadata, slot mappings, and name-based or Protobuf-native evaluation:
 
-Example:
 ```java
-public interface DecisionModel {
-    String name();
-    DecisionExecutor executor();
+public final class DmnCompiledModel {
+    public String namespace();
+    public String modelName();
+    public CompiledModelMetadata metadata();
+    public RuntimeOptimizedModel optimizedModel();
+    public Map<String, Integer> inputSlots();
+    public Map<String, Integer> decisionSlots();
+    public Map<String, RuntimeType> inputTypes();
+    public Map<String, RuntimeType> decisionTypes();
+
+    public EvaluationResponse evaluate(EvaluationRequest request);
+    public EvaluationResponse evaluateInputs(Map<String, Object> namedInputs);
+    public Object evaluateDecision(String decisionName, Map<String, Object> namedInputs);
+    public DmnNamedTracedResult evaluateWithTrace(Map<String, Object> namedInputs);
 }
 ```
-------------------------------------------------------------------------
 
-The application does not know whether the model came from:
-```text
-Java generation
-Bytecode
-Interpreter
-Native backend
-```
 ------------------------------------------------------------------------
 
 <a id="contents-section-9"></a>
 ## 9.9 Decision Execution API
 
-Runtime API:
+Two execution levels are provided:
+
+1. **Named / Protobuf Facade (`DmnCompiledModel`)** — resolves input and decision names to slots automatically.
+2. **Low-Level Slot Interpreter (`DmnRuntime`)** — executes `RuntimeModel` directly using integer value slots (with `ExternalJavaPolicy.denyAll()` by default):
+
 ```java
-public interface DecisionExecutor {
-    DecisionResult execute(
-        DecisionInput input
-    );
-}
+DmnRuntime runtime = new DmnRuntime();
+DmnEvaluationResult eval = runtime.evaluate(runtimeModel, slotInputs);
+DmnTracedEvaluationResult traced = runtime.evaluateWithTrace(runtimeModel, slotInputs);
 ```
-------------------------------------------------------------------------
-Example:
-```java
-DecisionResult result =
-    executor.execute(
-        input
-    );
-```
+
+Generated Java classes implement `io.finmsg.dmn.generator.java.GeneratedDecisionEngine`, exposing slot-indexed `Object[] evaluate(Object[] inputSlots)` and demand-driven `Object evaluateDecision(int resultSlot, Object[] inputSlots)`.
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-10"></a>
 ## 9.10 Input API
 
-Two supported modes.
-------------------------------------------------------------------------
-### 9.10.1 Generic Input
+### 9.10.1 Named Map / Protobuf Inputs (`DmnCompiledModel`)
 
-Flexible:
 ```java
-DecisionInput input =
-    DecisionInput.builder()
-        .put(
-            "speed",
-            120
-        )
-        .build();
+Map<String, Object> inputs = Map.of(
+    "Payment", Map.of(
+        "Amount", new BigDecimal("150000"),
+        "Currency", "USD"
+    )
+);
+Object decisionValue = model.evaluateDecision("ReleaseAction", inputs);
 ```
-------------------------------------------------------------------------
-### 9.10.2 Generated Input
 
-High-performance:
+### 9.10.2 Slot-Indexed Inputs (`DmnRuntime` & `GeneratedDecisionEngine`)
+
+For minimal overhead, map input names to integer slots once via `model.inputSlots()`:
+
 ```java
-TrafficInput input =
-    new TrafficInput(
-        120
-    );
+int paymentSlot = model.inputSlots().get("Payment");
+Object[] slots = new Object[model.optimizedModel().model().valueSlotCount()];
+slots[paymentSlot] = paymentMap;
+Object[] out = generatedEngine.evaluate(slots);
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-11"></a>
 ## 9.11 Result API
 
-Example:
+-   `DmnCompiledModel.evaluateInputs(...)` returns a Protobuf `EvaluationResponse` with named decision results and `executionTimeNanos`.
+-   `DmnCompiledModel.evaluateWithTrace(...)` returns `DmnNamedTracedResult` with per-decision matched/selected rules and evaluated dependencies.
+-   `DmnRuntime.evaluate(...)` returns `DmnEvaluationResult`:
+
 ```java
-public interface DecisionResult {
-    Object value();
-    Map<String,Object> outputs();
+public record DmnEvaluationResult(RuntimeModel model, List<Object> slotValues) {
+    public Object value(int slot);
+    public Object decisionValue(int decisionId);
 }
 ```
-------------------------------------------------------------------------
-Example:
-```java
-Penalty penalty =
-    result.value();
-```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-12"></a>
-## 9.12 Backend Selection
+## 9.12 Backend Generators
 
-The API supports multiple targets.
+Backends are invoked as dedicated generator modules consuming `RuntimeOptimizedModel` (or portable `.dmnir` v1.0 artifacts):
 
-Example:
-```java
-Compiler compiler =
-    Compiler.builder()
-        .backend(
-            Backend.RUST
-        )
-        .build();
-```
-------------------------------------------------------------------------
-Available:
-```text
-JAVA
-RUST
-GO
-SPARK_SQL
-WASM
-```
+| Target | Module | Primary Entry Point |
+| :--- | :--- | :--- |
+| **Generated Java** | `dmn-generator-java` | `new DmnJavaGenerator().generate(optimizedModel, options)` |
+| **Apache Spark SQL** | `dmn-generator-sparksql` | `new DmnSparkSqlGenerator().generate(optimizedModel, options)` |
+| **Apache Flink SQL** | `dmn-generator-flinksql` | `new DmnFlinkSqlGenerator().generate(optimizedModel, options)` |
+| **Rust / Arrow FFI / Wasm** | `dmn-generator-rust` | Rust CLI / generator crate consuming `.dmnir` |
+| **gRPC Service** | `dmn-grpc` | Generic and typed gRPC decision serving |
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-13"></a>
-## 9.13 Compilation Pipeline API
+## 9.13 Compilation Pipeline API [PROPOSED]
 
-Advanced users may access pipeline stages.
+> **Status: Proposed / Not Implemented.** Currently, `DmnCompiler` runs the fixed load → semantic → lower → optimize pipeline; custom pluggable pipeline builders are a future extension.
 
-Example:
+Planned concept for advanced users needing custom pass composition:
+
 ```java
-CompilerPipeline pipeline =
-    PipelineBuilder.create()
-        .xmlFrontend()
-        .feelParser()
-        .optimizer()
-        .runtimeBuilder()
-        .build();
+// Proposed future API (not implemented)
+CompilerPipeline pipeline = PipelineBuilder.create()
+    .xmlFrontend()
+    .feelParser()
+    .optimizer()
+    .runtimeBuilder()
+    .build();
 ```
-------------------------------------------------------------------------
-
-This API is considered advanced.
 
 ------------------------------------------------------------------------
 
 <a id="contents-section-14"></a>
-## 9.14 Streaming Compilation API
+## 9.14 Streaming Compilation API [PROPOSED]
 
-For large environments:
-Example:
-```java
-compiler.compile(
-    InputStream stream
-);
-```
+> **Status: Proposed / Not Implemented.** Currently, `DmnSource` accepts in-memory `byte[]` payloads.
+
+A future streaming overload (`InputStream`) is contemplated for large repository scanning and memory-bounded CI pipelines.
+
 ------------------------------------------------------------------------
-Benefits:
--   lower memory
--   CI/CD integration
--   repository scanning
-------------------------------------------------------------------------
+
 <a id="contents-section-15"></a>
-## 9.15 Incremental Compilation API
+## 9.15 Incremental Compilation API [PROPOSED]
 
-Large repositories require incremental builds.
+> **Status: Proposed / Not Implemented.** Currently, each `DmnCompiler.compile(...)` call compiles the root model and its resolved imports without a persistent cross-invocation cache.
 
-Example:
-```java
-CompilationCache cache =
-    new CompilationCache();
-
-compiler.compileIncremental(
-    source,
-    cache
-);
-```
-------------------------------------------------------------------------
-
-Only changed artifacts are rebuilt.
+A future `CompilationCache` / incremental compilation API is planned for large multi-model enterprise repositories.
 
 ------------------------------------------------------------------------
 
 <a id="contents-section-16"></a>
-## 9.16 Maven Plugin API
+## 9.16 Maven Plugin API [PROPOSED]
 
-The compiler integrates into builds.
+> **Status: Proposed / Not Implemented.** Currently, build-time code generation is invoked via the `dmnc` CLI or direct Java generator invocation in build/test steps; a dedicated `dmn-maven-plugin` artifact is not yet published.
 
-Example:
-```xml
-<plugin>
-    <groupId>
-        io.finmsg.dmn
-    </groupId>
-    <artifactId>
-        dmn-maven-plugin
-    </artifactId>
-</plugin>
-```
-------------------------------------------------------------------------
-Build:
-```bash
-mvn compile
-```
-Pipeline:
+Planned Maven integration:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    Files["DMN Files"] --> Comp["Compiler"] --> Java["Generated Java"] --> Javac["javac"] --> App["Application"]
+    Files["DMN / .decision Files"] --> Comp["DmnCompiler"] --> Java["DmnJavaGenerator"] --> Javac["javac"] --> App["Application"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-17"></a>
-## 9.17 CLI API
+## 9.17 CLI API (`dmnc`)
 
-Command-line access:
-Example:
+The implemented CLI is `io.finmsg.dmn.compiler.cli.DmnDslCli` (packaged as the shaded `dmn-compiler-*-cli.jar`, usage name `dmnc`):
+
 ```bash
-dmn compile traffic.dmn
+CLI="dmn-compiler/target/dmn-compiler-1.5.2-cli.jar"
+
+java -jar "$CLI" check      model.decision [--strict] [--format text|json]
+java -jar "$CLI" format     model.decision [--write|--check]
+java -jar "$CLI" test       model.decision [--format text|json]
+java -jar "$CLI" synthesize model.decision
+java -jar "$CLI" inspect    model.decision|model.dmn|model.dmnir
+java -jar "$CLI" eval       model.decision --input <json|@file> [--trace] [--format text|json]
+java -jar "$CLI" diff       v1.decision v2.decision --dataset dataset.json [--format text|json]
+java -jar "$CLI" compile    model.decision --out target/model.dmnir [--format text|json]
+java -jar "$CLI" export     model.dmnir|model.decision --out target/xml [--dmn-version 1.6|1.5|1.3]
 ```
-------------------------------------------------------------------------
-Options:
-```bash
---backend java
---optimize max
---output target/generated
---diagnostics verbose
-```
-------------------------------------------------------------------------
-Example:
-```bash
-dmn inspect traffic.dmn
-```
-shows:
-```text
-Decisions:
-Penalty
-Dependencies:
-SpeedCheck -> Penalty
-Runtime IR size:
-3.2 KB
-```
+
+Common flags: `--format text|json`, `-I / --import-path <dir>`, `-V / --version`, `-h / --help`.
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-18"></a>
 ## 9.18 IDE Integration
 
-Future support:
--   IntelliJ plugin
--   VS Code extension
--   Language Server Protocol
+-   **Implemented:** `dmn-lsp` provides a Language Server Protocol implementation for `.decision` models (diagnostics, hover, formatting, and schema tooling).
+-   **Future:** Packaged IntelliJ plugin and VS Code marketplace extension built on top of `dmn-lsp` and `DmnCompiler` diagnostics.
 
-The API enables:
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    Editor["Editor"] --> DiagAPI["Compiler Diagnostics API"] --> Comp["Compiler"]
+    Editor["Editor"] --> LSP["dmn-lsp"] --> Comp["DmnCompiler & Diagnostics"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-19"></a>
 ## 9.19 Versioning Strategy
 
-Public API follows semantic versioning.
+Public API follows semantic versioning (`MAJOR.MINOR.PATCH`):
 
-Example:
-```text
-1.0.0
-```
-Meaning:
-```text
-Major
-breaking changes
-Minor
-new features
-Patch
-bug fixes
-```
+-   **Major**: breaking changes
+-   **Minor**: backward-compatible new features
+-   **Patch**: bug fixes
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-20"></a>
 ## 9.20 API Compatibility Rules
 
-Allowed:
-```text
-Add new methods
-Add new backends
-Add new diagnostics
-```
-------------------------------------------------------------------------
-Breaking:
-```text
-Remove interfaces
-Change method signatures
-Change result semantics
-```
+Allowed in minor/patch releases:
+
+-   Add new methods or overloads
+-   Add new generator backends
+-   Add new diagnostic codes
+
+Breaking (major release only):
+
+-   Remove public types or methods
+-   Change method signatures
+-   Change evaluation result semantics
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-21"></a>
 ## 9.21 Example Complete Application
 
-Application code:
 ```java
+import io.finmsg.dmn.compiler.*;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
 public class Application {
-public static void main(
-    String[] args
-){
-Compiler compiler =
-    Compiler.builder()
-            .build();
+    public static void main(String[] args) throws Exception {
+        Path modelPath = Path.of("examples/adoption-walkthrough/payment-release-v2.decision");
+        DmnSource source = new DmnSource(
+            DmnSourceId.of(modelPath.toUri().toString()),
+            Files.readAllBytes(modelPath)
+        );
 
-DecisionModel model =
-    compiler.compile(
-        Path.of(
-            "traffic.dmn"
-        )
-    )
-    .model();
+        DmnCompilationResult result = new DmnCompiler().compile(
+            source,
+            new FilesystemDmnModelResolver(modelPath.getParent()),
+            DmnCompilerOptions.optimized()
+        );
+        if (!result.isSuccess()) {
+            throw new IllegalStateException("Compilation failed: " + result.diagnostics());
+        }
 
-DecisionResult result =
-    model.executor()
-         .execute(
-             input
-         );
-
-System.out.println(
-    result.value()
-);
-}
+        DmnCompiledModel model = result.compiledModel().orElseThrow();
+        Object action = model.evaluateDecision("ReleaseAction", Map.of(
+            "Payment", Map.of(
+                "Amount", new BigDecimal("150000"),
+                "Currency", "USD",
+                "Channel", "INSTANT",
+                "CountryRisk", "HIGH",
+                "Sanctioned", false
+            )
+        ));
+        System.out.println(action);
+    }
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-22"></a>
@@ -568,22 +505,18 @@ System.out.println(
 
 The public API provides:
 
--   simple compiler entry point
--   stable integration boundary
--   backend independence
--   structured diagnostics
--   runtime execution abstraction
--   Maven integration
--   CLI support
--   future IDE integration
+-   single-call compiler facade (`DmnCompiler`)
+-   immutable compilation results and structured diagnostics (`DmnCompilationResult`, `DmnCompilerDiagnostic`)
+-   name-based, Protobuf-native, and slot-indexed execution (`DmnCompiledModel`, `DmnRuntime`, `GeneratedDecisionEngine`)
+-   dedicated backend generators (Java, Spark SQL, Flink SQL, Rust/Wasm, gRPC)
+-   `dmnc` CLI and `dmn-lsp` language server
 
-The user sees:
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    File["DMN File"] --> API["Compiler API"] --> Res["Decision Result"]
+    File["DMN / .decision File"] --> API["DmnCompiler"] --> Res["DmnCompiledModel / Generators"]
 ```
 
-The internal compiler remains free to evolve.
+The internal compiler remains free to evolve behind these contracts.
 
 ------------------------------------------------------------------------

@@ -1,5 +1,7 @@
 # Architecture
 
+Last reviewed: 2026-12-19 (`v1.5.2`)
+
 <!-- generated-toc:start -->
 ## Table of contents
 
@@ -17,76 +19,87 @@ the [ADR guide](architecture/adr/generall-adr.md), and project terminology is de
 <a id="contents-section-1"></a>
 ## Implemented architecture
 
-The toolkit is a staged compiler rather than an XML-centric interpreter.
+The toolkit is a staged, multi-backend compiler rather than an XML-centric interpreter.
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    XML["DMN XML Source Graph"] --> Facade["Model Resolver & DmnCompiler Facade"]
-    Facade --> Frontend["XML Frontend (VTD-XML)"]
-    Frontend --> ProtoModel["Immutable protobuf Semantic Model with FEEL text"]
-    ProtoModel --> FeelPass["FEEL Parser pass"]
-    FeelPass --> ParsedProto["Protobuf model with FEEL AST"]
-    ParsedProto --> SemanticAnalysis["Whole-Model-Set Semantic Analysis"]
-    SemanticAnalysis --> Validated["Validated linked model set, bindings, order, and diagnostics"]
-    Validated --> RuntimeIr["Structural Runtime IR lowering"]
-    RuntimeIr --> Interpreter["Process-Local Interpreter (dmn-runtime)"]
-    RuntimeIr --> JavaGen["Java Code Generator (dmn-generator-java)"]
+    SRC["DMN 1.3/1.5/1.6 XML or .decision DSL"] --> Facade["DmnModelResolver & DmnCompiler Facade"]
+    Facade --> Frontend["Frontends (VTD-XML / ANTLR4 DSL)"]
+    Frontend --> ProtoModel["Immutable Protobuf Semantic Model"]
+    ProtoModel --> FeelPass["FEEL Parser (ANTLR4)"]
+    FeelPass --> SemanticAnalysis["Whole-Model-Set Semantic Analysis"]
+    SemanticAnalysis --> Lowerer["Runtime IR Lowering & Static Optimizer"]
+    Lowerer --> DMNIR["Portable DMNIR v1.0 (.dmnir + SHA-256)"]
+    Lowerer --> Interpreter["JVM Interpreter & Tracing (dmn-runtime)"]
+    Lowerer --> JavaGen["Java Generator (dmn-generator-java)"]
+    Lowerer --> SqlGen["Spark SQL & Flink SQL CTE Generators"]
+    Lowerer --> GrpcGen["Generic & Typed gRPC (dmn-grpc / native)"]
+    DMNIR --> RustGen["Standalone Rust / Arrow FFI / WebAssembly"]
+    DMNIR --> XmlExport["DMN 1.3 / 1.5 / 1.6 XML Export"]
 ```
 
-Nine Maven modules implement this pipeline through cross-model typed semantic analysis,
-deterministic Runtime IR lowering, process-local interpretation, Java source generation, TCK conformance testing, and compiler-facing source resolution.
+**17 default Maven reactor modules**, the standalone zero-JVM **Rust/WebAssembly crate** (`dmn-generator-rust`), and editor/MCP tooling (`editors/vscode`, `editors/mcp-app`) implement this pipeline end to end, verified at **3,437 / 3,437 (100.00%)** pinned official OMG DMN TCK conformance across all **8 execution backends** (`27,496 / 27,496` outcomes).
 
 <a id="contents-section-2"></a>
 ## Stage boundaries
 
 <a id="contents-section-3"></a>
-### XML frontend
+### Frontends (`dmn-frontend-xml`, `dmn-frontend-dsl`)
 
-Maps the current protobuf-supported DMN subset to and from XML. It preserves FEEL text, scoped QName type namespaces, imports, node documentation/extensions, and optional source locations while performing no FEEL parsing or semantic resolution.
+- **`dmn-frontend-xml`:** Maps DMN 1.3 / 1.5 / 1.6 XML to and from the canonical Protobuf semantic model using VTD-XML, preserving FEEL text, scoped QName type namespaces, imports, documentation/extensions, and optional source locations.
+- **`dmn-frontend-dsl`:** ANTLR4-backed `.decision` authoring DSL parser, comment-preserving canonical formatter (`DmnDslFormatter`), UTF-16 `SourceSpan` / `FeelSourceMap` tracker, and `.dmn`/`.dmnir` → `.decision` emitter (`DmnDslEmitter`), lowering into the exact same Protobuf semantic model.
 
 <a id="contents-section-4"></a>
-### Semantic model
+### Semantic model (`dmn-protobuf`)
 
-Uses generated protobuf messages as the canonical representation. Replaceable nodes use text/parsed `oneof` branches.
+Uses generated Protobuf messages as the canonical representation. Replaceable nodes use text/parsed `oneof` branches.
 
 <a id="contents-section-5"></a>
-### FEEL parser
+### FEEL parser (`dmn-feel-parser`)
 
-Uses ANTLR4 and `FeelAstBuilder` to create protobuf AST nodes. `DmnFeelParser` traverses the model depth-first with generated getters, keeps the input immutable, and provides model-path diagnostics.
+Uses ANTLR4 and `FeelAstBuilder` to create Protobuf AST nodes. `DmnFeelParser` traverses the model depth-first with generated getters, keeps the input immutable, and provides model-path diagnostics.
 
 <a id="contents-section-6"></a>
-### Semantic analysis
+### Semantic analysis (`dmn-semantic-analysis`)
 
-The implemented pipeline creates requirement-aware scopes, resolves local and imported symbols/types, validates and infers FEEL types, validates dependencies, and exposes deterministic bindings and compilation order.
+Creates requirement-aware scopes, resolves local and imported symbols/types, validates and infers FEEL types, validates dependencies and cycles, and exposes deterministic bindings and compilation order.
 
-### Compiler facade and model resolution (`dmn-compiler`)
+### Runtime IR, Optimizer & Interpreter (`dmn-runtime-ir`, `dmn-optimizer`, `dmn-runtime`)
 
-Owns `DmnCompiler`, `DmnCompiledModel`, and resolver-independent source loading (`DmnModelResolver`, `FilesystemDmnModelResolver`, `ClasspathDmnModelResolver`, `InMemoryDmnModelResolver`). Aggregates phase-aware diagnostics and performs whole-model-set compilation.
+- **`dmn-runtime-ir`:** Lowers validated semantic models into compact, immutable Runtime IR with integer references and deterministic slot layouts.
+- **`dmn-optimizer`:** Applies constant folding, algebraic simplification, and decision-table rule pruning passes before execution or code generation.
+- **`dmn-runtime`:** Evaluates Runtime IR in-memory without XML, ANTLR, or Protobuf dependencies, with default-deny `ExternalJavaPolicy` and optional zero-overhead-when-disabled execution tracing (`evaluateWithTrace`).
 
-### Runtime IR (`dmn-runtime-ir`) & Interpreter (`dmn-runtime`)
+### Portable DMNIR (`dmn-ir-protobuf`, `dmn-ir-codec`)
 
-Lowers validated semantic models into compact, immutable Runtime IR with integer references and deterministic slot layouts. `DmnInterpreter` evaluates Runtime IR models in-memory without XML, ANTLR, or protobuf dependencies.
+Defines the frozen **`DMNIR v1.0`** Protobuf contract ([ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)), bounded wire verification, fail-closed capability checks, and bit-for-bit Java ↔ Rust canonical-wire SHA-256 digesting.
 
-### Java code generator (`dmn-generator-java`)
+### Compiler facade, CLI & Policy Diff (`dmn-compiler`)
 
-Transforms Runtime IR into high-performance, direct Java source code, enabling zero-reflection execution without XML or FEEL dependencies at runtime.
+Owns `DmnCompiler`, `DmnCompiledModel`, resolver-independent source loading (`FilesystemDmnModelResolver`, `ClasspathDmnModelResolver`, `InMemoryDmnModelResolver`), DMNIR producer/adapter/XML exporter, inline test runner, Decision Scenario Synthesizer, bounded policy replay diff (`DmnPolicyDiff`), and the standalone `dmnc` CLI (JVM and GraalVM Native Image).
 
-### TCK runner (`dmn-tck-runner`)
+### Code generators & Execution Backends
 
-Runs OMG DMN Technology Compatibility Kit (TCK) test cases against the toolkit to assert spec conformance and parity between interpreter and generated execution.
+- **Java (`dmn-generator-java`):** Zero-reflection Java source code generation with hoisted constant/type pools and demand-driven sub-DAG entrypoints.
+- **Apache Spark SQL (`dmn-generator-sparksql`) & Apache Flink SQL (`dmn-generator-flinksql`):** 100% native pure-CTE SQL generators (`0` UDFs, `0` fallback across all 3,437 TCK cases).
+- **gRPC (`dmn-grpc`):** Generic and strongly-typed Protobuf/gRPC service adapters plus GraalVM native `dmn-grpc-native` sidecar.
+- **Standalone Rust, Arrow FFI & WebAssembly (`dmn-generator-rust`):** Zero-JVM, zero-crate Rust codegen from `.dmnir`, `pub mod typed`, zero-copy Apache Arrow C Data Interface (`arrow_ffi`), and standalone `wasm32` (`--target wasm`).
 
-<a id="contents-section-7"></a>
-### Future stages
+### Authoring, IDE & Agentic Tooling (`dmn-lsp`, `editors/vscode`, `editors/mcp-app`)
 
-Further optimizer passes (constant folding, dead decision elimination), multi-language code generation (Rust, Go, C++), gRPC dynamic adapters, and JMH performance benchmark suites remain active future work.
+Pure-Java LSP 3.17 server powering the VS Code extension (`.vsix`) and a workspace-sandboxed 12-tool MCP server (`--mcp`) with the interactive **DMN Workbench** MCP App (`ui://dmn/workbench.html`).
+
+### Verification & Benchmarks (`dmn-tck`, `dmn-tck-runner`, `dmn-benchmarks`, `dmn-smoke-test`)
+
+Opt-in TCK runner verifying all 8 backends (`3,437 / 3,437` each), JMH/cross-provider benchmarks, and downstream consumer isolation smoke tests.
 
 <a id="contents-section-8"></a>
 ## Core rules
 
 1. XML-specific code remains in `dmn-frontend-xml`.
-2. Compiler passes consume generated protobuf contracts.
+2. Compiler passes consume generated Protobuf contracts.
 3. Every pass treats its input as immutable.
-4. Traversal uses generated getters instead of protobuf reflection.
+4. Traversal uses generated getters instead of Protobuf reflection.
 5. Diagnostics identify the semantic-model path and source location where available.
 6. Runtime and generated code must not depend on XML or ANTLR.

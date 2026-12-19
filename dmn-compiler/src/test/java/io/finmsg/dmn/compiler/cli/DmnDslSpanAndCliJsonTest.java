@@ -136,7 +136,7 @@ class DmnDslSpanAndCliJsonTest {
 		assertTrue(json.contains("\"passed\":1"));
 		assertTrue(json.contains("\"failed\":0"));
 
-		// 4. check --format json on FEEL syntax error (exit 1 + span)
+		// 4. check --format json on FEEL syntax error (exit 2 COMPILE_ERROR + span)
 		Path badFeel = tempDir.resolve("bad-feel.decision");
 		Files.writeString(badFeel, """
 				model BadFeel
@@ -151,14 +151,15 @@ class DmnDslSpanAndCliJsonTest {
 		err.reset();
 		code = new DmnDslCli(new PrintStream(out), new PrintStream(err))
 				.run(new String[]{"check", badFeel.toString(), "--format", "json"});
-		assertEquals(DmnDslCli.EXIT_FAILURE, code);
+		assertEquals(DmnDslCli.EXIT_COMPILE_ERROR, code);
 		json = out.toString(StandardCharsets.UTF_8);
 		assertTrue(json.contains("\"ok\":false"));
-		assertTrue(json.contains("\"exitCode\":1"));
+		assertTrue(json.contains("\"exitCode\":2"));
+		assertTrue(json.contains("\"outcome\":\"COMPILE_ERROR\""));
 		assertTrue(json.contains("\"startLine\":7"));
 		assertTrue(json.contains("\"startOffset\":"));
 
-		// 5. check --format json on DSL parse error (exit 1 + span)
+		// 5. check --format json on DSL parse error (exit 2 COMPILE_ERROR + span)
 		Path badDsl = tempDir.resolve("bad-dsl.decision");
 		Files.writeString(badDsl, """
 				model BadDsl
@@ -172,16 +173,17 @@ class DmnDslSpanAndCliJsonTest {
 		err.reset();
 		code = new DmnDslCli(new PrintStream(out), new PrintStream(err))
 				.run(new String[]{"check", badDsl.toString(), "--format", "json"});
-		assertEquals(DmnDslCli.EXIT_FAILURE, code);
+		assertEquals(DmnDslCli.EXIT_COMPILE_ERROR, code);
 		json = out.toString(StandardCharsets.UTF_8);
 		assertTrue(json.contains("\"code\":\"DSL-UNKNOWN-REF\""));
 		assertTrue(json.contains("\"startLine\":5"));
 
-		// 6. usage error --format json (exit 2)
+		// 6. usage error --format json (exit 3 MALFORMED_FIXTURE_OR_USAGE)
 		out.reset();
 		err.reset();
 		code = new DmnDslCli(new PrintStream(out), new PrintStream(err)).run(new String[]{"check", "--format", "json"});
 		assertEquals(DmnDslCli.EXIT_USAGE, code);
-		assertTrue(out.toString(StandardCharsets.UTF_8).contains("\"exitCode\":2"));
+		assertTrue(out.toString(StandardCharsets.UTF_8).contains("\"exitCode\":3"));
+		assertTrue(out.toString(StandardCharsets.UTF_8).contains("\"nextStep\":"));
 	}
 }

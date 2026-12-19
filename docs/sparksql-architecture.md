@@ -2,11 +2,11 @@
 
 ## Status and scope
 
-On 2026-11-24, the optimized Spark SQL backend executed **all 3,407 / 3,407 pinned official TCK cases natively (100.00%)** on TCK revision `5cd912f281831bc535e710aba435e16de198028a` (**0 fallback, 0 failed cases, 0 compilation blocks, 0 errors, 0 unknown routes**; `409.2 s` with `NO_CODEGEN` and `120 s` per-case timeout). Earlier on 2026-10-26, the historical 3,391-case revision executed **3,391 / 3,391 natively (100%)**. See the [conformance record](tck-conformance.md) for configuration, reproduction, and retained per-case accounting.
+On pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, the optimized Spark SQL backend executed **all 3,437 / 3,437 pinned official TCK cases natively (100.00%)** (**0 fallback, 0 failed cases, 0 compilation blocks, 0 errors, 0 unknown routes**). See the [conformance record](tck-conformance.md) for configuration, reproduction, and retained per-case accounting (and `docs/dev/history/` for earlier historical checkpoints).
 
 ## Native coverage: what the TCK rate means
 
-The denominator is all **3,407** official CL2/CL3 cases (previously 3,391), including the formerly
+The denominator is all **3,437** official CL2/CL3 cases, including the formerly
 compiler-blocked negative cases. Every requested result is produced and checked;
 compilation rejection cannot count as passing. Earlier milestones excluding rejected cases are
 historical and do not describe this result.
@@ -195,10 +195,12 @@ Instead of relying solely on row-by-row JVM `UDF1` bridges or plain Java interpr
 
 ### 2. Spark SQL Higher-Order Functions & Lambda Expressions
 - **Mechanism:** Built-in SQL functions accepting inline lambda expressions (`transform()`, `filter()`, `aggregate()`, `exists()`, `forall()`, `zip_with()`).
+
   ```sql
   SELECT transform(items, x -> x * 2);
   SELECT filter(orders, o -> o.amount > 100);
   ```
+
 - **DMN Application:** Directly compiles FEEL collection operations (`some x in list satisfies ...`, `every x in list ...`, list filtering `list[item > 5]`) into native Spark SQL without JVM boundary transitions.
 
 ### 3. Spark & Databricks SQL UDFs (`CREATE FUNCTION ... RETURN ...`)
@@ -295,9 +297,9 @@ A differential test suite that runs the same inputs through a reference FEEL eng
 
 ### TCK Conformance and Native Promotion Results
 
-The full pinned TCK suite (`5cd912f2...`, 2026-11-24) achieves **100.00% pure native conformance** (**3,407 / 3,407 native passes, 0 fallback, 0 failures, 0 execution errors**).
+The full pinned TCK suite (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`) achieves **100.00% pure native conformance** (**3,437 / 3,437 native passes, 0 fallback, 0 failures, 0 execution errors**).
 
-- **Compliance Level 2 Status:** **100% Native (116 / 116 passes native, 0 fallback, 0 failures)**.
+- **Compliance Level 2 Status:** **100.00% Native (0 fallback, 0 failures)**.
   - Decision tables across all hit policies (`UNIQUE`, `FIRST`, `ANY`, `PRIORITY`, `RULE_ORDER`, `OUTPUT_ORDER`, `COLLECT` with `SUM`, `COUNT`, `MIN`, `MAX`) execute natively via Spark SQL `CASE WHEN` CTEs.
   - Numbers and arithmetic (`+`, `-`, `*`, `/`, `**`), structs (`CONTEXT` as `StructType`), typed lists (`ArrayType`), path expressions (`src.member`), static BKM inlining, and 3-valued boolean logic (`not()`) run without JVM fallback.
-- **Compliance Level 3 Status:** **100.00% Native (3,291 / 3,291 passes native, 0 fallback, 0 failures)**.
+- **Compliance Level 3 Status:** **100.00% Native (0 fallback, 0 failures)**. See `docs/tck-conformance.md` for the full retained per-case accounting ledger.

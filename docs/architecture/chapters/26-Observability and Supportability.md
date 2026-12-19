@@ -61,13 +61,13 @@ flowchart TD
 - **Diagnostic Counts**: Total warnings, errors, and informational notices emitted per phase.
 
 <a id="contents-section-3"></a>
-## 26.3 Runtime Evaluation Tracing and Metrics
+## 26.3 Runtime Evaluation Tracing and Policy Explainability
 
-For production execution monitoring, the runtime provides pluggable listeners via `EvaluationListener`:
+For decision explainability, auditing, and policy-change verification, `dmn-runtime` and `dmn-compiler` provide opt-in, zero-overhead-when-disabled execution tracing:
 
-- **Decision Execution Tracing**: Captures entry timestamp, evaluated decision ID, rule matches, and exit timestamp.
-- **Rule Hit Logging**: Tracks hit rule indices for multi-hit (`COLLECT`, `RULE ORDER`) and single-hit (`UNIQUE`, `FIRST`) decision tables.
-- **Data Privacy & Redaction**: Input payload values and output evaluations can be redacted or masked to comply with enterprise data protection (GDPR, PCI-DSS) requirements.
+- **Runtime Tracing API (`DmnRuntime.evaluateWithTrace`):** Returns `DmnTracedEvaluationResult(result, trace)` preserving the exact result of `DmnRuntime.evaluate(...)`. Each `DmnDecisionTrace` records stable `decisionId`, `result`, `overridden`, **both `matchedRuleIndices` and `selectedRuleIndices`** (distinguishing predicate matches from hit-policy selection under `FIRST` / `PRIORITY`), `usedDefaultOutput`, and **dynamically evaluated dependencies** (distinct from the static DRG).
+- **Named Compiler, CLI & MCP Surfaces:** `DmnCompiledModel.evaluateWithTrace(...)` maps traces back to decision names, consumed by `dmnc eval --trace`, MCP `dmn_evaluate(trace=true)`, and bounded policy replay diff (`DmnPolicyDiff`, `dmnc diff`, `dmn_diff_policy`).
+- **Zero-Overhead Default:** Normal `DmnRuntime.evaluate(...)` passes a `null` trace collector so disabled tracing incurs zero trace allocation.
 
 <a id="contents-section-4"></a>
 ## 26.4 Provenance Manifests and Supportability Artifacts

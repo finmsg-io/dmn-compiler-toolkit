@@ -32,7 +32,7 @@
 <a id="contents-section-1"></a>
 ## 12.1 Purpose
 
-Implementation baseline as of August 2026: `dmn-runtime-ir` provides immutable runtime model, input, decision, executable BKM, structural type, recursive expression, relation, and decision-table contracts. `RuntimeIrLowerer` assigns deterministic integer IDs, global value slots, lexical local slots, and stable context-field indices; combines linked semantic models into one namespace-free runtime slot space; lowers every protobuf FEEL AST expression variant and all modeled decision logic; resolves statically known path and descendant members; lowers executable BKM functions; persists lexical frame layouts; merges declared and recursively discovered expression references into dependencies; recomputes deterministic runtime topological order; and rejects unsuccessful semantic results. Aggregate constructors enforce ID/slot uniqueness and bounds, dependency and evaluation-order integrity, table widths and aggregation compatibility, and lexical-frame reference bounds. `RuntimeIrOptimizer` builds typed constant pools and stable built-in bindings without changing lossless IR. The `dmn-runtime` module interprets scheduled decisions/BKMs, lexical closures, contexts, relations, collections, unary tests, built-ins, and decision tables. External JAVA/PMML host bindings, serialization, and further optimization remain future targets.
+Implementation baseline as of December 2026 (`v1.5.2`): `dmn-runtime-ir` provides immutable runtime model, input, decision, executable BKM, structural type, recursive expression, relation, and decision-table contracts. `RuntimeIrLowerer` assigns deterministic integer IDs, global value slots, lexical local slots, and stable context-field indices; combines linked semantic models into one namespace-free runtime slot space; lowers every protobuf FEEL AST expression variant and all modeled decision logic; resolves statically known path and descendant members; lowers executable BKM functions; persists lexical frame layouts; merges declared and recursively discovered expression references into dependencies; recomputes deterministic runtime topological order; and rejects unsuccessful semantic results. Aggregate constructors enforce ID/slot uniqueness and bounds, dependency and evaluation-order integrity, table widths and aggregation compatibility, and lexical-frame reference bounds. `dmn-optimizer` applies constant folding, algebraic simplification, and rule-pruning passes, while `dmn-ir-protobuf` / `dmn-ir-codec` provide frozen portable `DMNIR v1.0` persistence with canonical-wire SHA-256 digests. The `dmn-runtime` module interprets scheduled decisions/BKMs, lexical closures, contexts, relations, collections, unary tests, built-ins, and decision tables with default-deny `ExternalJavaPolicy` and optional zero-overhead-when-disabled execution tracing (`evaluateWithTrace`).
 
 Internal lowering is separated by responsibility: `RuntimeModelIndex` owns linked-model source
 addresses and type catalogs, while `RuntimeTypeLowerer` owns DMN/FEEL structural types and member
@@ -127,17 +127,20 @@ Example:
 Forbidden:
 
 ```java
-RuntimeExpression {
-    String feelExpression;
+class RuntimeExpression {
+    String feelExpression; // forbidden: carries unparsed FEEL source
 }
 ```
+
 Correct:
+
 ```java
-RuntimeExpression {
-    opcode;
-    operands;
+class RuntimeExpression {
+    Opcode opcode;
+    int[] operands;
 }
 ```
+
 ------------------------------------------------------------------------
 
 ### 12.4.2 RIR-002 --- Integer-Based References
@@ -145,24 +148,32 @@ RuntimeExpression {
 Runtime execution should avoid string lookup.
 
 Bad:
+
 ```text
 lookup variable "customerAge"
 ```
+
 Good:
+
 ```text
 LOAD_VARIABLE 12
 ```
+
 Example:
 Compilation:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     Name["customerAge"] --> Id["VariableId = 12"]
 ```
+
 Runtime:
+
 ```text
 variables[12]
 ```
+
 Benefits:
 -   faster access
 -   lower memory usage
@@ -174,12 +185,14 @@ Benefits:
 Runtime IR objects are immutable.
 
 Example:
+
 ```java
 public final class RuntimeDecision {
     private final int id;
     private final int rootExpression;
 }
 ```
+
 No runtime mutation.
 Benefits:
 -   thread safety
@@ -190,10 +203,13 @@ Benefits:
 ## 12.5 Runtime IR Package
 
 Package:
+
 ```text
 io.finmsg.dmn.ir
 ```
+
 Structure:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -207,6 +223,7 @@ flowchart TD
     IR --> C8["ConstantPool"]
     IR --> C9["serialization"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-6"></a>
@@ -215,6 +232,7 @@ flowchart TD
 The root execution artifact.
 
 Example:
+
 ```java
 public final class RuntimeModel {
     private final List<RuntimeDecision> decisions;
@@ -222,6 +240,7 @@ public final class RuntimeModel {
     private final ConstantPool constants;
 }
 ```
+
 Contains:
 -   executable decisions
 -   expressions
@@ -230,6 +249,7 @@ Contains:
 -   constants
 ------------------------------------------------------------------------
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -239,6 +259,7 @@ flowchart TD
     Model --> F["Functions"]
     Model --> C["Constants"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-7"></a>
@@ -248,11 +269,14 @@ Represents an executable decision.
 
 Example:
 Semantic Model:
+
 ```text
 Decision:
 DeterminePenalty
 ```
+
 Runtime IR:
+
 ```text
 RuntimeDecision
 id:
@@ -260,14 +284,17 @@ id:
 rootExpression:
 105
 ```
+
 ------------------------------------------------------------------------
 Java:
+
 ```java
 public record RuntimeDecision(
     int id,
     int expressionId
 ){}
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-8"></a>
@@ -276,28 +303,36 @@ public record RuntimeDecision(
 Variables are resolved during compilation.
 
 Semantic Model:
+
 ```text
 speed
 ```
+
 Runtime IR:
+
 ```text
 VariableId:
 7
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```java
 public record RuntimeVariable(
     int id,
     Type type
 ){}
 ```
+
 ------------------------------------------------------------------------
 Runtime access:
+
 ```java
 Object value =
     context.get(7);
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-9"></a>
@@ -307,24 +342,30 @@ Expressions are represented as executable operations.
 
 Example:
 FEEL:
+
 ```feel
 speed > 100
 ```
+
 Runtime IR:
+
 ```text
 Expression 200
 LOAD_VARIABLE 7
 LOAD_CONSTANT 3
 GREATER_THAN
 ```
+
 ------------------------------------------------------------------------
 Model:
+
 ```java
 public final class RuntimeExpression {
     private final Opcode opcode;
     private final int[] operands;
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-10"></a>
@@ -333,28 +374,34 @@ public final class RuntimeExpression {
 The Runtime IR can use an instruction-based design.
 
 Example:
+
 ```text
 Instruction
 opcode
 operand1
 operand2
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```text
 0001 LOAD_VARIABLE 7
 0002 LOAD_CONSTANT 3
 0003 GREATER_THAN
 0004 RETURN
 ```
+
 ------------------------------------------------------------------------
 Java representation:
+
 ```java
 public record Instruction(
     Opcode opcode,
     int operand
 ){}
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-11"></a>
@@ -363,6 +410,7 @@ public record Instruction(
 Opcodes represent executable operations.
 
 Example:
+
 ```text
 LOAD_CONSTANT
 LOAD_VARIABLE
@@ -379,15 +427,20 @@ CALL_FUNCTION
 JUMP
 RETURN
 ```
+
 ------------------------------------------------------------------------
 Example:
+
 ```text
 Opcode.COMPARE_GREATER_THAN
 ```
+
 replaces:
+
 ```text
 FEEL operator >
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-12"></a>
@@ -399,12 +452,14 @@ Two possible execution models are supported.
 ### 12.12.1 Model A --- Expression Graph
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     gt[">"] --> speed["speed"]
     gt --> c100["100"]
 ```
+
 Advantages:
 -   easy optimization
 -   common subexpression elimination
@@ -413,11 +468,13 @@ Advantages:
 ### 12.12.2 Model B --- Instruction Stream
 
 Example:
+
 ```text
 LOAD speed
 LOAD 100
 COMPARE_GT
 ```
+
 Advantages:
 -   fast interpreter
 -   simple execution loop
@@ -427,11 +484,13 @@ Advantages:
 Recommended architecture:
 Use both.
 Compiler:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     AST["FEEL AST"] --> Graph["Expression Graph"] --> Opt["Optimization"] --> Stream["Instruction Stream"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-13"></a>
@@ -440,6 +499,7 @@ flowchart TD
 The Runtime IR contains the Decision Requirements Graph.
 
 Example:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -447,7 +507,9 @@ flowchart TD
     decA --> decB["Decision B"]
     decB --> decC["Decision C"]
 ```
+
 Runtime:
+
 ```java
 evaluate(C)
 requires:
@@ -455,14 +517,17 @@ requires:
 requires:
     A
 ```
+
 ------------------------------------------------------------------------
 Model:
+
 ```java
 public final class ExecutionGraph {
     List<Node> nodes;
     List<Edge> dependencies;
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-14"></a>
@@ -472,21 +537,27 @@ Constants are stored separately.
 
 Example:
 Instead of:
+
 ```text
 100
 100
 100
 ```
+
 Store:
+
 ```text
 ConstantPool
 [0]
 100
 ```
+
 Instructions:
+
 ```text
 LOAD_CONSTANT 0
 ```
+
 Benefits:
 -   memory reduction
 -   sharing
@@ -539,10 +610,13 @@ ADR covering that consumer's compatibility lifetime and deployment constraints.
 ## 12.16 Example Transformation
 
 Input FEEL:
+
 ```feel
 speed > 100 and age < 25
 ```
+
 FEEL AST:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -553,7 +627,9 @@ flowchart TD
     ltNode --> age["age"]
     ltNode --> c25["25"]
 ```
+
 Runtime IR:
+
 ```text
 0 LOAD_VARIABLE speedId
 1 LOAD_CONSTANT 100
@@ -564,24 +640,21 @@ Runtime IR:
 6 AND
 7 RETURN
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-17"></a>
 ## 12.17 Runtime Execution Loop
 
 A simple interpreter:
-```java
-while(true){
-    Instruction instruction =
-        code[ip++];
 
-    switch(instruction.opcode()){
+```java
+while (true) {
+    Instruction instruction = code[ip++];
+
+    switch (instruction.opcode()) {
         case LOAD_CONSTANT:
-            stack.push(
-              constants.get(
-                instruction.argument()
-              )
-            );
+            stack.push(constants.get(instruction.argument()));
             break;
 
         case ADD:
@@ -590,6 +663,7 @@ while(true){
     }
 }
 ```
+
 ------------------------------------------------------------------------
 
 Later this can be replaced by:
@@ -609,41 +683,53 @@ Examples:
 ### 12.18.1 Dead instruction elimination
 
 Before:
+
 ```text
 LOAD x
 LOAD y
 ADD
 POP
 ```
+
 After:
+
 ```text
 removed
 ```
+
 ------------------------------------------------------------------------
 ### 12.18.2 Constant folding
 
 Before:
+
 ```text
 LOAD 10
 LOAD 20
 ADD
 ```
+
 After:
+
 ```text
 LOAD 30
 ```
+
 ------------------------------------------------------------------------
 ### 12.18.3 Variable slot optimization
 
 Before:
+
 ```text
 variable lookup:
 customer.age
 ```
+
 After:
+
 ```text
 slot 12
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-19"></a>
@@ -651,26 +737,32 @@ slot 12
 
 Runtime IR becomes:
 ### 12.19.1 Java
+
 ```java
-if(speed > 100){
- return HIGH;
+if (speed > 100) {
+    return HIGH;
 }
 ```
+
 ------------------------------------------------------------------------
 ### 12.19.2 Spark SQL
+
 ```sql
 CASE
 WHEN speed > 100
 THEN 'HIGH'
 END
 ```
+
 ------------------------------------------------------------------------
 ### 12.19.3 Rust
+
 ```rust
 if speed > 100 {
     Result::High
 }
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-20"></a>
@@ -678,14 +770,14 @@ if speed > 100 {
 
 Runtime IR avoids:
 
-  Traditional Engine   Runtime IR
-  -------------------- -----------------
-  XML parsing          none
-  FEEL parsing         none
-  reflection           none
-  string lookup        integer IDs
-  dynamic dispatch     opcode dispatch
-  object graphs        compact arrays
+| Traditional Engine | Runtime IR |
+| :--- | :--- |
+| XML parsing | none |
+| FEEL parsing | none |
+| reflection | none |
+| string lookup | integer IDs |
+| dynamic dispatch | opcode dispatch |
+| object graphs | compact arrays |
 
 ------------------------------------------------------------------------
 
@@ -695,6 +787,7 @@ Runtime IR avoids:
 Runtime IR is immutable.
 
 Therefore:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -702,6 +795,7 @@ flowchart TD
     Model --> T2["Thread 2"]
     Model --> T3["Thread 3"]
 ```
+
 No synchronization required.
 ------------------------------------------------------------------------
 <a id="contents-section-22"></a>
@@ -709,27 +803,33 @@ No synchronization required.
 
 Runtime IR tests:
 ### 12.22.1 Compilation correctness
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     dmn["DMN"] --> ir["Runtime IR"]
 ```
+
 ------------------------------------------------------------------------
 ### 12.22.2 Serialization
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     runtimeInput["Runtime IR"] --> protobuf["Protobuf"] --> runtimeOutput["Runtime IR"]
 ```
+
 ------------------------------------------------------------------------
 ### 12.22.3 Execution equivalence
 
 Compare:
+
 ```text
 Reference DMN Engine
 vs
 Runtime IR Execution
 ```
+
 ------------------------------------------------------------------------
 ### 12.22.4 Performance
 Measure:
@@ -750,6 +850,7 @@ It provides:
 -   low memory footprint
 
 The final compiler pipeline is:
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD

@@ -63,7 +63,7 @@ To support high-performance incremental compilation and build-tool caching:
 
 1. **Deterministic Fingerprinting (ADR-0011)**: Every compilation output is keyed by a composite SHA-256 hash comprising:
    - Content hashes of all primary and transitively imported DMN XML files.
-   - Exact toolkit version (`1.0.0-SNAPSHOT` / release tag).
+   - Exact toolkit release version (e.g., `1.5.1` / `1.5.2`).
    - Normalized `CompilerOptions` (optimization levels, package names, target dialect).
 2. **Compilation-Scoped Resolution Cache**: The `DmnModelResolver` maintains a cache during a single compilation run to prevent redundant parsing of shared imported sub-models.
 3. **No Stale Failure Caching**: Diagnostic failures are never cached indefinitely across file modification boundaries; any change in source timestamp or hash invalidates the cache immediately.
@@ -77,7 +77,8 @@ The architecture partitions compatibility into five decoupled governance domains
 | --- | --- | --- |
 | **Public Java API** | `dmn-compiler`, `dmn-runtime` | Semantic Versioning (SemVer). Public interfaces (e.g., `DmnCompiler`, `CompiledModel`) maintain backwards compatibility across minor releases. |
 | **Protobuf Semantic Schema** | `dmn-protobuf` | **ADR-0018**: Protobuf field numbers and wire formats are append-only. Deprecated fields are reserved to prevent wire-format collisions. |
-| **Runtime IR** | `dmn-runtime-ir` | **ADR-0025**: Strictly process-local and transient. No cross-version serialization guarantees are promised; IR is re-derived per compilation. |
+| **Portable DMNIR (`v1.0`)** | `dmn-ir-protobuf`, `dmn-ir-codec` | **ADR-0026 & ADR-0027**: Frozen `DMNIR v1.0` wire contract with fail-closed capability negotiation, retained `v0` (`0.0`–`0.11`) read compatibility, and bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity. |
+| **Runtime IR** | `dmn-runtime-ir` | **ADR-0025**: Strictly process-local and transient. No cross-version serialization guarantees are promised; IR is re-derived per compilation or adapted from verified `.dmnir` `v1.0`. |
 | **Generated Java Source** | `dmn-generator-java` | Generated code depends only on lightweight `dmn-runtime` helper classes matching the major compiler version. |
 | **gRPC Service Schema** | `dmn-grpc` | **ADR-0019**: Generic dynamic Protobuf value schemas ensure forward and backward transport compatibility. |
 

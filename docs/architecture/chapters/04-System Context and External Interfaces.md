@@ -23,50 +23,46 @@ The compiler toolkit operates as a deterministic transformation pipeline and hig
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
     subgraph Sources["DMN Sources & Providers"]
-        XML["DMN 1.5 XML Files"]
+        XML["DMN 1.3/1.5/1.6 XML & .decision DSL"]
         REPO["Model Repositories / Git"]
-        CLASSPATH["Classpath / Filesystem Resources"]
+        CLASSPATH["Classpath / Filesystem / In-Memory Resolvers"]
     end
 
     subgraph Toolkit["DMN Compiler Toolkit Pipeline"]
-        RESOLVER["DmnModelResolver (SPI)"]
-        FRONTEND["XML Frontend (VTD-XML)"]
+        RESOLVER["DmnModelResolver (dmn-compiler)"]
+        FRONTEND["Frontends (VTD-XML & ANTLR4 DSL)"]
         FEEL["FEEL Parser (ANTLR4)"]
         SEMANTICS["Whole-Model Semantic Analysis"]
-        IR["Runtime IR Lowering & Optimization"]
-        BACKENDS["Code Generators (Java, Spark SQL)"]
-        INTERPRETER["Reference Runtime Interpreter"]
+        IR["Runtime IR Lowering & Static Optimizer"]
+        DMNIR["Portable DMNIR v1.0 (.dmnir + SHA-256)"]
+        BACKENDS["Code Generators (Java, Spark SQL, Flink SQL, gRPC, Rust/Wasm)"]
+        INTERPRETER["JVM Runtime Interpreter & Tracing (dmn-runtime)"]
     end
 
-    subgraph Artifacts["Generated & Compiled Artifacts"]
-        JAVA_SRC["Deterministic Java Classes"]
-        PROTO["Protobuf Semantic Payloads"]
-        BYTECODE["Compiled In-Memory Models"]
+    subgraph ExecutionHosts["Target Execution & Authoring Hosts"]
+        APP["Embedded JVM & GraalVM Native Apps"]
+        DATA["Apache Spark 4.2 & Apache Flink 2.3"]
+        EDGE["Native Rust / Arrow FFI / Browser & Edge Wasm"]
+        GRPC_SRV["gRPC Microservices (dmn-grpc / native)"]
+        IDE["VS Code (dmn-lsp) & AI Agents (12-tool MCP)"]
     end
 
-    subgraph ExecutionHosts["Target Execution Hosts"]
-        APP["Embedded Java Applications"]
-        SPARK["Apache Spark / Data Platforms"]
-        GRPC_SRV["gRPC Microservices (dmn-grpc)"]
-        CI["CI/CD Validation Gates"]
-    end
     XML --> RESOLVER
     REPO --> RESOLVER
     CLASSPATH --> RESOLVER
     RESOLVER --> FRONTEND
-    FRONTEND --> SEMANTICS
+    FRONTEND --> FEEL
     FEEL --> SEMANTICS
     SEMANTICS --> IR
+    IR --> DMNIR
     IR --> BACKENDS
     IR --> INTERPRETER
-    BACKENDS --> JAVA_SRC
-    BACKENDS --> PROTO
-    BACKENDS --> BYTECODE
-    JAVA_SRC --> APP
-    BYTECODE --> APP
-    PROTO --> CI
-    BACKENDS -.-> SPARK
-    JAVA_SRC --> GRPC_SRV
+    DMNIR --> EDGE
+    BACKENDS --> APP
+    BACKENDS --> DATA
+    BACKENDS --> GRPC_SRV
+    INTERPRETER --> APP
+    INTERPRETER --> IDE
 ```
 
 <a id="contents-section-3"></a>
@@ -76,11 +72,13 @@ The toolkit exposes clearly defined, immutable interfaces to host applications:
 
 | Interface / SPI | Module | Architectural Role & Contract |
 | --- | --- | --- |
-| `DmnModelResolver` | `dmn-frontend-xml` | **Source Provider SPI**: Resolves import URIs, namespaces, and file locations into immutable `DmnSource` instances without leaking underlying filesystem details. |
-| `DmnCompiler` | `dmn-compiler` | **Compiler Facade**: Main orchestration entry point. Accepts compilation options and model sources; emits `CompilationResult` containing diagnostics and `CompiledModel`. |
-| `CompiledModel` | `dmn-runtime` | **Immutable Runtime Model**: Thread-safe evaluation handle. Encapsulates decision execution graphs, slot definitions, and decision services. |
-| `EvaluationContext` | `dmn-runtime` | **Execution State Container**: Supplies named inputs, resolves built-in function bindings, and collects evaluation outputs per request. |
-| `DmnGrpcService` | `dmn-grpc` | **Network Transport Adapter**: Exposes compiled decision models over high-performance gRPC/Protobuf protocols without adding overhead to core evaluation. |
+| `DmnModelResolver` | `dmn-compiler` | **Source Provider SPI**: Resolves import URIs, namespaces, and file locations into immutable `DmnSource` instances without leaking underlying filesystem details (`FilesystemDmnModelResolver`, `ClasspathDmnModelResolver`, `InMemoryDmnModelResolver`). |
+| `DmnCompiler` | `dmn-compiler` | **Compiler Facade**: Main orchestration entry point. Accepts compilation options and model sources; emits `DmnCompilationResult` containing ordered diagnostics and `DmnCompiledModel`. |
+| `DmnCompiledModel` | `dmn-compiler` | **Immutable Compiled Handle**: Thread-safe name-based & Protobuf evaluation handle (`evaluate`, `evaluateInputs`, `evaluateDecision`, `evaluateWithTrace`). |
+| `DmnRuntime` | `dmn-runtime` | **Execution Engine**: Evaluates `RuntimeModel` (`evaluate` and `evaluateWithTrace`) with default-deny `ExternalJavaPolicy` and FEEL-aware equality (`DmnRuntime.equal`). |
+| `DmnIrArtifactReader` | `dmn-ir-codec` | **Portable Artifact Codec**: Bounded wire decoding, fail-closed capability checks, and canonical-wire SHA-256 verification for `DMNIR v1.0` artifacts. |
+| `DmnGrpcGenerator` | `dmn-grpc` | **Network Transport Adapter**: Exposes compiled decision models over generic and strongly-typed gRPC/Protobuf HTTP/2 protocols (plus `dmn-grpc-native` sidecar). |
+| `DmnLspServerMain` / `DmnMcpServer` | `dmn-lsp` | **Authoring & Agentic Interface**: Pure-Java LSP 3.17 language server for VS Code and workspace-sandboxed 12-tool MCP server with DMN Workbench. |
 
 <a id="contents-section-4"></a>
 ## 4.4 Boundary Invariants and Architectural Isolation

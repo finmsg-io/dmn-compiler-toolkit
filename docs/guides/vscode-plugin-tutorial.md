@@ -1,6 +1,6 @@
 # VS Code Plugin Tutorial: Install & Try Out `.decision` Authoring
 
-Last reviewed: 2026-12-09
+Last reviewed: 2026-12-14
 
 This hands-on tutorial walks you through building, installing, configuring, and testing the **`DMN Decision DSL (.decision)`** VS Code extension (`editors/vscode`), backed by the pure-Java `dmn-lsp` language server.
 
@@ -176,6 +176,14 @@ Open the Command Palette (**`Ctrl+Shift+P`** / **`Cmd+Shift+P`**) and try:
 - **`DMN: Export DMN 1.6 XML`** — exports standards-conforming DMN `1.6` / `1.5` / `1.3` XML files.
 - **`DMN: Convert DMN / DMNIR to .decision`** — converts an existing `.dmn` XML file or `.dmnir` v1.0 artifact into canonical `.decision` DSL source and opens it in the editor. You can also right-click any `.dmn` or `.dmnir` file in the VS Code Explorer and select **`DMN: Convert DMN / DMNIR to .decision`**.
 - **`DMN: Restart Language Server`** — restarts `dmn-lsp` cleanly without reloading the VS Code window.
+
+### Step 10 — Try This Decision, Inspect Trace/Null Origin, Save Reviewed Case & Threshold Diff
+
+1. Click the **`▶` (Try This Decision)** icon in the editor title bar (or run **`DMN: Try This Decision`** from the Command Palette).
+2. Select a decision from the dropdown to view its **DRG-derived required inputs**, then click **Load Example** or **Open Fixture...** (supports `fixture/v1` and legacy JSON datasets).
+3. Click **Evaluate + Trace** to inspect outputs, matched vs. selected rules, dynamically evaluated dependencies, and **"Why is this `null`?"** null-origin summaries (`NO_MATCH_WITHOUT_DEFAULT`, `MISSING_INPUT`, `EXPLICIT_NULL_INPUT`, `PROPAGATED_NULL`). Any JSON or evaluation error displays an actionable message without clearing your entered inputs.
+4. Click **Save Reviewed Case (WorkspaceEdit)** to append a reviewed inline `test "..." { given ... expect ... }` block via native VS Code `WorkspaceEdit` (fully undoable with `Ctrl+Z` / `Cmd+Z`).
+5. Click **Duplicate & Compare** to compare two input variants side by side, or click **Pin Baseline (Threshold Diff)**, edit a rule threshold in the `.decision` editor, and click **Compare vs. Pinned Baseline** to highlight exact output and rule-selection deltas.
 
 ---
 

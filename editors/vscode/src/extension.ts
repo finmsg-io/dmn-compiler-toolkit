@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { DrgGraph, DrgPreviewController } from "./drgPreview";
+import { TryDecisionController } from "./tryDecisionPanel";
 
 interface JsonRpcMessage {
   jsonrpc: "2.0";
@@ -245,7 +246,126 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     output
   );
-  context.subscriptions.push(drgPreview);
+  const winningGutter = vscode.window.createTextEditorDecorationType({
+    after: { contentText: " ✓", color: new vscode.ThemeColor("charts.green"), fontWeight: "600" }
+  });
+  const shadowedGutter = vscode.window.createTextEditorDecorationType({
+    after: { contentText: " ⊘ shadowed", color: new vscode.ThemeColor("charts.orange") }
+  });
+  const preflightDiags = vscode.languages.createDiagnosticCollection("dmn-preflight");
+  context.subscriptions.push(winningGutter, shadowedGutter, preflightDiags);
+
+  const runPreflightForDoc = async (doc: vscode.TextDocument) => {
+    if (doc.languageId !== "decision") {
+      return;
+    }
+    const target = (vscode.workspace.getConfiguration("dmn").get<string>("targetProfile") || "").trim();
+    if (!target) {
+      preflightDiags.delete(doc.uri);
+      return;
+    }
+    try {
+      const res = await client?.request("dmn/targetPreflight", {
+        textDocument: { uri: doc.uri.toString() },
+        target
+      });
+      const warns: vscode.Diagnostic[] = (res?.warnings || []).map((w: any) => {
+        const d = new vscode.Diagnostic(
+          new vscode.Range(0, 0, 0, 1),
+          `[${w.target}] ${w.message}`,
+          vscode.DiagnosticSeverity.Warning
+        );
+        d.code = w.code;
+        d.source = "dmn-preflight";
+        return d;
+      });
+      preflightDiags.set(doc.uri, warns);
+    } catch (err: any) {
+      output.appendLine(`Preflight error: ${err?.message ?? err}`);
+    }
+  };
+
+  const applyRuleGutters = async (uriStr: string, inputs: Record<string, any>) => {
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uriStr);
+    if (!editor) {
+      return;
+    }
+    try {
+      const cov = await client?.request("dmn/ruleCoverage", {
+        textDocument: { uri: uriStr },
+        cases: [inputs]
+      });
+      const winOpts: vscode.DecorationOptions[] = [];
+      const shadOpts: vscode.DecorationOptions[] = [];
+      for (const m of cov?.markers || []) {
+        const line = editor.document.lineAt(Math.min(m.line, editor.document.lineCount - 1));
+        const range = new vscode.Range(line.range.end, line.range.end);
+        if (m.status === "WINNING") {
+          winOpts.push({ range, hoverMessage: `Decision ${m.decision} rule #${m.ruleIndex} selected (${m.selectedCount}×)` });
+        } else if (m.status === "SHADOWED") {
+          shadOpts.push({ range, hoverMessage: `Decision ${m.decision} rule #${m.ruleIndex} matched but shadowed` });
+        }
+      }
+      editor.setDecorations(winningGutter, winOpts);
+      editor.setDecorations(shadowedGutter, shadOpts);
+    } catch (err: any) {
+      output.appendLine(`Gutter update error: ${err?.message ?? err}`);
+    }
+  };
+
+  const tryDecision = new TryDecisionController(
+    {
+      evalDecision: async (uri, decision, inputs) =>
+        (await client?.request("dmn/evaluateDecision", { textDocument: { uri }, decision, inputs })) ?? {
+          ok: false,
+          error: "dmn-lsp not connected"
+        },
+      compareScenario: async (uri, baselineInputs, candidateInputs, baselineSource) =>
+        (await client?.request("dmn/compareScenario", {
+          textDocument: { uri },
+          baselineInputs,
+          candidateInputs,
+          baselineSource
+        })) ?? { ok: false, error: "dmn-lsp not connected" },
+      inputSchema: async (uri, decision) =>
+        (await client?.request("dmn/inputSchema", { textDocument: { uri }, decision })) ?? { ok: false },
+      stepBoundary: async (uri, baseInputs, fieldPath, start, end, step, decision) =>
+        (await client?.request("dmn/stepBoundary", {
+          textDocument: { uri },
+          baseInputs,
+          fieldPath,
+          start,
+          end,
+          step,
+          decision
+        })) ?? { ok: false, error: "dmn-lsp not connected" },
+      sanitizePayload: async (uri, payloadJson, caseId) =>
+        (await client?.request("dmn/sanitizePayload", { textDocument: { uri }, payloadJson, caseId })) ?? {
+          ok: false,
+          error: "dmn-lsp not connected"
+        },
+      explainOverlaps: async (uri) =>
+        (await client?.request("dmn/explainOverlaps", { textDocument: { uri } })) ?? { ok: false, overlaps: [] },
+      counterfactual: async (uri, inputs, decision, targetOutput, immutableFields) =>
+        (await client?.request("dmn/counterfactual", {
+          textDocument: { uri },
+          inputs,
+          decision,
+          targetOutput,
+          immutableFields
+        })) ?? { ok: false, error: "dmn-lsp not connected" },
+      traceReplay: async (uri, inputs) =>
+        (await client?.request("dmn/traceReplay", { textDocument: { uri }, inputs })) ?? {
+          ok: false,
+          error: "dmn-lsp not connected"
+        },
+      updateRuleGutters: applyRuleGutters
+    },
+    context.workspaceState,
+    output
+  );
+  context.subscriptions.push(drgPreview, tryDecision);
+  vscode.workspace.textDocuments.forEach((d) => void runPreflightForDoc(d));
 
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(syncOpen),
@@ -256,6 +376,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           contentChanges: [{ text: e.document.getText() }]
         });
         drgPreview.scheduleRefresh(e.document.uri.toString());
+        void runPreflightForDoc(e.document);
       }
     }),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
@@ -305,6 +426,112 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           vscode.Uri.parse(res.uri),
           new vscode.Range(res.range.start.line, res.range.start.character, res.range.end.line, res.range.end.character)
         );
+      }
+    }),
+    vscode.languages.registerSignatureHelpProvider(
+      "decision",
+      {
+        async provideSignatureHelp(doc, pos, token) {
+          const res = await client?.request(
+            "textDocument/signatureHelp",
+            { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } },
+            token
+          );
+          if (!res || !Array.isArray(res.signatures) || res.signatures.length === 0) {
+            return undefined;
+          }
+          const help = new vscode.SignatureHelp();
+          help.activeSignature = Number(res.activeSignature || 0);
+          help.activeParameter = Number(res.activeParameter || 0);
+          help.signatures = res.signatures.map((s: any) => {
+            const info = new vscode.SignatureInformation(String(s.label || ""));
+            info.parameters = (s.parameters || []).map((p: any) => new vscode.ParameterInformation(String(p.label || "")));
+            return info;
+          });
+          return help;
+        }
+      },
+      "(",
+      ","
+    ),
+    vscode.languages.registerReferenceProvider("decision", {
+      async provideReferences(doc, pos, _ctx, token) {
+        const res = await client?.request(
+          "textDocument/references",
+          { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } },
+          token
+        );
+        return (res || []).map(
+          (loc: any) =>
+            new vscode.Location(
+              vscode.Uri.parse(loc.uri),
+              new vscode.Range(loc.range.start.line, loc.range.start.character, loc.range.end.line, loc.range.end.character)
+            )
+        );
+      }
+    }),
+    vscode.languages.registerRenameProvider("decision", {
+      async provideRenameEdits(doc, pos, newName, token) {
+        const res = await client?.request(
+          "textDocument/rename",
+          {
+            textDocument: { uri: doc.uri.toString() },
+            position: { line: pos.line, character: pos.character },
+            newName
+          },
+          token
+        );
+        if (!res?.changes) {
+          return undefined;
+        }
+        const edit = new vscode.WorkspaceEdit();
+        for (const [uriStr, textEdits] of Object.entries<any[]>(res.changes)) {
+          const uri = vscode.Uri.parse(uriStr);
+          for (const te of textEdits || []) {
+            edit.replace(
+              uri,
+              new vscode.Range(te.range.start.line, te.range.start.character, te.range.end.line, te.range.end.character),
+              String(te.newText ?? "")
+            );
+          }
+        }
+        return edit;
+      }
+    }),
+    vscode.languages.registerCodeActionsProvider("decision", {
+      async provideCodeActions(doc, _range, ctx, token) {
+        const diags = ctx.diagnostics.map((d) => ({
+          code: typeof d.code === "object" ? String(d.code.value) : String(d.code ?? ""),
+          message: d.message
+        }));
+        const res = await client?.request(
+          "textDocument/codeAction",
+          { textDocument: { uri: doc.uri.toString() }, context: { diagnostics: diags } },
+          token
+        );
+        return (res || []).map((a: any) => {
+          const act = new vscode.CodeAction(String(a.title || "Quick Fix"), vscode.CodeActionKind.QuickFix);
+          if (a.edit?.changes) {
+            const wsEdit = new vscode.WorkspaceEdit();
+            for (const [uriStr, textEdits] of Object.entries<any[]>(a.edit.changes)) {
+              const uri = vscode.Uri.parse(uriStr);
+              for (const te of textEdits || []) {
+                wsEdit.replace(
+                  uri,
+                  new vscode.Range(
+                    te.range.start.line,
+                    te.range.start.character,
+                    te.range.end.line,
+                    te.range.end.character
+                  ),
+                  String(te.newText ?? "")
+                );
+              }
+            }
+            act.edit = wsEdit;
+          }
+          return act;
+        });
       }
     }),
     vscode.languages.registerDocumentFormattingEditProvider("decision", {
@@ -500,6 +727,59 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }
       }
       vscode.window.showInformationMessage("DMN language server restarted.");
+    }),
+    vscode.commands.registerCommand("dmn.tryDecision", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to try a decision.");
+        return;
+      }
+      await tryDecision.show(doc);
+    }),
+    vscode.commands.registerCommand("dmn.explainOverlaps", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to explain hit-policy overlaps.");
+        return;
+      }
+      const res = await client?.request("dmn/explainOverlaps", { textDocument: { uri: doc.uri.toString() } });
+      const overlaps: any[] = res?.overlaps || [];
+      if (overlaps.length === 0) {
+        vscode.window.showInformationMessage("No overlapping rule witnesses detected in synthesized scenarios.");
+      } else {
+        const picked = await vscode.window.showQuickPick(
+          overlaps.map((o) => ({
+            label: `${o.decision} (${o.hitPolicy}): rules ${JSON.stringify(o.matchedRuleIds)}`,
+            detail: o.explanation
+          })),
+          { placeHolder: "Detected hit-policy overlaps (FIRST vs. UNIQUE)" }
+        );
+        if (picked) {
+          vscode.window.showInformationMessage(picked.detail || picked.label);
+        }
+      }
+    }),
+    vscode.commands.registerCommand("dmn.searchDecisionSymbols", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to search its decisions, inputs, and tests.");
+        return;
+      }
+      const symbols: any[] =
+        (await client?.request("textDocument/documentSymbol", { textDocument: { uri: doc.uri.toString() } })) || [];
+      const picked = await vscode.window.showQuickPick(
+        symbols.map((s) => ({
+          label: String(s.name || ""),
+          description: String(s.detail || ""),
+          range: s.selectionRange || s.range
+        })),
+        { placeHolder: "Jump to decision, input, BKM, type, or test..." }
+      );
+      if (picked?.range && vscode.window.activeTextEditor) {
+        const pos = new vscode.Position(picked.range.start.line, picked.range.start.character);
+        vscode.window.activeTextEditor.selection = new vscode.Selection(pos, pos);
+        vscode.window.activeTextEditor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+      }
     }),
     vscode.commands.registerCommand("dmn.runTests", (uriStr?: string) =>
       runHandler(new vscode.TestRunRequest(), typeof uriStr === "string" ? uriStr : undefined)

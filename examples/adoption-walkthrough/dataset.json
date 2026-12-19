@@ -1,0 +1,74 @@
+[
+  {
+    "id": "case-01-standard-small",
+    "inputs": {
+      "Payment": {
+        "Amount": 1000,
+        "Currency": "EUR",
+        "Channel": "SEPA",
+        "CountryRisk": "LOW",
+        "Sanctioned": false
+      }
+    }
+  },
+  {
+    "id": "case-02-instant-mid",
+    "inputs": {
+      "Payment": {
+        "Amount": 22000,
+        "Currency": "EUR",
+        "Channel": "INSTANT",
+        "CountryRisk": "LOW",
+        "Sanctioned": false
+      }
+    }
+  },
+  {
+    "id": "case-03-borderline-high",
+    "inputs": {
+      "Payment": {
+        "Amount": 45000,
+        "Currency": "EUR",
+        "Channel": "SEPA",
+        "CountryRisk": "LOW",
+        "Sanctioned": false
+      }
+    }
+  },
+  {
+    "id": "case-04-critical-overlap",
+    "inputs": {
+      "Payment": {
+        "Amount": 150000,
+        "Currency": "USD",
+        "Channel": "INSTANT",
+        "CountryRisk": "HIGH",
+        "Sanctioned": false
+      }
+    }
+  },
+  {
+    "id": "case-05-sanctioned",
+    "inputs": {
+      "Payment": {
+        "Amount": 500,
+        "Currency": "EUR",
+        "Channel": "SEPA",
+        "CountryRisk": "LOW",
+        "Sanctioned": true
+      }
+    }
+  },
+  {
+    "id": "case-06-unsupported-ccy",
+    "inputs": {
+      "Payment": {
+        "Amount": 500,
+        "Currency": "JPY",
+        "Channel": "SEPA",
+        "CountryRisk": "LOW",
+        "Sanctioned": false
+      }
+    }
+  }
+]

@@ -68,7 +68,16 @@ public final class DmnLspServer {
 			if (method == null) {
 				continue;
 			}
-			handleMessage(method, id, params);
+			try {
+				handleMessage(method, id, params);
+			} catch (RuntimeException e) {
+				System.err.println("dmn-lsp error handling " + method + ": " + e);
+				e.printStackTrace(System.err);
+				if (id != null) {
+					sendError(id, -32603, "Internal error in " + method + ": "
+							+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+				}
+			}
 		}
 	}
 
@@ -99,7 +108,22 @@ public final class DmnLspServer {
 			case "textDocument/definition" -> handleDefinition(id, params);
 			case "textDocument/documentSymbol" -> handleDocumentSymbol(id, params);
 			case "textDocument/codeLens" -> handleCodeLens(id, params);
+			case "textDocument/signatureHelp" -> handleSignatureHelp(id, params);
+			case "textDocument/references" -> handleReferences(id, params);
+			case "textDocument/rename" -> handleRename(id, params);
+			case "textDocument/codeAction" -> handleCodeAction(id, params);
 			case "dmn/drgGraph" -> handleDrgGraph(id, params);
+			case "dmn/evaluateDecision" -> handleEvaluateDecision(id, params);
+			case "dmn/compareScenario" -> handleCompareScenario(id, params);
+			case "dmn/inputSchema" -> handleInputSchema(id, params);
+			case "dmn/stepBoundary" -> handleStepBoundary(id, params);
+			case "dmn/targetPreflight" -> handleTargetPreflight(id, params);
+			case "dmn/ruleCoverage" -> handleRuleCoverage(id, params);
+			case "dmn/sanitizePayload" -> handleSanitizePayload(id, params);
+			case "dmn/synthesizeTarget" -> handleSynthesizeTarget(id, params);
+			case "dmn/explainOverlaps" -> handleExplainOverlaps(id, params);
+			case "dmn/counterfactual" -> handleCounterfactual(id, params);
+			case "dmn/traceReplay" -> handleTraceReplay(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -352,6 +376,223 @@ public final class DmnLspServer {
 	}
 
 	@SuppressWarnings("unchecked")
+	private void handleEvaluateDecision(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td != null ? (String) td.get("uri") : (params == null ? null : (String) params.get("uri"));
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		Map<String, Object> inputs = params != null && params.get("inputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		Map<String, Object> res = workspace.evaluateDecision(uri, decision, inputs, () -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		sendResult(id, res);
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCompareScenario(Object id, Map<String, Object> params) throws IOException {
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		Map<String, Object> td = params == null ? null : (Map<String, Object>) params.get("textDocument");
+		String uri = td != null ? (String) td.get("uri") : (params == null ? null : (String) params.get("uri"));
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> baseInputs = params != null && params.get("baselineInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		Map<String, Object> candInputs = params != null && params.get("candidateInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: null;
+		String baseSource = params != null && params.get("baselineSource") instanceof String s ? s : null;
+		Map<String, Object> res = workspace.compareScenario(uri, baseInputs, candInputs, baseSource,
+				() -> isCancelled(id));
+		if (isCancelled(id)) {
+			sendError(id, -32800, "Request cancelled");
+			return;
+		}
+		sendResult(id, res);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static String extractUri(Map<String, Object> params) {
+		if (params == null) {
+			return null;
+		}
+		Map<String, Object> td = (Map<String, Object>) params.get("textDocument");
+		return td != null ? (String) td.get("uri") : (String) params.get("uri");
+	}
+
+	private void handleInputSchema(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.inputSchema(uri, decision, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleStepBoundary(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> baseInputs = params.get("baseInputs") instanceof Map<?, ?> m
+				? (Map<String, Object>) m
+				: Map.of();
+		String fieldPath = String.valueOf(params.getOrDefault("fieldPath", ""));
+		String start = String.valueOf(params.getOrDefault("start", "0"));
+		String end = String.valueOf(params.getOrDefault("end", "0"));
+		String step = String.valueOf(params.getOrDefault("step", "1"));
+		String decision = params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				workspace.stepBoundary(uri, baseInputs, fieldPath, start, end, step, decision, () -> isCancelled(id)));
+	}
+
+	private void handleTargetPreflight(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String target = params != null && params.get("target") instanceof String s ? s : "java";
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.targetPreflight(uri, target, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleRuleCoverage(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		List<Map<String, Object>> cases = params.get("cases") instanceof List<?> list
+				? (List<Map<String, Object>>) list
+				: List.of();
+		sendResult(id, workspace.ruleCoverage(uri, cases, () -> isCancelled(id)));
+	}
+
+	private void handleSanitizePayload(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String raw = params != null && params.get("payloadJson") instanceof String s ? s : "{}";
+		String caseId = params != null && params.get("caseId") instanceof String s ? s : "sanitized-case-1";
+		sendResult(id, workspace.sanitizePayload(uri, raw, caseId, () -> isCancelled(id)));
+	}
+
+	private void handleSynthesizeTarget(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String decision = params.get("decision") instanceof String s ? s : null;
+		Integer ruleIdx = params.get("ruleIndex") instanceof Number n ? n.intValue() : null;
+		Object targetVal = params.get("targetOutput");
+		sendResult(id, workspace.synthesizeTarget(uri, decision, ruleIdx, targetVal, () -> isCancelled(id)));
+	}
+
+	private void handleExplainOverlaps(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.explainOverlaps(uri, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleSignatureHelp(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		if (uri == null || pos == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.signatureHelp(uri, line, ch, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleReferences(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		if (uri == null || pos == null) {
+			sendResult(id, List.of());
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.references(uri, line, ch, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleRename(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> pos = params == null ? null : (Map<String, Object>) params.get("position");
+		String newName = params != null && params.get("newName") instanceof String s ? s : null;
+		if (uri == null || pos == null || newName == null) {
+			sendResult(id, null);
+			return;
+		}
+		int line = ((Number) pos.getOrDefault("line", 0)).intValue();
+		int ch = ((Number) pos.getOrDefault("character", 0)).intValue();
+		sendResult(id, workspace.rename(uri, line, ch, newName, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCodeAction(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		Map<String, Object> ctx = params == null ? null : (Map<String, Object>) params.get("context");
+		List<Map<String, Object>> diags = ctx != null && ctx.get("diagnostics") instanceof List<?> list
+				? (List<Map<String, Object>>) list
+				: List.of();
+		sendResult(id, uri == null ? List.of() : workspace.codeActions(uri, diags, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleCounterfactual(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+		String decision = params.get("decision") instanceof String s ? s : null;
+		Object targetOut = params.get("targetOutput");
+		List<String> immutable = params.get("immutableFields") instanceof List<?> list
+				? list.stream().map(String::valueOf).toList()
+				: List.of();
+		int budget = params.get("budget") instanceof Number n ? n.intValue() : 256;
+		sendResult(id,
+				workspace.counterfactual(uri, inputs, decision, targetOut, immutable, budget, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
+	private void handleTraceReplay(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+		sendResult(id, workspace.traceReplay(uri, inputs, () -> isCancelled(id)));
+	}
+
+	@SuppressWarnings("unchecked")
 	private void handleExecuteCommand(Object id, Map<String, Object> params) throws IOException {
 		if (params == null) {
 			sendError(id, -32602, "Missing params");
@@ -508,12 +749,16 @@ public final class DmnLspServer {
 		capabilities.put("definitionProvider", true);
 		capabilities.put("documentSymbolProvider", true);
 		capabilities.put("codeLensProvider", Map.of("resolveProvider", false));
+		capabilities.put("signatureHelpProvider", Map.of("triggerCharacters", List.of("(", ",")));
+		capabilities.put("referencesProvider", true);
+		capabilities.put("renameProvider", true);
+		capabilities.put("codeActionProvider", true);
 		capabilities.put("completionProvider", completionProvider);
 		capabilities.put("executeCommandProvider", executeCommandProvider);
 
 		Map<String, Object> serverInfo = new LinkedHashMap<>();
 		serverInfo.put("name", "dmn-lsp");
-		serverInfo.put("version", "1.5.0");
+		serverInfo.put("version", "1.5.2");
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("capabilities", capabilities);

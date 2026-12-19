@@ -122,7 +122,7 @@ The command builds the default reactor and runs its unit/integration tests. Addi
 explicit:
 
 ```bash
-mvn -Ptck verify          # optimized interpreter, generated Java and Spark SQL TCK
+mvn -Ptck -Dtck.backend=all -Dtck.requireFull=true verify # all configured TCK backends
 mvn -Ptck -Dtck.backend=grpc -Dtck.timeoutSeconds=120 verify # generic gRPC TCK
 mvn -Pbenchmarks verify   # benchmark support modules
 ```
@@ -175,7 +175,7 @@ Example dependency:
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler</artifactId>
-    <version>1.5.1</version>
+    <version>1.5.2</version>
 </dependency>
 ```
 
@@ -262,7 +262,7 @@ npm --prefix docs-site run build
 - [x] Portable Protobuf DMNIR v1.0 (`dmn-ir-protobuf`, `dmn-ir-codec`) and DMN 1.3 / 1.5 / 1.6 XML export
 - [x] Standalone zero-JVM Rust & WebAssembly generator (`dmn-generator-rust`, `wasm32`)
 - [x] `.decision` Authoring DSL (`dmn-frontend-dsl`), `dmnc` CLI, VS Code extension (`dmn-lsp`), and bounded MCP server + Workbench
-- [ ] Interpreter tracing & explainability, bounded policy replay diff, and end-to-end adoption walkthrough (`v1.6.0`)
+- [x] Interpreter tracing & explainability, bounded policy replay diff, and end-to-end adoption walkthrough (`v1.5.2`)
 
 <a id="contents-section-13"></a>
 ## License

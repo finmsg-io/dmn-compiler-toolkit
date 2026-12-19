@@ -39,11 +39,11 @@ The toolkit enforces bi-directional traceability from core architecture principl
 flowchart TD
     subgraph ArchitectureSpecs["Architectural Specifications"]
         PRIN["Architecture Principles (AP-001 to AP-008)"]
-        ADR["Architecture Decision Records (ADR-0001 to ADR-0025)"]
+        ADR["Architecture Decision Records (ADR-0001 to ADR-0028)"]
     end
 
     subgraph ImplementationModules["Reactor Implementation Modules"]
-        MODS["10 Reactor Modules<br/>(dmn-compiler-toolkit)"]
+        MODS["17 Reactor Modules + Standalone Rust/Wasm<br/>(dmn-compiler-toolkit)"]
     end
 
     subgraph VerificationTooling["Automated Conformance Tooling"]

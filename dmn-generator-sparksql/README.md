@@ -1,9 +1,10 @@
 # DMN Generator Spark SQL (`dmn-generator-sparksql`)
 
 Generates Spark SQL queries from Runtime IR with an optional decision-level Java
-UDF fallback. Pure SQL is the default. On 2026-10-26, the optimized hybrid
-configuration executed **all 3,391 pinned official TCK cases natively (100%)**,
-with **zero fallback, failures, compilation blocks or errors**. See the
+UDF fallback. Pure SQL is the default. On pinned TCK revision
+`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, the optimized hybrid configuration
+executed **all 3,437/3,437 pinned official TCK cases natively (100.00%)**, with
+**zero fallback, failures, compilation blocks or errors**. See the
 [conformance record and retained accounting](../docs/tck-conformance.md).
 
 ## Execution modes

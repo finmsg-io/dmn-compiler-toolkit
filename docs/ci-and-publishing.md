@@ -36,28 +36,27 @@ permissions, but repository environment protection is the external approval boun
 <a id="contents-section-2"></a>
 ## Ordinary verification
 
-`.github/workflows/ci.yml` runs for pull requests to `main` and pushes to `main`, with only
-`contents: read`. It performs:
+`.github/workflows/ci.yml` runs on pushes to all branches (`**`) and pull requests to `main`, with only `contents: read`. It performs:
 
-- canonical facts, retained-evidence, maintained-link and publication/orphan checks, plus repository-tool tests;
-- strict documentation link/navigation verification (`tools/verify_documentation.py`) and Astro Starlight static site builds (`deploy-docs.yml`);
-- for product/build changes, one Maven reactor verification combining Spotless,
-  module tests, coverage and complete optimized interpreter, generated-Java and
-  Spark hybrid TCK checks, retaining accounting evidence;
+- canonical facts, retained-evidence, maintained-link and publication/orphan checks (`tools/verify_documentation.py`), plus repository-tool tests (`tools/tests`);
+- strict MkDocs navigation/link verification (`mkdocs build --strict`, using `mkdocs.yml` as the navigation manifest, while the published GitHub Pages site is built with Astro Starlight via `.github/workflows/deploy-docs.yml`);
+- for product/build changes on feature-branch pushes (`push` where ref ≠ `refs/heads/main`), fast reactor and formatting verification (`mvn --batch-mode -Pformat verify`, without the full TCK suite);
+- for product/build changes on pull requests to `main` and pushes to `main`, one Maven reactor verification combining Spotless, module tests, coverage floors (`tools/verify_coverage_floors.py`), MCP stdio smoke tests, VS Code extension TypeScript compilation, and the complete `-Dtck.backend=all -Dtck.requireFull=true` TCK suite, retaining accounting evidence;
 - a tracked-source drift check after the build.
 
 Documentation, prompts, repository tools and workflow-only changes run the Python
 checks and strict documentation build, with no Maven/TCK build. Unknown paths,
 POMs, product sources, tests and missing diff information require full verification.
 Renames are expanded to deletion/addition so moving a product file into docs cannot
-hide its removal. Feature-branch pushes do not duplicate the PR run; open a PR to
-start verification. Newer commits cancel obsolete runs on the same ref.
+hide its removal. Newer commits cancel obsolete runs on the same ref.
 
-A product CI run now builds the reactor once instead of four times. All configured
-backends still execute all 3,437 official cases; filters and compilation rejection
-are not accepted as passes. Release verification similarly combines packaging and
-TCK checks into one clean build. Signing/publication remains a separate protected
-job rebuilding the verified tag.
+A product CI run builds the reactor once instead of four times. All configured
+backends under `-Dtck.backend=all` execute all 3,437 official cases; filters and
+compilation rejection are not accepted as passes. Apache Flink SQL (`-Ptck-flink`)
+is additionally gated in `publish-release.yml`, and standalone Rust / WebAssembly
+(`dmn-generator-rust`) is verified in `.github/workflows/rust-ci.yml`. Release
+verification similarly combines packaging and TCK checks into one clean build.
+Signing/publication remains a separate protected job rebuilding the verified tag.
 
 Apply or check formatting locally with `tools/format.ps1` and `tools/check-format.ps1`, or their
 Unix equivalents. CI remains check-only and never rewrites source files.
@@ -89,8 +88,9 @@ use checksum-verified Maven 3.9.12 rather than the hosted runner default. Before
 1. checks out the exact tag with complete history;
 2. validates strict SemVer, reactor-wide POM agreement, non-snapshot version, and `main` ancestry;
 3. builds documentation strictly;
-4. runs one clean Maven verification with formatting, release and TCK profiles,
-   including all configured optimized interpreter, generated-Java and Spark hybrid cases;
+4. runs one clean Maven verification with formatting, release and TCK profiles
+   (`-Dtck.backend=all -Dtck.requireFull=true` plus the explicit Apache Flink SQL
+   gate `-Ptck-flink -Dtck.requireFull=true`);
 5. retains full expected-result and routing checks in that same reactor execution;
 6. verifies non-empty source and Javadoc JARs for every default-reactor JAR module;
 7. proves the tagged checkout remains clean;

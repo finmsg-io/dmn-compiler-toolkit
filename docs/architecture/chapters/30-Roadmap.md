@@ -18,5 +18,5 @@ Use the following canonical planning documents:
 
 Architecture chapters define boundaries and intent. Accepted [architecture decisions](../adr/generall-adr.md) explain why durable choices were made. When implementation status changes, update the canonical planning document instead of adding another roadmap copy here.
 
-Last reconciled: 2026-08-02.
+Last reconciled: 2026-12-13.
 

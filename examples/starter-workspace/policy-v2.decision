@@ -1,0 +1,28 @@
+model "PaymentLimitPolicy"
+namespace "urn:finmsg:starter:payment-limit:v2"
+id "payment_limit_v2"
+
+input Amount: number
+input CustomerTier: string
+
+decision ApprovalAction: string
+  requires Amount, CustomerTier
+  table first {
+    when Amount: number | CustomerTier: string => result: string default "MANUAL_REVIEW"
+    | <= 20000 | "STANDARD" | => "AUTO_APPROVE"
+    | <= 50000 | "VIP" | => "AUTO_APPROVE"
+    | > 50000 | - | => "ESCALATE"
+    | - | - | => "MANUAL_REVIEW"
+  }
+
+test "Standard small payment auto-approves" {
+  given Amount = 5000
+  given CustomerTier = "STANDARD"
+  expect ApprovalAction = "AUTO_APPROVE"
+}
+
+test "Raised standard threshold auto-approves 15000" {
+  given Amount = 15000
+  given CustomerTier = "STANDARD"
+  expect ApprovalAction = "AUTO_APPROVE"
+}

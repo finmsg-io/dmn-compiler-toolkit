@@ -13,19 +13,17 @@
 <a id="contents-section-1"></a>
 ## 20.1 Current test layers
 
-```text
 1. FEEL grammar conformance tests
-2. FeelParserFacade tests
-3. FeelAstBuilder structure tests
-4. DmnFeelParser traversal and idempotency tests
-5. model-aware multi-error diagnostic tests
+2. `FeelParserFacade` tests
+3. `FeelAstBuilder` structure tests
+4. `DmnFeelParser` traversal and idempotency tests
+5. Model-aware multi-error diagnostic tests
 6. XML semantic round-trip tests
 7. XML multi-version, namespace, malformed-input, DTD/XXE, and depth-limit tests
 8. Traffic Violation XML-to-FEEL integration test
-9. semantic-analysis unit and cross-model tests
+9. Semantic-analysis unit and cross-model tests
 10. Traffic Violation full frontend-to-semantic-analysis test
-11. structural Runtime IR lowering tests
-```
+11. Structural Runtime IR lowering tests
 
 <a id="contents-section-2"></a>
 ## 20.2 Traffic Violation pipeline
@@ -65,17 +63,17 @@ Semantic-analysis tests verify:
 - successful Traffic Violation resolution
 
 <a id="contents-section-4"></a>
-## 20.4 Official OMG DMN 1.5 TCK Conformance Suite
+## 20.4 Official OMG DMN TCK Conformance Suite
 
-The primary correctness oracle for the entire toolkit is the official OMG DMN TCK suite executed by `dmn-tck-runner`:
+The primary correctness oracle for the entire toolkit is the pinned official OMG DMN TCK suite (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 CL2/CL3 cases**) executed by `dmn-tck-runner` and `dmn-generator-rust`:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    Root["12. Official OMG DMN 1.5 TCK Conformance Suite"] --> CL2["Compliance Level 2 official test models (CL2)"]
+    Root["Official OMG DMN TCK Suite (3,437 cases)"] --> CL2["Compliance Level 2 official test models (CL2)"]
     Root --> CL3["Compliance Level 3 official test models (CL3)"]
-    Root --> Parity["100% dual-engine value parity<br/>(DmnInterpreter vs dmn-generator-java)"]
+    Root --> Parity["100.00% 8-backend value parity<br/>(Interpreter, Direct/Portable Java, Rust, Spark SQL, Flink SQL, Generic & Typed gRPC)"]
 ```
 
-- **Pass rate**: 72 / 72 official models passing (100% pass rate, 0 skipped, 0 failures, 0 errors).
-- **Reactor test cases**: 621 total passing test cases.
+- **8-backend TCK pass rate:** **3,437 / 3,437 (100.00%)** on each of all 8 backends (`27,496 / 27,496` passing outcomes, `0` failures, `0` errors, `0` skipped, `0` SQL fallbacks), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
+- **Additional verification layers:** `10,311 / 10,311` DMNIR → DMN `1.3`/`1.5`/`1.6` XML round-trip executions, mandatory Node.js `wasm_abi` CI & Playwright browser E2E, `FeelContinuousFuzzTest`, 16-thread concurrency & `ExternalJavaPolicy` isolation tests, calibrated JaCoCo coverage floors, live MCP stdio harness, and CI-tested adoption/Flink streaming examples. See the [TCK conformance record](../../tck-conformance.md).

@@ -9,6 +9,40 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.2] — 2026-12-19
+
+### Added
+
+- **Interpreter Execution Tracing (`R16-07`):** Added `DmnRuntime.evaluateWithTrace(...)`, `DmnCompiledModel.evaluateWithTrace(...)`, and `dmnc eval --trace` exposing matched vs. selected rules, dynamically evaluated dependencies, and intermediate values.
+- **Bounded Policy Replay Diff (`R16-08`):** Added `DmnPolicyDiff`, `dmnc diff <v1> <v2> --dataset <dataset.json>`, and MCP `dmn_diff_policy` comparing two model versions over a supplied dataset with FEEL-aware equality, exact `BigDecimal` parsing, and rule/dependency trace deltas.
+- **Apache Flink Append-Only Streaming Enrichment Example (`R16-09`):** Added `examples/flink-streaming-enrichment/` and `FlinkStreamingEnrichmentExampleTest` demonstrating deterministic pure-CTE Flink SQL enrichment with null/malformed routing and caller-supplied `model_version` pass-through.
+- **End-to-End Adoption Walkthrough (`R16-10`):** Added `examples/adoption-walkthrough/` and `AdoptionWalkthroughEndToEndTest` covering `check` → `test` → `synthesize` → `eval --trace` → `diff` → `compile (.dmnir)` → generated Java compilation and execution parity.
+- **Unified Decision DevX Contracts & Exact-Value Codec (`R16-12`):** Froze `fixture/v1` JSON schema (`docs/assets/fixture-v1.schema.json`), exact-value codec golden vectors (`docs/assets/exact-value-codec-vectors-v1.json`), `dmn.outcome/1` status codes, and shared Java `io.finmsg.dmn.compiler.fixture` (`DmnFixtureLoader`, `DmnValueCodec`, `DmnOutcomeStatus`, `DmnFixtureException`).
+- **Hardened CLI Fixtures, Exit Codes & Minimal Starter Workspace (`R16-13`):** Wired `DmnFixtureLoader` into both `dmnc diff --dataset` and MCP `dmn_diff_policy` (rejecting missing/non-object `inputs` with file/record/field paths), standardized CLI exit codes (`0` OK, `1` regression/test failure, `2` compile error, `3` malformed fixture/usage, `4` target unsupported) with `--next-step` hints, and added CI-verified `examples/starter-workspace/`.
+- **VS Code "Try This Decision" Policy-Change Loop (`R16-14`):** Added `dmn/evaluateDecision` (DRG-derived required inputs, trace, and null-origin summary) and `dmn/compareScenario` (duplicate-and-compare + pinned-baseline threshold diff) to `dmn-lsp`, plus the `dmn.tryDecision` Webview panel with useful empty states, preserved inputs on error, and `WorkspaceEdit`-backed reviewed case saving.
+- **Codex Plain-MCP Setup & Smoke Verification (`R16-15`):** Added `docs/guides/codex-mcp-setup.md` (with model-patch vs. expectation-update review separation and plain-MCP fallback) and CI-verified stdio JSON-RPC smoke test (`DmnDevxLspAndCodexSmokeTest`).
+- **Unified Decision DevX `P1` Extension (`R16-16`..`R16-20`):**
+  - **Schema Forms & Exact-Decimal Boundary Stepper (`R16-16`):** Added `DmnInputSchema`, `DmnBoundaryStepper` (exact `BigDecimal` stepping + flip-point detection), and `dmn/inputSchema` + `dmn/stepBoundary` LSP/VS Code integration.
+  - **Rule-Match Gutters, Target Preflight & Multi-Hop Null Provenance (`R16-17`):** Added `DmnTargetPreflight`, multi-hop backward null-provenance chains, `dmn/ruleCoverage`, `dmn/targetPreflight`, VS Code inline winning/shadowed gutter decorations, and `dmn.targetProfile` preflight diagnostics.
+  - **Replay Bundle, PR Review Card & CI Gates (`R16-18`):** Added `DmnPrReviewCard` (`dmnc diff --format pr-md`), `DmnEvidenceReport` (`--evidence .dmn-evidence.json`), `DmnReplayBundle` (`--bundle-out`), and `--fail-on-output-change` / `--fail-on-trace-change` CI regression gates.
+  - **Session Recovery, Payload Sanitizer & Searchable Navigation (`R16-19`):** Added `DmnPayloadSanitizer` (`dmnc sanitize` redacting PII and flagging float-precision risks into `fixture/v1`), VS Code `workspaceState` session restore, redacted case export, and `dmn.searchDecisionSymbols`.
+  - **Targeted Synthesis & Hit-Policy Overlap Explainer (`R16-20`):** Added `DmnTargetedSynthesizer` (honest `RUNTIME_CONFIRMED` / `NOT_FOUND_WITHIN_BUDGET` / `UNSUPPORTED_TARGET` status + `FIRST` vs. `UNIQUE` overlap explainer) and `dmn/synthesizeTarget` / `dmn/explainOverlaps` LSP & VS Code commands.
+- **Unified Decision DevX `P2` Extension (`R16-21`..`R16-22`):**
+  - **Onboarding & LSP Authoring (`R16-21`):** Added `DmnProjectScaffolder` (`dmnc init` + `dmnc doctor`), plus LSP and VS Code `signatureHelp`, `references`, cross-overlay safe `rename`, and diagnostic `codeAction` quick fixes.
+  - **Watch, Affected Tests, Linting & Build Profiles (`R16-22`):** Added `DmnModelLinter` (`dmnc lint`, separating `PROVEN` findings from `HEURISTIC` recommendations), `DmnBuildProfile` (`dmnc build --profile`), `DmnAffectedTestSelector` (`dmnc test --affected` with conservative full-run fallback + SHA-256 digest), and `dmnc watch`.
+- **Unified Decision DevX `P3` Bounded Pilot (`R16-23`):** Added `DmnCounterfactualSearcher` (`dmnc counterfactual` and `dmn/counterfactual` finding minimal runtime-confirmed field changes while honoring `immutableFields` and budget) and `DmnTraceReplay` (`dmn/traceReplay` ordered playback of recorded evaluation frames) with VS Code panel controls.
+- **Decision Authoring & Delivery Tutorial:** Added [docs/guides/decision-authoring-tutorial.md](docs/guides/decision-authoring-tutorial.md) walking end-to-end from `dmnc init` through VS Code editing/stepping/counterfactuals, `dmnc` CI gates, Antigravity DMN Workbench MCP integration, and three JVM deployment modes (Interpreter, Generated Java, gRPC Sidecar).
+
+### Fixed
+
+- **VS Code, LSP, WASM & DMN Workbench Hardening:** Fixed WASM ABI schema-driven JSON input coercion (ISO dates and `$dmnType` envelopes in `dmn-generator-rust/src/wasm.rs`), improved error surfacing in the Live WASM Playground (`docs/assets/wasm/playground.mjs`), fixed VS Code DRG preview and Try-Decision panel / `dmn-lsp` edge cases, and upgraded the Antigravity DMN Workbench MCP App (`editors/mcp-app/`, `workbench.html`, and `plugin-template`).
+
+### Changed
+
+- **Architecture & Documentation Accuracy Pass (`R16-11`):** Updated architecture chapters, toolkit assets, module READMEs, `docs/ci-and-publishing.md`, and `tools/verify_documentation.py` to align with implemented APIs, separate future optimizations from implemented behavior, and enforce canonical TCK counts (`3,437` on `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`) across maintained docs.
+- **Security & CI Hardening:** Switched `DmnRuntime` external Java class lookup to `Class.forName(..., false, ...)`, added non-loopback bind warnings to `DmnGrpcSidecarMain`, added `dmn-generator-flinksql` to JaCoCo coverage floors (`docs/assets/coverage-floors-1.4.json`), and enabled `cargo clippy` in `.github/workflows/rust-ci.yml`.
+- Release reactor, `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, `docs-site`, and `dmnc` CLI versions bumped to `1.5.2`.
+
 ## [1.5.1] — 2026-12-13
 
 ### Added

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "exact-value-codec-vectors/v1",
+  "description": "Golden round-trip vectors for FinMsg DMN exact-value JSON <-> FEEL codec (R16-12 C0).",
+  "vectors": [
+    {
+      "id": "decimal-high-precision-json-number",
+      "category": "decimal",
+      "json": 99999999999999999999.1234567890123456789,
+      "expectedJavaType": "BigDecimal",
+      "expectedCanonicalString": "99999999999999999999.1234567890123456789",
+      "expectedEncodedJson": "99999999999999999999.1234567890123456789"
+    },
+    {
+      "id": "decimal-tagged-exact",
+      "category": "decimal",
+      "json": { "$dmnType": "decimal", "value": "0.100000000000000000000000000001" },
+      "expectedJavaType": "BigDecimal",
+      "expectedCanonicalString": "0.100000000000000000000000000001",
+      "expectedEncodedJson": "0.100000000000000000000000000001"
+    },
+    {
+      "id": "decimal-negative-scientific",
+      "category": "decimal",
+      "json": -1.25e-6,
+      "expectedJavaType": "BigDecimal",
+      "expectedCanonicalString": "-0.00000125",
+      "expectedEncodedJson": "-0.00000125"
+    },
+    {
+      "id": "null-explicit-vs-missing",
+      "category": "null-missing",
+      "json": { "presentNull": null, "presentValue": 42 },
+      "expectedJavaType": "Map",
+      "expectedKeys": ["presentNull", "presentValue"],
+      "expectedAbsentKeys": ["missingField"],
+      "expectedEncodedJson": "{\"presentNull\":null,\"presentValue\":42}"
+    },
+    {
+      "id": "nested-lists-and-contexts",
+      "category": "nested",
+      "json": [
+        { "amount": 1000.05, "tags": ["SEPA", null] },
+        [1, 2.5, { "flag": true }]
+      ],
+      "expectedJavaType": "List",
+      "expectedEncodedJson": "[{\"amount\":1000.05,\"tags\":[\"SEPA\",null]},[1,2.5,{\"flag\":true}]]"
+    },
+    {
+      "id": "temporal-date",
+      "category": "temporal",
+      "json": { "$dmnType": "date", "value": "2026-12-14" },
+      "expectedJavaType": "LocalDate",
+      "expectedCanonicalString": "2026-12-14",
+      "expectedEncodedJson": "{\"$dmnType\":\"date\",\"value\":\"2026-12-14\"}"
+    },
+    {
+      "id": "temporal-time-offset",
+      "category": "temporal",
+      "json": { "$dmnType": "time", "value": "14:30:00Z" },
+      "expectedJavaType": "OffsetTime",
+      "expectedCanonicalString": "14:30:00Z",
+      "expectedEncodedJson": "{\"$dmnType\":\"time\",\"value\":\"14:30:00Z\"}"
+    },
+    {
+      "id": "temporal-datetime-offset",
+      "category": "temporal",
+      "json": { "$dmnType": "dateTime", "value": "2026-12-14T14:30:00Z" },
+      "expectedJavaType": "OffsetDateTime",
+      "expectedCanonicalString": "2026-12-14T14:30:00Z",
+      "expectedEncodedJson": "{\"$dmnType\":\"dateTime\",\"value\":\"2026-12-14T14:30:00Z\"}"
+    },
+    {
+      "id": "temporal-duration-years-months",
+      "category": "temporal",
+      "json": { "$dmnType": "duration", "value": "P1Y2M" },
+      "expectedJavaType": "Period",
+      "expectedCanonicalString": "P1Y2M",
+      "expectedEncodedJson": "{\"$dmnType\":\"duration\",\"value\":\"P1Y2M\"}"
+    },
+    {
+      "id": "temporal-duration-days-time",
+      "category": "temporal",
+      "json": { "$dmnType": "duration", "value": "PT2H30M" },
+      "expectedJavaType": "Duration",
+      "expectedCanonicalString": "PT2H30M",
+      "expectedEncodedJson": "{\"$dmnType\":\"duration\",\"value\":\"PT2H30M\"}"
+    }
+  ]
+}

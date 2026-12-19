@@ -18,16 +18,17 @@
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    XML["DMN XML Source Graph"] --> Facade["Compiler Facade & Model Resolver (dmn-compiler)<br/><i>Implemented</i>"]
-    Facade --> Frontend["XML Frontend (dmn-frontend-xml)<br/><i>Implemented</i>"]
-    Frontend --> Model["Semantic Model (dmn-protobuf)<br/><i>Implemented</i>"]
-    Model --> FeelParser["FEEL Parsing Pass (dmn-feel-parser)<br/><i>Implemented</i>"]
-    FeelParser --> Semantic["Semantic Analysis (dmn-semantic-analysis)<br/><i>Implemented for linked model sets</i>"]
-    Semantic --> RuntimeIr["Runtime IR Lowering (dmn-runtime-ir)<br/><i>Implemented (constants, frames, IR slots)</i>"]
-    RuntimeIr --> Interpreter["Reference Interpreter (dmn-runtime)<br/><i>Implemented</i>"]
-    RuntimeIr --> JavaGen["Java Code Generator (dmn-generator-java)<br/><i>Implemented (AOT Java generator)</i>"]
-    JavaGen --> TckRunner["TCK Test Runner (dmn-tck-runner)<br/><i>Implemented (100% CL2 & CL3 pass)</i>"]
-    Interpreter -.-> TckRunner
+    SRC["DMN 1.3/1.5/1.6 XML or .decision DSL"] --> Facade["Compiler Facade & Model Resolver (dmn-compiler)"]
+    Facade --> Frontend["Frontends (dmn-frontend-xml / dmn-frontend-dsl)"]
+    Frontend --> Model["Semantic Model (dmn-protobuf)"]
+    Model --> FeelParser["FEEL Parsing Pass (dmn-feel-parser)"]
+    FeelParser --> Semantic["Whole-Model Semantic Analysis (dmn-semantic-analysis)"]
+    Semantic --> RuntimeIr["Runtime IR Lowering & Static Optimizer (dmn-runtime-ir / dmn-optimizer)"]
+    RuntimeIr --> DMNIR["Portable DMNIR v1.0 (dmn-ir-protobuf / dmn-ir-codec)"]
+    RuntimeIr --> Interpreter["JVM Interpreter & Tracing (dmn-runtime)"]
+    RuntimeIr --> JavaGen["Java / Spark SQL / Flink SQL / gRPC Generators"]
+    DMNIR --> RustGen["Standalone Rust / Arrow FFI / WebAssembly (dmn-generator-rust)"]
+    DMNIR --> XmlExport["DMN 1.3 / 1.5 / 1.6 XML Export"]
 ```
 
 Each stage has a stable protobuf or IR input/output boundary and treats its input as immutable.
@@ -37,13 +38,15 @@ Each stage has a stable protobuf or IR input/output boundary and treats its inpu
 
 | Stage | Input | Output | Status |
 | --- | --- | --- | --- |
-| XML frontend | DMN XML | `Definitions` with FEEL text | Implemented for supported DMN subset |
-| FEEL parser | Semantic `Definitions` | copied `Definitions` with parsed FEEL | Implemented |
-| Semantic pipeline | parsed model set | typed models, persisted bindings, compilation order, and diagnostics | Implemented |
-| Runtime IR lowerer | typed model set | immutable Runtime IR | Implemented |
-| Reference interpreter | Runtime IR | `DmnEvaluationResult` | Implemented (`dmn-runtime`) |
-| Java generator | Runtime IR | standalone Java source code | Implemented (`dmn-generator-java`) |
-| TCK test runner | TCK XML models | execution assertions | Implemented (`dmn-tck-runner`, 100% CL2 & CL3 pass) |
+| XML & `.decision` DSL frontends | DMN 1.3/1.5/1.6 XML or `.decision` DSL | `Definitions` with FEEL text | Implemented (`dmn-frontend-xml`, `dmn-frontend-dsl`) |
+| FEEL parser | Semantic `Definitions` | copied `Definitions` with parsed FEEL AST | Implemented (`dmn-feel-parser`) |
+| Semantic pipeline | parsed model set | typed models, persisted bindings, compilation order, diagnostics | Implemented (`dmn-semantic-analysis`) |
+| Runtime IR lowerer & static optimizer | typed model set | immutable optimized `RuntimeModel` | Implemented (`dmn-runtime-ir`, `dmn-optimizer`) |
+| Portable `DMNIR v1.0` codec & exporter | `RuntimeModel` / `.dmnir` | canonical SHA-256 `.dmnir`, Runtime IR, DMN 1.3/1.5/1.6 XML | Implemented (`dmn-ir-protobuf`, `dmn-ir-codec`, `dmn-compiler`) |
+| Reference interpreter & tracing | `RuntimeModel` | `DmnEvaluationResult` / `DmnTracedEvaluationResult` | Implemented (`dmn-runtime`) |
+| JVM, SQL & gRPC generators | `RuntimeModel` | Java classes, Spark SQL CTEs, Flink SQL CTEs, gRPC services | Implemented (`dmn-generator-java`, `sparksql`, `flinksql`, `dmn-grpc`) |
+| Standalone Rust & WebAssembly | `.dmnir` `v1.0` | zero-crate Rust (`typed`, `arrow_ffi`) & `wasm32` binaries | Implemented (`dmn-generator-rust`) |
+| TCK test runner | Pinned OMG DMN TCK (`3,437` cases) | per-case accounting across all 8 backends (`27,496 / 27,496`) | Implemented (`dmn-tck-runner`, 100.00% CL2 & CL3 pass) |
 
 <a id="contents-section-3"></a>
 ## 5.3 Representation Strategy

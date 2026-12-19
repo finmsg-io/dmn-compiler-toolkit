@@ -27,11 +27,13 @@ Both modules ship standard GraalVM reachability descriptors directly inside thei
 Install **GraalVM Community Edition JDK 25** (with `native-image`):
 
 - **Linux / macOS (SDKMAN):**
+
   ```bash
   sdk install java 25-graalce
   sdk use java 25-graalce
   native-image --version
   ```
+
 - **Windows:**
   1. Download GraalVM CE JDK 25 for Windows `x64` from the GraalVM releases page and set `JAVA_HOME` + `%JAVA_HOME%\bin` on `PATH`.
   2. Install **Visual Studio Build Tools** with the *Desktop development with C++* workload and run `native-image` / Maven from the **x64 Native Tools Command Prompt**.
@@ -128,14 +130,14 @@ mvn -pl dmn-grpc -am -DskipTests package
 
 # 2. Run on JVM or collect GraalVM reachability metadata via built-in --self-test
 java -agentlib:native-image-agent=config-merge-dir=dmn-grpc/target/native-agent-config \
-  -jar dmn-grpc/target/dmn-grpc-1.5.1-sidecar.jar \
+  -jar dmn-grpc/target/dmn-grpc-1.5.2-sidecar.jar \
   --model examples/pattern-catalog/payment-routing-and-fees.decision \
   --self-test
 
 # 3. Compile the standalone native gRPC sidecar (--no-fallback)
 native-image --no-fallback -O2 --initialize-at-build-time=org.slf4j \
   -H:ConfigurationFileDirectories=dmn-grpc/target/native-agent-config \
-  -jar dmn-grpc/target/dmn-grpc-1.5.1-sidecar.jar \
+  -jar dmn-grpc/target/dmn-grpc-1.5.2-sidecar.jar \
   -o dmn-grpc/target/dmn-grpc-native
 
 # 4. Serve a DMN model (or portable .dmnir) with zero JDK
@@ -154,7 +156,7 @@ Downstream Spring Boot, Quarkus, Micronaut, or plain Java applications that depe
 <dependency>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-runtime</artifactId>
-    <version>1.5.1</version>
+    <version>1.5.2</version>
 </dependency>
 ```
 

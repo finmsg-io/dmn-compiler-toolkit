@@ -97,13 +97,12 @@ Read and write DMN XML documents.
 
 ### Input
 
-```text
-DMN XML
-```
+DMN XML (`*.dmn`)
+
 ### Output
-```text
-Semantic Model
-```
+
+Semantic Model (`Definitions`)
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-4"></a>
@@ -136,10 +135,13 @@ The Semantic Model is immutable after construction.
 Convert FEEL source code into an Abstract Syntax Tree.
 
 ### Input
-```text
-"a+b*c"
+
+```feel
+a + b * c
 ```
+
 ### Output
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
@@ -148,6 +150,7 @@ flowchart TD
     Mult --> B["Variable(b)"]
     Mult --> C["Variable(c)"]
 ```
+
 The parser performs syntax analysis only.
 
 ------------------------------------------------------------------------
@@ -184,9 +187,11 @@ Responsibilities
 -   decision table validation
 
 Output
+
 ```text
 Validated Semantic Model
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-8"></a>
@@ -195,11 +200,13 @@ Validated Semantic Model
 Constructs the complete Decision Requirements Graph (DRG).
 
 Produces
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     decisionA["Decision A"] --> decisionC["Decision C"] --> decisionD["Decision D"]
 ```
+
 Used for
 -   execution ordering
 -   optimization
@@ -219,11 +226,13 @@ Every pass
 No pass mutates its input.
 
 Example
+
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
     input["Input"] --> folding["Constant Folding"] --> output["Output"]
 ```
+
 ------------------------------------------------------------------------
 
 <a id="contents-section-10"></a>
@@ -254,6 +263,7 @@ Characteristics
 -   XML free
 -   FEEL free
 Contains
+
 ```text
 RuntimeDecision
 RuntimeVariable

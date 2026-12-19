@@ -1,5 +1,6 @@
 package io.finmsg.dmn.lsp;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -43,6 +44,8 @@ final class JsonCodec {
 			writeString(sb, s);
 		} else if (value instanceof Boolean b) {
 			sb.append(b.booleanValue());
+		} else if (value instanceof BigDecimal bd) {
+			sb.append(bd.toPlainString());
 		} else if (value instanceof Number n) {
 			sb.append(n);
 		} else if (value instanceof Map<?, ?> map) {
@@ -269,9 +272,13 @@ final class JsonCodec {
 			}
 			String raw = s.substring(start, pos);
 			if (fp) {
-				return Double.parseDouble(raw);
+				return new BigDecimal(raw);
 			}
-			return Long.parseLong(raw);
+			try {
+				return Long.parseLong(raw);
+			} catch (NumberFormatException overflow) {
+				return new BigDecimal(raw);
+			}
 		}
 
 		private void expect(char c) {

@@ -97,15 +97,36 @@ def main() -> int:
         )
 
     living_pages = [
+        ROOT / "README.md",
+        ROOT / "TCK_SPARKSQL_STATUS.md",
         ROOT / "docs" / "index.md",
         ROOT / "docs" / "modules.md",
+        ROOT / "docs" / "tck-conformance.md",
+        ROOT / "docs" / "sparksql-architecture.md",
         ROOT / "docs" / "todos" / "index.md",
+        ROOT / "dmn-runtime" / "README.md",
+        ROOT / "dmn-generator-sparksql" / "README.md",
+        ROOT / "dmn-grpc" / "README.md",
+        ROOT / "dmn-tck-runner" / "README.md",
     ]
+    current_tck_pages = set(living_pages) - {ROOT / "docs" / "todos" / "index.md"}
     forbidden = re.compile(r"\bTCK certified\b|\bOMG certified\b", re.IGNORECASE)
+    stale_tck = re.compile(
+        r"\b(?:3,391|3,407|3,611)\b"
+        r"|20274cd2ba9cad805db6114f331c743f4b2603a1"
+        r"|5cd912f281831bc535e710aba435e16de198028a"
+    )
     for page in living_pages:
+        if not page.exists():
+            continue
         for line_number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
             if forbidden.search(line):
                 errors.append(f"{page.relative_to(ROOT)}:{line_number}: unsupported certification claim")
+            if page in current_tck_pages and stale_tck.search(line):
+                errors.append(
+                    f"{page.relative_to(ROOT)}:{line_number}: stale TCK count or revision hash "
+                    f"(expected 3,437 on {TCK_REVISION})"
+                )
 
     if errors:
         print("Documentation verification failed:")

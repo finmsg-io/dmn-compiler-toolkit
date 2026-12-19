@@ -1,4 +1,5 @@
 {
   "name": "dmn-workbench",
+  "version": "1.5.2",
   "description": "DMN Compiler Toolkit MCP server and interactive DMN Workbench MCP App (DRG viewer, live evaluator, diagnostics, tests, and .dmn-to-.decision converter)."
 }
