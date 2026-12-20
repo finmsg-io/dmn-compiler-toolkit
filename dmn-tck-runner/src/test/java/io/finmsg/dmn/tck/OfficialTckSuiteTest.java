@@ -59,7 +59,7 @@ class OfficialTckSuiteTest {
 		t.setDaemon(true);
 		return t;
 	});
-	private static final String TCK_REVISION = "ce9dbb4fd378cd5e07f38282dd32ad253b22d940";
+	private static final String TCK_REVISION = "83608b156ec261462f55d9826ea11bc44f3d9c7d";
 	private static final List<String> CATALOGUE_ROOTS = List.of("compliance-level-2", "compliance-level-3");
 	private final List<TckCatalogueOutcome> outcomes = Collections.synchronizedList(new ArrayList<>());
 	private final Map<PreparationKey, Preparation> preparationCache = new ConcurrentHashMap<>();
@@ -405,7 +405,10 @@ class OfficialTckSuiteTest {
 			throw prepared.failure();
 		if (testCase.invocableName().isPresent()) {
 			Map<String, Object> inputs = new LinkedHashMap<>();
-			testCase.inputs().forEach((name, value) -> inputs.put(name, value.runtimeValue()));
+			for (TckTestCase.NamespacedInput ni : testCase.namespacedInputs()) {
+				String keyName = ni.namespace().isPresent() ? ni.namespace().get() + "#" + ni.name() : ni.name();
+				inputs.put(keyName, ni.value().runtimeValue());
+			}
 			var actual = prepared.service().executeInvocation(testCase.invocableName().orElseThrow(), inputs,
 					TIMEOUT_SECONDS, typedRequests::incrementAndGet, typedResponses::incrementAndGet);
 			typedCompletedCases.incrementAndGet();
@@ -455,9 +458,13 @@ class OfficialTckSuiteTest {
 			}
 		}
 		testCase.invocableName().ifPresent(request::setInvocableName);
-		if (testCase.invocableName().isPresent())
-			testCase.inputs().forEach((name, value) -> request.putArguments(name,
-					io.finmsg.dmn.grpc.DmnGrpcValueConverter.toProtoValue(value.runtimeValue())));
+		if (testCase.invocableName().isPresent()) {
+			for (TckTestCase.NamespacedInput ni : testCase.namespacedInputs()) {
+				String keyName = ni.namespace().isPresent() ? ni.namespace().get() + "#" + ni.name() : ni.name();
+				request.putArguments(keyName,
+						io.finmsg.dmn.grpc.DmnGrpcValueConverter.toProtoValue(ni.value().runtimeValue()));
+			}
+		}
 		grpcRequests.incrementAndGet();
 		var response = grpc.execute(request.build(), TIMEOUT_SECONDS);
 		grpcResponses.incrementAndGet();
@@ -505,8 +512,9 @@ class OfficialTckSuiteTest {
 			boolean missingParam = false;
 			for (int i = 0; i < fn.parameters().size(); i++) {
 				String pName = fn.parameters().get(i).name();
-				if (testCase.inputs().containsKey(pName)) {
-					args[i] = testCase.inputs().get(pName).runtimeValue();
+				TckValue resolved = DmnToolkitTckEngine.resolveInvocableParam(testCase, pName);
+				if (resolved != null) {
+					args[i] = resolved.runtimeValue();
 				} else {
 					missingParam = true;
 				}
@@ -623,8 +631,9 @@ class OfficialTckSuiteTest {
 			boolean missingParam = false;
 			for (int i = 0; i < paramNames.size(); i++) {
 				String pName = paramNames.get(i);
-				if (testCase.inputs().containsKey(pName)) {
-					args[i] = testCase.inputs().get(pName).runtimeValue();
+				TckValue resolved = DmnToolkitTckEngine.resolveInvocableParam(testCase, pName);
+				if (resolved != null) {
+					args[i] = resolved.runtimeValue();
 				} else {
 					missingParam = true;
 				}
@@ -849,7 +858,7 @@ class OfficialTckSuiteTest {
 				if (invocationPlan != null) {
 					String paramName = invocationPlan.parameterNames().get(input.valueSlot());
 					supplied = paramName != null
-							? testCase.inputs().get(paramName)
+							? DmnToolkitTckEngine.resolveInvocableParam(testCase, paramName)
 							: suppliedBySlot.get(input.valueSlot());
 				} else {
 					supplied = suppliedBySlot.get(input.valueSlot());

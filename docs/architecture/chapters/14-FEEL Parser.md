@@ -106,5 +106,5 @@ The module contains:
 <a id="contents-section-7"></a>
 ## 14.7 Conformance & ongoing work
 
-- All **3,437 pinned official OMG DMN TCK CL2/CL3 cases** parse and execute cleanly (`100.00%`), backed by continuous grammar fuzzing (`FeelContinuousFuzzTest` / `feel-fuzz.yml`).
+- All **3,439 pinned official OMG DMN TCK CL2/CL3 cases** parse and execute cleanly (`100.00%`), backed by continuous grammar fuzzing (`FeelContinuousFuzzTest` / `feel-fuzz.yml`).
 - Ongoing focus: richer multi-error recovery inside a single FEEL expression and finer XML-derived source locations.

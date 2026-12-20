@@ -8,11 +8,11 @@ Last reviewed: 2026-12-05
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| 3,437/3,437 (100.00%) pinned official OMG DMN TCK compliance | `done` | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
+| 3,439/3,439 (100.00%) pinned official OMG DMN TCK compliance | `done` | `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
 | DMNIR `v1.0` + legacy `v0` reader & canonical-wire SHA-256 parity | `done` | `canonical.rs`, `wire.rs`, `GV-01`..`GV-06` |
 | Versioned standalone tarball packaging & clean external verification | `done` | `tools/package_rust_generator.py --verify --offline` |
 | `RUST-OPT-01`: Generated Rust runtime & codegen optimization (`R14-02b`) | `done` | Stack-inline `Coeff` (`Value::Number` & `Value::Text`), stack-only `u128` `DECIMAL128` `divide()`/`power()`, zero-alloc `evaluate_into`, borrow-only `bind_cow` + nested `field_borrow`, dead `__ctx` elimination, zero-cost `check_constraints`, zero-alloc `FIRST`/`UNIQUE` tables |
-| `RUST-OPT-02`: Zero-allocation `pub mod typed` (`Dec(i128, i32)` + demand-driven `evaluate_<decision>`) | `done` | **3,437/3,437 (100.00%)** official OMG DMN Rust TCK PASS (`0` failures, `0` build errors) + `62/62` Rust unit/integration tests + `1,000/1,000` parity-gated benchmark: Small **39.88M ops/s (0.025 µs, 13.05× vs JMH Java)**, Medium **144.86M ops/s (0.007 µs, 220.8× vs JMH Java)**, Big OMG Ch. 11 **578.6k ops/s (1.728 µs, 9.39×)** full / **620.9k ops/s (1.611 µs, 10.07× vs JMH Java)** demand-driven `evaluate_routing` |
+| `RUST-OPT-02`: Zero-allocation `pub mod typed` (`Dec(i128, i32)` + demand-driven `evaluate_<decision>`) | `done` | **3,439/3,439 (100.00%)** official OMG DMN Rust TCK PASS (`0` failures, `0` build errors) + `62/62` Rust unit/integration tests + `1,000/1,000` parity-gated benchmark: Small **39.88M ops/s (0.025 µs, 13.05× vs JMH Java)**, Medium **144.86M ops/s (0.007 µs, 220.8× vs JMH Java)**, Big OMG Ch. 11 **578.6k ops/s (1.728 µs, 9.39×)** full / **620.9k ops/s (1.611 µs, 10.07× vs JMH Java)** demand-driven `evaluate_routing` |
 
 ## Runtime performance tuning and optimization opportunities (`RUST-OPT-01`)
 
@@ -41,14 +41,14 @@ Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT
 4. **Compact `i128` decimal fast path:** Represent compact decimals (≤38 digits) inline as `(i128, i32)` inside `Value::Number` (or an internal `Decimal` enum with `Compact(i128, i32)` + `Big(String, i32)` fallback) with zero external crate dependencies, eliminating `String` allocations and reparsing for 99%+ of business arithmetic.
 
 ### Acceptance gates for `RUST-OPT-01`
-- Zero regressions across all **3,437/3,437** official OMG DMN TCK Rust cases (`tools/verify_tck_ratchet.py`).
+- Zero regressions across all **3,439/3,439** official OMG DMN TCK Rust cases (`tools/verify_tck_ratchet.py`).
 - Generated Rust crates remain **100% zero-dependency** (`[dependencies]` empty).
 - Re-run `python tools/benchmark_rust_tiers.py` on the same host and record verified before/after throughput & latency across Small, Medium, and Big tiers in `benchmarks/cross-provider/README.md`.
 
 ## Next planned work
 
 ### `RUST-OPT-02` Target Contract (`done`, 2026-12-05)
-- **Non-negotiable correctness gate:** **100.00% (`3,437 / 3,437`)** official OMG DMN TCK compliance (`dmn-rust-tck-runner`, `0` failures, `0` build errors, `0` skipped cases, zero external crate dependencies) — **PASSED**.
+- **Non-negotiable correctness gate:** **100.00% (`3,439 / 3,439`)** official OMG DMN TCK compliance (`dmn-rust-tck-runner`, `0` failures, `0` build errors, `0` skipped cases, zero external crate dependencies) — **PASSED**.
 - **Performance target:** **~10× faster than forked JMH `toolkit-generated-java` across Small, Medium, AND Big (`OMG Ch. 11`) models** — **ACHIEVED**:
   - Small (`Traffic Violation`): **39,883,890 ops/s (0.025 µs)** — **13.05× faster** than forked JMH Java (`3,055,541 ops/s`)
   - Medium (`abigone`, 21 decisions): **144,858,676 ops/s (0.007 µs)** — **220.82× faster** than forked JMH Java (`655,999 ops/s`)
@@ -60,7 +60,7 @@ Even at `1.3.0`, Standalone Rust is already **2.2×–4.1× faster than jDMN AOT
 - Extract shared FEEL runtime into a pre-compiled `dmn-rust-runtime` library crate to speed up multi-model Rust builds (see [TCK & build-time performance optimization opportunities](index.md#tck-build-time-performance-optimization-opportunities)).
 
 ### `RUST-OPT-03` Next-Gen Performance Roadmap (All 4 Core Levers `done`, 2026-12-05)
-- **Non-negotiable correctness gate:** **100.00% (`3,437 / 3,437`)** official OMG DMN Rust TCK compliance (`0` failures, `0` build errors, `0` external crate dependencies) + exact IEEE-754 `DECIMAL128` 34-digit parity — **PASSED**.
+- **Non-negotiable correctness gate:** **100.00% (`3,439 / 3,439`)** official OMG DMN Rust TCK compliance (`0` failures, `0` build errors, `0` external crate dependencies) + exact IEEE-754 `DECIMAL128` 34-digit parity — **PASSED**.
 - **Delivered Lever #1 (`done`):** Eliminated software 128-bit division (`__udivti3`) in `TYPED_DEC_RUNTIME` using **Möller-Granlund 2-by-1 preinverted integer division** (`div_u128_by_u64_preinv` + `div_u256_by_preinv` + `recip_u64_fast` + native `u64` fast path + **2-iteration 17-digit chunking** + exact trailing-zero strip + branchless `u128_digits` + 2-step `D19`/`D15`/`D11`/`D7`/`D4` `mul_u128_trim34`).
 - **Delivered Lever #2 (`done`):** Same-scale `if a.s == b.s` fast paths in `dec_add_opt`/`dec_sub_opt` + static `i64` decision-table specialization for scale-0 numeric columns (with exact `DECIMAL128` fallback).
   - **Small (`Traffic Violation`, 1 core):** **`61,923,186 ops/s` (`0.016 µs`)** single / **`68,986,546 ops/s` (`0.014 µs`)** batch (**22.58× faster** than forked JMH Java, **1,314.5×** vs Apache KIE `10.2.0`).

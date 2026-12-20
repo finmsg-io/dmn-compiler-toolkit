@@ -1,4 +1,4 @@
-#tckRevision=ce9dbb4fd378cd5e07f38282dd32ad253b22d940
+#tckRevision=83608b156ec261462f55d9826ea11bc44f3d9c7d
 #dmnirSchemaVersion=1.0
 caseKey	artifactPath	exportDiagnostic
 compliance-level-2/0001-input-data-string/0001-input-data-string-test-01.xml#001	compliance-level-2/0001-input-data-string/0001-input-data-string.dmnir	
@@ -1355,6 +1355,8 @@ compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#012
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#013	compliance-level-3/0085-decision-services/0085-decision-services.dmnir	
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#014	compliance-level-3/0085-decision-services/0085-decision-services.dmnir	
 compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#015	compliance-level-3/0085-decision-services/0085-decision-services.dmnir	
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#016	compliance-level-3/0085-decision-services/0085-decision-services.dmnir	
+compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml#017	compliance-level-3/0085-decision-services/0085-decision-services.dmnir	
 compliance-level-3/0086-import/0086-import-test-01.xml#test_001	compliance-level-3/0086-import/0086-import.dmnir	
 compliance-level-3/0086-import/0086-import-test-01.xml#test_002	compliance-level-3/0086-import/0086-import.dmnir	
 compliance-level-3/0087-chapter-11-example/0087-chapter-11-example-test-01.xml#001	compliance-level-3/0087-chapter-11-example/0087-chapter-11-example.dmnir	

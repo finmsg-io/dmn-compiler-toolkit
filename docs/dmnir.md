@@ -24,9 +24,9 @@ The reader validates without executing. `DmnIrRuntimeAdapter` in `dmn-compiler` 
 executes process-local Runtime IR from a verified artifact. `DmnIrScalarProducer` produces
 canonical `DMNIR v1.0` artifacts from supported DMN source models across DMN versions 1.3, 1.5, and 1.6.
 `DmnIrScalarDmnExporter` synthesizes conforming DMN XML (supporting 1.3, 1.5, and 1.6, default 1.6)
-from verified `.dmnir` artifacts (verified across all 172 official TCK artifacts — 3,437/3,437 cases on each version); the generated DMN is a working, semantically equivalent model
+from verified `.dmnir` artifacts (verified across all 172 official TCK artifacts — 3,439/3,439 cases on each version); the generated DMN is a working, semantically equivalent model
 that may be optimized or canonicalized differently from the source.
-Standalone Rust generation (`dmn-generator-rust`) consumes the same `v1.0` and legacy `v0` `.dmnir` artifacts with 3,437/3,437 TCK compliance, bit-for-bit identical canonical-wire SHA-256 digests (`dmn-generator-rust --sha256`), and repeatable standalone release packaging (`tools/package_rust_generator.py`), and `.decision` authoring flows into the same pipeline (see [Authoring DSL](dsl.md)).
+Standalone Rust generation (`dmn-generator-rust`) consumes the same `v1.0` and legacy `v0` `.dmnir` artifacts with 3,439/3,439 TCK compliance, bit-for-bit identical canonical-wire SHA-256 digests (`dmn-generator-rust --sha256`), and repeatable standalone release packaging (`tools/package_rust_generator.py`), and `.decision` authoring flows into the same pipeline (see [Authoring DSL](dsl.md)).
 
 ## Produce an artifact from DMN
 

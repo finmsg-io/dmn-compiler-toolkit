@@ -45,7 +45,12 @@ final class RuntimeExpressionLowerer {
 							"Missing semantic binding for decision expression at " + path + ".");
 				}
 				var binding = bindingOpt.get();
-				LocalSlotAddress remappedSlot = localSlots.get(binding.declarationPath());
+				LocalSlotAddress remappedSlot = !binding.targetNamespace().isBlank()
+						? localSlots.get(binding.targetNamespace() + "#" + binding.symbolId())
+						: null;
+				if (remappedSlot == null) {
+					remappedSlot = localSlots.get(binding.declarationPath());
+				}
 				if (remappedSlot == null) {
 					remappedSlot = localSlots.get(binding.symbolId());
 				}

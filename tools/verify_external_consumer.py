@@ -183,6 +183,112 @@ public final class ExternalConsumerSmokeMain {
     )
 
 
+def generate_kafka_streams_consumer_project(target_dir: Path, version: str) -> None:
+    """Create a standalone Maven consumer depending only on dmn-integration-kafka-streams + kafka-streams 4.1.0."""
+    (target_dir / "src" / "main" / "java" / "com" / "example" / "ksconsumer").mkdir(parents=True, exist_ok=True)
+    pom_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example.external</groupId>
+  <artifactId>dmn-kafka-streams-consumer-smoke</artifactId>
+  <version>1.0.0</version>
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-integration-kafka-streams</artifactId>
+      <version>{version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams</artifactId>
+      <version>4.1.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams-test-utils</artifactId>
+      <version>4.1.0</version>
+    </dependency>
+  </dependencies>
+</project>
+"""
+    (target_dir / "pom.xml").write_text(pom_xml, encoding="utf-8", newline="\n")
+
+    main_java = """package com.example.ksconsumer;
+
+import io.finmsg.dmn.integration.kafkastreams.*;
+import java.math.BigDecimal;
+import java.util.Properties;
+import org.apache.kafka.common.serialization.Serdes;
+import org.apache.kafka.streams.*;
+import org.apache.kafka.streams.kstream.Consumed;
+import org.apache.kafka.streams.kstream.Produced;
+
+public final class KafkaStreamsConsumerSmokeMain {
+  public static void main(String[] args) {
+    DmnKafkaStreamsEvaluator evaluator = DmnKafkaStreamsEvaluator.forFunction(
+        "Fee", "sha256:smoke", "1.6.0",
+        inputs -> ((BigDecimal) inputs.get("Amount")).multiply(new BigDecimal("0.015")));
+    var outcomeSerde = DmnLosslessJsonSerde.outcomeEnvelopeSerde();
+    StreamsBuilder builder = new StreamsBuilder();
+    DmnKafkaStreamsTopology.enrichJson(
+            builder.stream("in", Consumed.with(Serdes.String(), Serdes.String())), evaluator)
+        .to("out", Produced.with(Serdes.String(), outcomeSerde));
+    Properties props = new Properties();
+    props.put(StreamsConfig.APPLICATION_ID_CONFIG, "ext-ks-smoke");
+    props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
+    try (TopologyTestDriver driver = new TopologyTestDriver(builder.build(), props)) {
+      var in = driver.createInputTopic("in", Serdes.String().serializer(), Serdes.String().serializer());
+      var out = driver.createOutputTopic("out", Serdes.String().deserializer(), outcomeSerde.deserializer());
+      in.pipeInput("k1", "{\\"Amount\\": 1000.00}");
+      DmnOutcomeEnvelope env = out.readValue();
+      if (env == null || !env.isOk() || new BigDecimal("15.00000").compareTo((BigDecimal) env.result()) != 0) {
+        throw new IllegalStateException("Unexpected Kafka Streams outcome: " + env);
+      }
+      System.out.println("KAFKA_STREAMS_CONSUMER_OK status=" + env.status() + " result=" + env.result());
+    }
+  }
+}
+"""
+    (target_dir / "src" / "main" / "java" / "com" / "example" / "ksconsumer" / "KafkaStreamsConsumerSmokeMain.java").write_text(
+        main_java, encoding="utf-8", newline="\n"
+    )
+
+
+def verify_kafka_streams_consumer(tmp_root: Path, version: str, mvn_bin: str, offline: bool) -> None:
+    ks_dir = tmp_root / "kafka-streams-consumer"
+    generate_kafka_streams_consumer_project(ks_dir, version)
+    mvn_cmd = [mvn_bin]
+    if offline:
+        mvn_cmd.append("-o")
+    mvn_cmd.extend(["-q", "compile", "dependency:build-classpath", "-Dmdep.outputFile=cp.txt"])
+    comp = subprocess.run(mvn_cmd, cwd=ks_dir, capture_output=True, text=True, check=False)
+    if comp.returncode != 0:
+        raise RuntimeError(f"Kafka Streams external consumer compile failed:\n{comp.stdout}\n{comp.stderr}")
+    cp_text = (ks_dir / "cp.txt").read_text(encoding="utf-8").strip()
+    forbidden = ("dmn-compiler-", "dmn-frontend-xml-", "dmn-frontend-dsl-", "dmn-feel-parser-", "avro-", "chicory-")
+    leaked = [tok for tok in forbidden if tok in cp_text]
+    if leaked:
+        raise RuntimeError(f"dmn-integration-kafka-streams leaked forbidden transitive dependencies: {leaked}")
+    cp_sep = ";" if sys.platform.startswith("win") else ":"
+    classpath = f"{ks_dir / 'target' / 'classes'}{cp_sep}{cp_text}"
+    run = subprocess.run(
+        ["java", "-cp", classpath, "com.example.ksconsumer.KafkaStreamsConsumerSmokeMain"],
+        cwd=ks_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if run.returncode != 0 or "KAFKA_STREAMS_CONSUMER_OK" not in run.stdout:
+        raise RuntimeError(f"Kafka Streams external consumer run failed:\n{run.stdout}\n{run.stderr}")
+    print(run.stdout.strip())
+
+
 def run_cli_smoke(cli_jar: Path, dsl_file: Path) -> dict:
     proc = subprocess.run(
         ["java", "-jar", str(cli_jar), "--format", "json", "test", str(dsl_file)],
@@ -231,6 +337,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"External Maven consumer execution failed:\n{run.stdout}\n{run.stderr}", file=sys.stderr)
             return 1
         print(run.stdout.strip())
+
+        # Verify dmn-integration-kafka-streams external consumer & zero compiler/Avro transitive leakage
+        verify_kafka_streams_consumer(tmp_dir, version, args.mvn, args.offline)
 
         # Also verify shaded CLI JAR if present
         cli_jar = ROOT / "dmn-compiler" / "target" / f"dmn-compiler-{version}-cli.jar"

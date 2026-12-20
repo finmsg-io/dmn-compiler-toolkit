@@ -10,6 +10,7 @@ on:
       - "examples/wasm-browser-playground/**"
       - "docs/assets/wasm/**"
       - "tools/wasm-browser-e2e/**"
+      - "dmn-integration-kafka-streams/**"
   pull_request:
     branches:
       - main
@@ -21,6 +22,7 @@ on:
       - "examples/wasm-browser-playground/**"
       - "docs/assets/wasm/**"
       - "tools/wasm-browser-e2e/**"
+      - "dmn-integration-kafka-streams/**"
 
 permissions:
   contents: read
@@ -85,7 +87,7 @@ jobs:
             tools/wasm-browser-e2e
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -97,3 +99,37 @@ jobs:
 
       - name: Run browser WASM E2E tests
         run: npm test
+
+  linux-rust-ffm-kafka-streams:
+    name: Linux x86_64 Rust cdylib -> JDK 25 Panama FFM -> Kafka Streams 4.x
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Build Rust cdylib (.so) from DMNIR v1.0
+        shell: bash
+        run: |
+          cargo build --manifest-path dmn-generator-rust/Cargo.toml --locked --release --bin dmn-generator-rust
+          mkdir -p target
+          rm -rf target/ffm-ci-crate
+          dmn-generator-rust/target/release/dmn-generator-rust --target cdylib docs/assets/wasm/small-traffic-violation.dmnir target/ffm-ci-crate
+          cargo build --manifest-path target/ffm-ci-crate/Cargo.toml --release
+          ls -lh target/ffm-ci-crate/target/release/libgenerated_dmn.so
+
+      - name: Run JDK 25 Panama FFM inside Kafka Streams 4.x TopologyTestDriver
+        run: |
+          mvn --batch-mode -pl dmn-integration-kafka-streams -am test \
+            -Dtest=DmnPluggableRuntimesTest \
+            -Ddmn.ffm.test.so="$(pwd)/target/ffm-ci-crate/target/release/libgenerated_dmn.so" \
+            -Dsurefire.failIfNoSpecifiedTests=false

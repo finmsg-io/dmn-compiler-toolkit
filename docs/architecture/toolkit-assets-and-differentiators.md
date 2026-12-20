@@ -12,12 +12,12 @@ The default Maven reactor contains **17 modules** and requires **JDK 25 and Mave
 | --- | --- | --- |
 | XML & `.decision` DSL frontends, FEEL parser | Read DMN 1.3/1.5/1.6 XML (`dmn-frontend-xml`) and `.decision` DSL (`dmn-frontend-dsl`) into the semantic model and parse FEEL (`dmn-feel-parser`). | Supported-subset contracts, comment-safe formatter, and parser fuzzing (`FeelContinuousFuzzTest`); see [modules](../modules.md). |
 | Semantic analysis, Optimizer & Runtime IR | Resolve cross-file dependencies, infer types, optimize IR (`dmn-optimizer`), and lower to immutable `RuntimeModel` (`dmn-runtime-ir`). | Shared model/IR contracts; compilation diagnostics remain distinct from execution results. |
-| Portable `DMNIR v1.0` & XML export | Serialize verified portable `.dmnir` Protobuf artifacts (`dmn-ir-protobuf`, `dmn-ir-codec`) with canonical-wire SHA-256 parity and lossless DMN 1.3/1.5/1.6 XML export. | Frozen `v1.0` contract ([ADR-0027](adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)); `10,311 / 10,311` XML round-trip executions. |
-| Java interpreter & Java generator | Evaluate Runtime IR on the JVM (`dmn-runtime`, including optional `evaluateWithTrace`) or emit zero-reflection Java source (`dmn-generator-java`). | `3,437 / 3,437` TCK on interpreter, direct Java, and portable DMNIR Java; [backend matrix](backend-parity-matrix.md). |
-| Apache Spark SQL generator | Generate pure-CTE Spark SQL (`dmn-generator-sparksql`, 0 UDFs) with capability checks and optional fallback. | `3,437 / 3,437` pinned official TCK cases passed natively (`0` fallback) on Spark 4.2.0; broader deployment parity remains bounded. |
-| Apache Flink SQL generator | Generate pure-CTE Flink SQL (`dmn-generator-flinksql`, 0 UDFs) for batch and append-only streaming enrichment. | `3,437 / 3,437` pinned official TCK cases passed natively (`0` fallback) on Flink 2.3.1, gated in `publish-release.yml`. |
-| Standalone Rust, Arrow FFI & WebAssembly | Compile `.dmnir` directly to zero-JVM, zero-crate Rust (`dmn-generator-rust`), `pub mod typed`, Apache Arrow C Data Interface (`arrow_ffi`), and `wasm32` (`--target wasm`). | `3,437 / 3,437` Rust TCK (`evaluate(&BTreeMap)`), `1k`/`10k` typed & Arrow parity gates, mandatory Node.js `wasm_abi` CI & Playwright browser E2E. |
-| gRPC & GraalVM Native Image | Generate generic & strongly-typed Protobuf/gRPC services (`dmn-grpc`) plus native `dmnc`, `dmn-lsp`, and `dmn-grpc-native` binaries. | `3,437 / 3,437` TCK on both generic and typed gRPC; 3-OS native CLI parity CI (`native-cli.yml`). |
+| Portable `DMNIR v1.0` & XML export | Serialize verified portable `.dmnir` Protobuf artifacts (`dmn-ir-protobuf`, `dmn-ir-codec`) with canonical-wire SHA-256 parity and lossless DMN 1.3/1.5/1.6 XML export. | Frozen `v1.0` contract ([ADR-0027](adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)); `10,317 / 10,317` XML round-trip executions. |
+| Java interpreter & Java generator | Evaluate Runtime IR on the JVM (`dmn-runtime`, including optional `evaluateWithTrace`) or emit zero-reflection Java source (`dmn-generator-java`). | `3,439 / 3,439` TCK on interpreter, direct Java, and portable DMNIR Java; [backend matrix](backend-parity-matrix.md). |
+| Apache Spark SQL generator | Generate pure-CTE Spark SQL (`dmn-generator-sparksql`, 0 UDFs) with capability checks and optional fallback. | `3,439 / 3,439` pinned official TCK cases passed natively (`0` fallback) on Spark 4.2.0; broader deployment parity remains bounded. |
+| Apache Flink SQL generator | Generate pure-CTE Flink SQL (`dmn-generator-flinksql`, 0 UDFs) for batch and append-only streaming enrichment. | `3,439 / 3,439` pinned official TCK cases passed natively (`0` fallback) on Flink 2.3.1, gated in `publish-release.yml`. |
+| Standalone Rust, Arrow FFI & WebAssembly | Compile `.dmnir` directly to zero-JVM, zero-crate Rust (`dmn-generator-rust`), `pub mod typed`, Apache Arrow C Data Interface (`arrow_ffi`), and `wasm32` (`--target wasm`). | `3,439 / 3,439` Rust TCK (`evaluate(&BTreeMap)`), `1k`/`10k` typed & Arrow parity gates, mandatory Node.js `wasm_abi` CI & Playwright browser E2E. |
+| gRPC & GraalVM Native Image | Generate generic & strongly-typed Protobuf/gRPC services (`dmn-grpc`) plus native `dmnc`, `dmn-lsp`, and `dmn-grpc-native` binaries. | `3,439 / 3,439` TCK on both generic and typed gRPC; 3-OS native CLI parity CI (`native-cli.yml`). |
 | LSP, VS Code Extension & Bounded MCP Server | Provide IDE authoring (`dmn-lsp`, `editors/vscode`), scenario synthesis (`dmnc synthesize`), bounded policy replay diff (`dmnc diff`, `dmn_diff_policy`), and a workspace-sandboxed 12-tool MCP server with DMN Workbench (`editors/mcp-app`). | `DmnLspServerTest`, `DmnMcpServerTest`, live stdio harness (`tools/test_mcp_stdio.mjs`), and VSIX packaging gate in CI/release. |
 | TCK, benchmarks & smoke tests | Record conformance outcomes (`dmn-tck-runner`), run cross-provider benchmarks (`dmn-benchmarks`), and verify consumer isolation (`dmn-smoke-test`). | Correctness and performance require separate measurements; see [TCK conformance](../tck-conformance.md) and [Performance & Benchmarks](../guides/performance-and-benchmarks.md). |
 
@@ -43,11 +43,11 @@ generation alone does not establish those deployment properties.
 ## Verified conformance
 
 All 8 execution backends — including optimized generated Spark SQL and Apache Flink SQL (`0` fallback) —
-executed **3,437 / 3,437 pinned official TCK cases (100.00%)** and matched expected
-results on pinned revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`.
+executed **3,439 / 3,439 pinned official TCK cases (100.00%)** and matched expected
+results on pinned revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`.
 
 The [public conformance record](../tck-conformance.md) gives the pinned suite,
-configuration, retained per-case ledger, and offline reproduction commands across all 8 execution backends (`27,496 / 27,496` outcomes).
+configuration, retained per-case ledger, and offline reproduction commands across all 8 execution backends (`27,512 / 27,512` outcomes).
 
 ## Performance claims
 

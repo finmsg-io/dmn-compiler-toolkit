@@ -144,18 +144,19 @@ class TckRustAuditExporterTest {
 			String invName = tc.invocableName().get();
 			sb.append(
 					"let named_inputs: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::from([");
-			for (Map.Entry<String, TckValue> in : tc.inputs().entrySet()) {
-				sb.append('(').append(rustString(in.getKey())).append(".to_string(), ")
-						.append(renderValue(in.getValue().runtimeValue())).append("),");
+			for (TckTestCase.NamespacedInput ni : tc.namespacedInputs()) {
+				String keyName = ni.namespace().isPresent() ? ni.namespace().get() + "#" + ni.name() : ni.name();
+				sb.append('(').append(rustString(keyName)).append(".to_string(), ")
+						.append(renderValue(ni.value().runtimeValue())).append("),");
 			}
 			sb.append("]); ");
 			sb.append(
 					"let mut inputs: std::collections::BTreeMap<(&str, &str), Value> = std::collections::BTreeMap::new(); ");
-			for (Map.Entry<String, TckValue> in : tc.inputs().entrySet()) {
-				String[] key = resolveInputKey(artifact, rootModel, in.getKey(), tc.inputNamespaces().get(in.getKey()));
+			for (TckTestCase.NamespacedInput ni : tc.namespacedInputs()) {
+				String[] key = resolveInputKey(artifact, rootModel, ni.name(), ni.namespace().orElse(null));
 				if (key != null) {
 					sb.append("inputs.insert((").append(rustString(key[0])).append(", ").append(rustString(key[1]))
-							.append("), ").append(renderValue(in.getValue().runtimeValue())).append("); ");
+							.append("), ").append(renderValue(ni.value().runtimeValue())).append("); ");
 				}
 			}
 			sb.append("match std::panic::catch_unwind(|| evaluate_invocable(").append(rustString(invName))

@@ -1,6 +1,6 @@
 # Backend Capability and Parity Matrix
 
-Status: implementation-aligned reference. Reviewed: 2026-12-10 (pinned TCK `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, 3,437 cases).
+Status: implementation-aligned reference. Reviewed: 2026-12-10 (pinned TCK `83608b156ec261462f55d9826ea11bc44f3d9c7d`, 3,439 cases).
 This page describes representations, verified behavior and capability boundaries;
 it does not turn aggregate TCK results into guarantees for every possible model.
 
@@ -10,10 +10,11 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 | --- | --- | --- |
 | Interpreter (`dmn-runtime`) | JVM Runtime IR evaluation with lexical frames | Model-defined Java descriptors use the explicit, default-deny `ExternalJavaPolicy`. |
 | Java generator (`dmn-generator-java`) | Direct or portable DMNIR Java source compiled to a JVM engine | Comparator calls use generated `FeelCallable` or the two-argument BKM adapter. External Java calls retain the runtime policy boundary. |
-| Standalone Rust & WebAssembly generator (`dmn-generator-rust`) | Native Rust crate (`pub mod typed`, `pub mod arrow_ffi`) or `wasm32-unknown-unknown` `.wasm` (`--target wasm`, `pub mod wasm_abi`) generated from `.dmnir` | Zero JVM dependency, zero external Cargo crates, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. Dynamic `evaluate(&BTreeMap)` API is verified on all `3,437` TCK cases; `typed`, `arrow_ffi`, and `wasm_abi` carry dedicated parity tests (`tests/wasm_abi.rs` across strings, nulls, decimals, nested records, and lists + Playwright Chromium E2E) rather than a full 3,437-case JSON-ABI sweep. |
+| Standalone Rust & WebAssembly generator (`dmn-generator-rust`) | Native Rust crate (`pub mod typed`, `pub mod arrow_ffi`) or `wasm32-unknown-unknown` `.wasm` (`--target wasm`, `pub mod wasm_abi`) generated from `.dmnir` | Zero JVM dependency, zero external Cargo crates, zero DMN XML or FEEL parsing at runtime; deterministic decimal/temporal runtime. Dynamic `evaluate(&BTreeMap)` API is verified on all `3,439` TCK cases; `typed`, `arrow_ffi`, and `wasm_abi` carry dedicated parity tests (`tests/wasm_abi.rs` across strings, nulls, decimals, nested records, and lists + Playwright Chromium E2E) rather than a full 3,439-case JSON-ABI sweep. |
 | Generic & Typed gRPC (`dmn-grpc`) | Generated Java engines served over real Netty HTTP/2 Protobuf RPCs (plus optional GraalVM Native Image sidecar) | Generic `Evaluate` API and model-specific typed Protobuf/gRPC services share the generated Java engine and policy boundary. |
 | Spark generator (`dmn-generator-sparksql`) | Native CTE queries with optional decision-level JVM fallback | Routing is chosen before execution. Native temporal SQL uses Spark `try_reflect` with generator-selected JDK factories; permitted model-selected literal Java calls have a separate policy check. |
-| Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,437 / 3,437` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
+| Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,439 / 3,439` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
+| Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`) | In-process `FixedKeyProcessor` topology integration (`DmnKafkaStreamsTopology`, `DmnKafkaStreamsEvaluator`) executing `DmnRuntime` (with optional `evaluateWithTrace`) or Generated Java (`forFunction`) | Verified on `3,439 / 3,439` official TCK cases (`-Ptck,tck-kafka`, gated in `publish-release.yml`), 16-thread concurrency, and Testcontainers KRaft broker IT. Ships built-in Lossless JSON, Protobuf, and Avro (`logicalType: decimal`) codecs (`kafka-streams` and `avro` `provided`; zero `dmn-compiler` compile deps) with `dmn.outcome/1` envelopes, headers, and `DmnTombstonePolicy`. |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).
@@ -63,18 +64,19 @@ generated-Java parity/comparator regressions.
 
 ## Conformance evidence
 
-The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 cases**):
+The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 cases**):
 
-- **All 8 backends pass 3,437 / 3,437 (100.00%)** (`27,496 / 27,496` total executions, `0` failures, `0` errors):
-  - Standalone Rust (`dmnir -> rust`, dynamic API): **3,437 / 3,437 (100.00%)**
-  - Portable DMNIR Java (`dmnir -> java`): **3,437 / 3,437 (100.00%)** (`73.31 s`)
-  - Java Interpreter (`optimized-interpreter`): **3,437 / 3,437 (100.00%)** (`28.57 s`)
-  - Direct Generated Java (`optimized-generated-java`): **3,437 / 3,437 (100.00%)** (`67.25 s`)
-  - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `370.0 s`)
-  - Optimized Apache Flink SQL (`optimized-generated-flinksql-hybrid`): **3,437 / 3,437 native (100.00%)** (**0 fallback**, gated in `publish-release.yml`)
-  - Generic gRPC (`optimized-generated-grpc`): **3,437 / 3,437 (100.00%)** (`3,437` RPCs, `101.2 s`)
-  - Typed gRPC (`optimized-generated-typed-grpc`): **3,437 / 3,437 (100.00%)** (`3,540` RPCs, `0` unsupported, `905.6 s`)
-- [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` (`3,437` cases), Spark `4.2.0` and JDK `25`.
+- **All 8 backends pass 3,439 / 3,439 (100.00%)** (`27,512 / 27,512` total executions, `0` failures, `0` errors):
+  - Standalone Rust (`dmnir -> rust`, dynamic API): **3,439 / 3,439 (100.00%)**
+  - Portable DMNIR Java (`dmnir -> java`): **3,439 / 3,439 (100.00%)** (`73.31 s`)
+  - Java Interpreter (`optimized-interpreter`): **3,439 / 3,439 (100.00%)** (`28.57 s`)
+  - Direct Generated Java (`optimized-generated-java`): **3,439 / 3,439 (100.00%)** (`67.25 s`)
+  - Optimized Spark SQL (`optimized-generated-sparksql-hybrid`): **3,439 / 3,439 native (100.00%)** (**0 fallback**, `0` compilation blocks, `0` unknown routes, `370.0 s`)
+  - Optimized Apache Flink SQL (`optimized-generated-flinksql-hybrid`): **3,439 / 3,439 native (100.00%)** (**0 fallback**, gated in `publish-release.yml`)
+  - Generic gRPC (`optimized-generated-grpc`): **3,439 / 3,439 (100.00%)** (`3,439` RPCs, `101.2 s`)
+  - Typed gRPC (`optimized-generated-typed-grpc`): **3,439 / 3,439 (100.00%)** (`3,542` RPCs, `0` unsupported, `905.6 s`)
+  - Apache Kafka Streams `4.x` (`-Ptck,tck-kafka` / `KafkaStreamsTckExecutionTest`): **3,439 / 3,439 (100.00%)** (`20.15 s`, lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml`)
+- [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` (`3,439` cases), Spark `4.2.0` and JDK `25`.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,
 Photon, streaming deployments, arbitrary model combinations and performance need

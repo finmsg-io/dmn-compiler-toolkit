@@ -95,8 +95,7 @@ public final class RuntimeIrLowerer {
 					}
 					case DECISION_SERVICE -> {
 						DecisionService ds = element.getDecisionService();
-						RuntimeFunctionDefinition function = lowerDecisionServiceFunction(ds, model,
-								analysis.bindings(), modelSlots, itemTypes);
+						RuntimeFunctionDefinition function = lowerDecisionServiceFunction(ds, view, index);
 						bkms.add(new RuntimeBkm(runtimeId, runtimeId,
 								RuntimeTypeLowerer.lower(ds.getVariable().getType(), itemTypes), List.of(),
 								RuntimeFunctionKind.FEEL, Optional.of(function)));
@@ -111,9 +110,11 @@ public final class RuntimeIrLowerer {
 		return new RuntimeModel(inputs, decisions, bkms, order, index.valueCount());
 	}
 
-	private static RuntimeFunctionDefinition lowerDecisionServiceFunction(DecisionService ds, Definitions model,
-			List<io.finmsg.dmn.semantic.analysis.DmnSymbolBinding> bindings, Map<String, Integer> slots,
-			Map<String, ItemDefinition> itemTypes) {
+	private static RuntimeFunctionDefinition lowerDecisionServiceFunction(DecisionService ds,
+			RuntimeModelIndex.ModelView ownerView, RuntimeModelIndex index) {
+		Definitions model = ownerView.analysis().model();
+		String ownerNs = model.getNamespace();
+		Map<String, ItemDefinition> itemTypes = ownerView.itemTypes();
 		String path = "definitions/decisionService[" + ds.getNode().getName() + "]";
 		Map<String, LocalSlotAddress> localSlots = new HashMap<>();
 		int[] nextLocalSlot = {0};
@@ -121,56 +122,65 @@ public final class RuntimeIrLowerer {
 		List<String> inputHrefs = new ArrayList<>();
 		ds.getInputDataList().forEach(id -> inputHrefs.add(id.getHref()));
 		ds.getInputDecisionsList().forEach(id -> inputHrefs.add(id.getHref()));
-		for (int index = 0; index < inputHrefs.size(); index++) {
-			String href = inputHrefs.get(index);
-			String targetId = href.startsWith("#") ? href.substring(1) : href;
-			String paramName = targetId;
+		for (int indexPos = 0; indexPos < inputHrefs.size(); indexPos++) {
+			String href = inputHrefs.get(indexPos);
+			ResolvedDrg target = resolveDrgHref(href, ownerView, index);
+			String targetNs = target != null
+					? target.view().analysis().model().getNamespace()
+					: hrefNamespace(href, ownerNs);
+			String targetId = hrefId(href);
+			String localName = targetId;
 			TypeReference paramType = TypeReference.getDefaultInstance();
-			for (DrgElement el : model.getDrgElementsList()) {
-				if (el.hasInputData() && el.getInputData().getNode().getId().equals(targetId)) {
-					paramName = el.getInputData().getNode().getName();
-					paramType = el.getInputData().getVariable().getType();
-				} else if (el.hasDecision() && el.getDecision().getNode().getId().equals(targetId)) {
-					paramName = el.getDecision().getNode().getName();
-					paramType = el.getDecision().getVariable().getType();
+			Map<String, ItemDefinition> targetItemTypes = target != null ? target.view().itemTypes() : itemTypes;
+			if (target != null) {
+				if (target.element().hasInputData()) {
+					localName = target.element().getInputData().getNode().getName();
+					paramType = target.element().getInputData().getVariable().getType();
+				} else if (target.element().hasDecision()) {
+					localName = target.element().getDecision().getNode().getName();
+					paramType = target.element().getDecision().getVariable().getType();
 				}
 			}
+			boolean isLocal = target == null || target.view() == ownerView;
+			String paramName = isLocal ? localName : targetNs + "#" + localName;
 			int localSlot = nextLocalSlot[0]++;
-			localSlots.put(path + "/parameter[" + index + "]", new LocalSlotAddress(0, localSlot));
-			localSlots.put("definitions/inputData[" + paramName + "]", new LocalSlotAddress(0, localSlot));
-			localSlots.put("definitions/decision[" + paramName + "]", new LocalSlotAddress(0, localSlot));
-			localSlots.put(paramName, new LocalSlotAddress(0, localSlot));
-			localSlots.put(targetId, new LocalSlotAddress(0, localSlot));
-			parameters.add(
-					new RuntimeFunctionParameter(paramName, localSlot, RuntimeTypeLowerer.lower(paramType, itemTypes)));
+			LocalSlotAddress addr = new LocalSlotAddress(0, localSlot);
+			localSlots.put(path + "/parameter[" + indexPos + "]", addr);
+			localSlots.put(targetNs + "#" + targetId, addr);
+			if (isLocal) {
+				localSlots.put("definitions/inputData[" + localName + "]", addr);
+				localSlots.put("definitions/decision[" + localName + "]", addr);
+				localSlots.put(localName, addr);
+				localSlots.put(targetId, addr);
+			}
+			parameters.add(new RuntimeFunctionParameter(paramName, localSlot,
+					RuntimeTypeLowerer.lower(paramType, targetItemTypes)));
 		}
 		RuntimeExpression body = null;
 		if (ds.getOutputDecisionsCount() == 1) {
-			String outputHref = ds.getOutputDecisions(0).getHref();
-			String outputId = outputHref.startsWith("#") ? outputHref.substring(1) : outputHref;
-			for (DrgElement el : model.getDrgElementsList()) {
-				if (el.hasDecision() && el.getDecision().getNode().getId().equals(outputId)) {
-					Optional<RuntimeExpression> expr = lowerDecisionExpression(el.getDecision(), bindings, slots,
-							itemTypes, localSlots, nextLocalSlot);
-					if (expr.isPresent()) {
-						body = expr.get();
-					}
+			ResolvedDrg out = resolveDrgHref(ds.getOutputDecisions(0).getHref(), ownerView, index);
+			if (out != null && out.element().hasDecision()) {
+				Optional<RuntimeExpression> expr = lowerDecisionExpression(out.element().getDecision(),
+						out.view().analysis().bindings(), out.view().valueSlots(), out.view().itemTypes(), localSlots,
+						nextLocalSlot);
+				if (expr.isPresent()) {
+					body = expr.get();
 				}
 			}
 		} else if (ds.getOutputDecisionsCount() > 1) {
 			List<RuntimeContextEntry> entries = new ArrayList<>();
 			for (ElementReference outRef : ds.getOutputDecisionsList()) {
-				String outputHref = outRef.getHref();
-				String outputId = outputHref.startsWith("#") ? outputHref.substring(1) : outputHref;
-				for (DrgElement el : model.getDrgElementsList()) {
-					if (el.hasDecision() && el.getDecision().getNode().getId().equals(outputId)) {
-						Optional<RuntimeExpression> expr = lowerDecisionExpression(el.getDecision(), bindings, slots,
-								itemTypes, localSlots, nextLocalSlot);
-						expr.ifPresent(e -> {
-							int entrySlot = nextLocalSlot[0]++;
-							entries.add(new RuntimeContextEntry(el.getDecision().getNode().getName(), entrySlot, e));
-						});
-					}
+				ResolvedDrg out = resolveDrgHref(outRef.getHref(), ownerView, index);
+				if (out != null && out.element().hasDecision()) {
+					Optional<RuntimeExpression> expr = lowerDecisionExpression(out.element().getDecision(),
+							out.view().analysis().bindings(), out.view().valueSlots(), out.view().itemTypes(),
+							localSlots, nextLocalSlot);
+					String entryName = qualifiedOutputName(out.element().getDecision().getNode().getName(),
+							out.view().analysis().model().getNamespace(), model);
+					expr.ifPresent(e -> {
+						int entrySlot = nextLocalSlot[0]++;
+						entries.add(new RuntimeContextEntry(entryName, entrySlot, e));
+					});
 				}
 			}
 			RuntimeType dsType = RuntimeTypeLowerer.lower(ds.getVariable().getType(), itemTypes);
@@ -181,6 +191,56 @@ public final class RuntimeIrLowerer {
 		}
 		RuntimeType type = RuntimeTypeLowerer.lower(ds.getVariable().getType(), itemTypes);
 		return new RuntimeFunctionDefinition(parameters, Optional.ofNullable(body), false, nextLocalSlot[0], type);
+	}
+
+	private record ResolvedDrg(RuntimeModelIndex.ModelView view, DrgElement element) {
+	}
+
+	private static String hrefNamespace(String href, String defaultNs) {
+		int hash = href.lastIndexOf('#');
+		return hash > 0 ? href.substring(0, hash) : defaultNs;
+	}
+
+	private static String hrefId(String href) {
+		int hash = href.lastIndexOf('#');
+		return hash >= 0 ? href.substring(hash + 1) : href;
+	}
+
+	private static ResolvedDrg resolveDrgHref(String href, RuntimeModelIndex.ModelView ownerView,
+			RuntimeModelIndex index) {
+		String targetNs = hrefNamespace(href, ownerView.analysis().model().getNamespace());
+		String targetId = hrefId(href);
+		for (RuntimeModelIndex.ModelView v : index.models()) {
+			if (!v.analysis().model().getNamespace().equals(targetNs)) {
+				continue;
+			}
+			for (DrgElement el : v.analysis().model().getDrgElementsList()) {
+				String id = switch (el.getElementCase()) {
+					case INPUT_DATA -> el.getInputData().getNode().getId();
+					case DECISION -> el.getDecision().getNode().getId();
+					case BUSINESS_KNOWLEDGE_MODEL -> el.getBusinessKnowledgeModel().getNode().getId();
+					case DECISION_SERVICE -> el.getDecisionService().getNode().getId();
+					default -> "";
+				};
+				if (targetId.equals(id)) {
+					return new ResolvedDrg(v, el);
+				}
+			}
+		}
+		return null;
+	}
+
+	private static String qualifiedOutputName(String localName, String targetNs, Definitions ownerModel) {
+		if (ownerModel.getNamespace().equals(targetNs)) {
+			return localName;
+		}
+		for (Import imp : ownerModel.getImportsList()) {
+			if (targetNs.equals(imp.getNamespace())) {
+				String alias = imp.getName();
+				return alias == null || alias.isBlank() ? localName : alias + "." + localName;
+			}
+		}
+		return localName;
 	}
 
 	private static RuntimeFunctionDefinition lowerBkmFunction(BusinessKnowledgeModel bkm,

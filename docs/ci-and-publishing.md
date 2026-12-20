@@ -51,11 +51,12 @@ Renames are expanded to deletion/addition so moving a product file into docs can
 hide its removal. Newer commits cancel obsolete runs on the same ref.
 
 A product CI run builds the reactor once instead of four times. All configured
-backends under `-Dtck.backend=all` execute all 3,437 official cases; filters and
+backends under `-Dtck.backend=all` execute all 3,439 official cases; filters and
 compilation rejection are not accepted as passes. Apache Flink SQL (`-Ptck-flink`)
-is additionally gated in `publish-release.yml`, and standalone Rust / WebAssembly
-(`dmn-generator-rust`) is verified in `.github/workflows/rust-ci.yml`. Release
-verification similarly combines packaging and TCK checks into one clean build.
+and Apache Kafka Streams `4.x` (`-Ptck,tck-kafka`) are additionally gated in
+`publish-release.yml`, and standalone Rust / WebAssembly (`dmn-generator-rust`) is
+verified in `.github/workflows/rust-ci.yml`. Release verification similarly combines
+packaging and TCK checks into one clean build.
 Signing/publication remains a separate protected job rebuilding the verified tag.
 
 Apply or check formatting locally with `tools/format.ps1` and `tools/check-format.ps1`, or their
@@ -89,8 +90,9 @@ use checksum-verified Maven 3.9.12 rather than the hosted runner default. Before
 2. validates strict SemVer, reactor-wide POM agreement, non-snapshot version, and `main` ancestry;
 3. builds documentation strictly;
 4. runs one clean Maven verification with formatting, release and TCK profiles
-   (`-Dtck.backend=all -Dtck.requireFull=true` plus the explicit Apache Flink SQL
-   gate `-Ptck-flink -Dtck.requireFull=true`);
+   (`-Dtck.backend=all -Dtck.requireFull=true`, plus the explicit Apache Flink SQL
+   gate `-Ptck-flink -Dtck.requireFull=true` and Apache Kafka Streams `4.x` gate
+   `-Ptck,tck-kafka`);
 5. retains full expected-result and routing checks in that same reactor execution;
 6. verifies non-empty source and Javadoc JARs for every default-reactor JAR module;
 7. proves the tagged checkout remains clean;

@@ -18,6 +18,7 @@
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-generator-flinksql](#dmn-generator-flinksql)
 - [dmn-grpc](#contents-section-11)
+- [dmn-integration-kafka-streams](#dmn-integration-kafka-streams)
 - [dmn-lsp](#dmn-lsp)
 - [dmn-smoke-test](#contents-section-12)
 - [Opt-in: dmn-tck & dmn-tck-runner](#contents-section-13)
@@ -55,7 +56,7 @@ model.proto
 
 Owns the frozen portable **`DMNIR v1.0`** Protobuf schema (with retained legacy `v0` `0.0`–`0.11` read compatibility) and generated Java bindings. Its only production dependency is `protobuf-java`; it does not depend on semantic protobuf, XML, FEEL parsing, semantic analysis, or Runtime IR.
 
-Covers full DMN 1.3/1.5/1.6 models across all 3,437 pinned official TCK cases: scalar and exact `DECIMAL128` literals, named acyclic records, boxed contexts, Gregorian dates/temporals/durations, typed decision tables, field constraints, collections, filters, built-in calls, named FEEL BKMs, inline closures, and bundled imports. See [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md).
+Covers full DMN 1.3/1.5/1.6 models across all 3,439 pinned official TCK cases: scalar and exact `DECIMAL128` literals, named acyclic records, boxed contexts, Gregorian dates/temporals/durations, typed decision tables, field constraints, collections, filters, built-in calls, named FEEL BKMs, inline closures, and bundled imports. See [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md).
 
 <a id="portable-dmnir-codec"></a>
 ## `dmn-ir-codec`
@@ -169,7 +170,7 @@ Owns public compiler orchestration (`DmnCompiler`), resolver-independent source-
 Also provides the portable `DMNIR v1.0` compiler bridge:
 - `DmnIrScalarProducer` emits verified `.dmnir` artifacts with stable identities, canonical SHA-256 digests, and bundled imports.
 - `DmnIrRuntimeAdapter` adapts verified `.dmnir` artifacts directly to Runtime IR without re-parsing DMN XML or FEEL.
-- `DmnIrScalarDmnExporter` synthesizes conforming DMN 1.3, 1.5, or 1.6 XML bundles solely from `.dmnir` artifacts (`10,311 / 10,311` TCK round-trip parity).
+- `DmnIrScalarDmnExporter` synthesizes conforming DMN 1.3, 1.5, or 1.6 XML bundles solely from `.dmnir` artifacts (`10,317 / 10,317` TCK round-trip parity).
 
 See the [DMNIR guide](dmnir.md), [User Manual](guides/user-manual.md), and [GraalVM Native Image & `dmnc` CLI Guide](guides/graalvm-native-guide.md).
 
@@ -199,13 +200,19 @@ Provides pure native Spark / Databricks SQL query generation directly from Runti
 <a id="dmn-generator-flinksql"></a>
 ## `dmn-generator-flinksql`
 
-Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR (`DmnFlinkSqlGenerator`) for bounded batch and append-only streaming message enrichment (`SchemaDdl.sql`, `AllDecisions.sql`, `EnrichmentJob.sql`), with optional lossless hybrid fallback (`FlinkSqlDecisionFunction` / `FlinkSqlModelFunction`). Verified at **`3,437 / 3,437` (`100.00%`)** pinned official OMG DMN TCK compliance (**`NATIVE 3,437 / 100.00%`** | **`FALLBACK 0 / 0.00%`**, zero UDFs, `219.9 s`).
+Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR (`DmnFlinkSqlGenerator`) for bounded batch and append-only streaming message enrichment (`SchemaDdl.sql`, `AllDecisions.sql`, `EnrichmentJob.sql`), with optional lossless hybrid fallback (`FlinkSqlDecisionFunction` / `FlinkSqlModelFunction`). Verified at **`3,439 / 3,439` (`100.00%`)** pinned official OMG DMN TCK compliance (**`NATIVE 3,439 / 100.00%`** | **`FALLBACK 0 / 0.00%`**, zero UDFs, `219.9 s`).
 
 
 <a id="contents-section-11"></a>
 ## `dmn-grpc`
 
-Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`), and a standalone/GraalVM Native Image gRPC sidecar (`dmn-grpc-*-sidecar.jar` / `dmn-grpc-native`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead; verified at `3,437 / 3,437` TCK on both generic and typed gRPC.
+Provides transport-neutral gRPC service contract definitions (`evaluation.proto`), Java gRPC service adapter generators (`DmnGrpcGenerator`), strongly-typed protobuf schema generators (`TypedProtoSchemaGenerator`), bidirectional Proto-to-Java value converters (`DmnGrpcValueConverter`), and a standalone/GraalVM Native Image gRPC sidecar (`dmn-grpc-*-sidecar.jar` / `dmn-grpc-native`) backed by compiled Java decision engines (`dmn-generator-java`). Built using pure `grpc-java` without framework overhead; verified at `3,439 / 3,439` TCK on both generic and typed gRPC.
+
+
+<a id="dmn-integration-kafka-streams"></a>
+## `dmn-integration-kafka-streams`
+
+Provides deterministic, in-process **Apache Kafka Streams `4.x`** integration (`DmnKafkaStreamsEvaluator`, `DmnFixedKeyProcessorSupplier`, `DmnLosslessJsonSerde`, `DmnRecordCodec`, `DmnOutcomeEnvelope`, `DmnOutcomeHeaders`, and `DmnTombstonePolicy`) without pulling Kafka dependencies into `dmn-runtime` or compiler modules into streaming runtimes. Preserves exact `BigDecimal` precision and `$dmnType` temporals, honors Kafka tombstone policies (`PASS_THROUGH_TOMBSTONE` by default), distinguishes FEEL `null` results from tombstones, and routes malformed payloads or domain errors into typed `dmn.outcome/1` envelopes with Kafka headers for zero-deserialization DLQ routing. See [ADR-0022](architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md).
 
 
 <a id="dmn-lsp"></a>
@@ -227,7 +234,7 @@ Provides downstream consumer integration smoke tests validating packaged artifac
 ## Opt-in: `dmn-tck` & `dmn-tck-runner`
 
 - **`dmn-tck`**: Pre-compiled `DMNIR v1.0` archive (`172` deduplicated `.dmnir` artifacts) backing portable DMNIR Java and standalone Rust TCK verification.
-- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 CL2/CL3 cases**) and verifies all **8 execution backends** (`27,496 / 27,496` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,311 / 10,311`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
+- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) and verifies all **8 execution backends** (`27,512 / 27,512` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,317 / 10,317`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
 
 
 <a id="contents-section-14"></a>
@@ -247,7 +254,7 @@ Provides structured multi-file DMN model directory suites (`loan-approval`, `ord
 
 Standalone Rust 2024 crate consuming portable `.dmnir` Protobuf artifacts (`v1.0` + legacy `v0`) with zero JVM runtime dependency and zero external crates in generated code:
 
-- **Native Rust (`evaluate(&BTreeMap)`):** Verified at **3,437 / 3,437 (100.00%)** pinned official TCK cases with bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity and offline tarball packaging (`tools/package_rust_generator.py`).
+- **Native Rust (`evaluate(&BTreeMap)`):** Verified at **3,439 / 3,439 (100.00%)** pinned official TCK cases with bit-for-bit Java ↔ Rust canonical-wire SHA-256 parity and offline tarball packaging (`tools/package_rust_generator.py`).
 - **Typed & Arrow FFI (`pub mod typed`, `pub mod arrow_ffi`):** Stack-inline `DECIMAL128`, `evaluate_batch`, and zero-copy Apache Arrow C Data Interface FFI.
 - **WebAssembly (`--target wasm` / `wasm32-unknown-unknown`):** Standalone zero-dependency `.wasm` binaries (`pub mod wasm_abi`), `dmn_schema.json`, and `dmn_wasm_host.mjs` powering the [Live WASM Playground](playground.md).
 

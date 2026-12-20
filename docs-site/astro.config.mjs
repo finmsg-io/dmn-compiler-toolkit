@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'DMN Compiler Toolkit',
-      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL & gRPC.',
+      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams & gRPC.',
       logo: {
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
@@ -207,28 +207,39 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'index' },
             { label: 'Getting Started', slug: 'getting-started' },
-            { label: 'Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
-            { label: 'TCK Conformance', slug: 'tck-conformance' },
             { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
             { label: 'Live WASM Playground', slug: 'playground' },
+            { label: 'TCK Conformance', slug: 'tck-conformance' },
             { label: 'Compatibility Matrix', slug: 'architecture/backend-parity-matrix' },
             { label: 'Capability Maturity', slug: 'capabilities' },
           ],
         },
         {
-          label: 'Modelers & Analysts',
+          label: 'Business & Engineering Leadership',
           items: [
-            { label: 'DMN Modeler & Analyst Guide', slug: 'guides/modeler-guide' },
-            { label: 'Authoring DSL (.decision)', slug: 'dsl' },
-            { label: 'User Manual', slug: 'guides/user-manual' },
-            { label: 'VS Code Plugin Tutorial', slug: 'guides/vscode-plugin-tutorial' },
-            { label: 'Decision Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
+            { label: 'Business & IT Sponsors', slug: 'guides/business-value-and-sponsors' },
+            { label: 'Engineering Managers', slug: 'guides/engineering-manager-guide' },
           ],
         },
         {
-          label: 'Java & JVM Developers',
+          label: 'User Guides',
           items: [
+            { label: 'User Manual', slug: 'guides/user-manual' },
+            { label: 'Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
+            { label: 'DMN Modeler & Analyst Guide', slug: 'guides/modeler-guide' },
+            { label: 'VS Code Plugin Tutorial', slug: 'guides/vscode-plugin-tutorial' },
             { label: 'Java Developer Guide', slug: 'guides/developer-guide' },
+            { label: 'Apache Kafka Streams Guide', slug: 'guides/kafka-streams-developer-guide' },
+            { label: 'Apache Spark SQL Guide', slug: 'guides/spark-sql-developer-guide' },
+            { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
+            { label: 'Standalone Rust Guide', slug: 'guides/rust-generator-guide' },
+            { label: 'WebAssembly Browser Tutorial', slug: 'guides/wasm-browser-tutorial' },
+          ],
+        },
+        {
+          label: 'Authoring, CLI & AI Tools',
+          items: [
+            { label: 'Authoring DSL (.decision)', slug: 'dsl' },
             { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
             { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
             { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },
@@ -237,18 +248,10 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Systems & Edge (Rust / WASM)',
+          label: 'Systems, Data & Streaming Reference',
           items: [
-            { label: 'Standalone Rust Generator', slug: 'guides/rust-generator-guide' },
             { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
             { label: 'WebAssembly (wasm32)', slug: 'guides/webassembly-guide' },
-            { label: 'WebAssembly Browser Tutorial', slug: 'guides/wasm-browser-tutorial' },
-          ],
-        },
-        {
-          label: 'Data & Streaming (Spark / Flink)',
-          items: [
-            { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
             { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
           ],
         },

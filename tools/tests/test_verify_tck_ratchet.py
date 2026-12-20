@@ -11,7 +11,7 @@ import verify_tck_ratchet as ratchet
 
 def _sample_accounting(backend: str = "optimized-generated-sparksql-hybrid", diagnostic: str = "NATIVE") -> dict:
     return {
-        "revision": "ce9dbb4fd378cd5e07f38282dd32ad253b22d940",
+        "revision": "83608b156ec261462f55d9826ea11bc44f3d9c7d",
         "backends": [backend],
         "inventory": {"directories": 2, "testXmlFiles": 2, "dmnFiles": 2, "decodedCases": 2},
         "statusCounts": {"PASSED": 2, "FAILED": 0},

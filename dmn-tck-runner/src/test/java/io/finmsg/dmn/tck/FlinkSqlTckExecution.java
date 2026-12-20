@@ -643,7 +643,9 @@ final class FlinkSqlTckExecution {
 			TckValue supplied;
 			if (invocationPlan != null) {
 				String paramName = invocationPlan.parameterNames().get(input.valueSlot());
-				supplied = paramName != null ? testCase.inputs().get(paramName) : suppliedBySlot.get(input.valueSlot());
+				supplied = paramName != null
+						? DmnToolkitTckEngine.resolveInvocableParam(testCase, paramName)
+						: suppliedBySlot.get(input.valueSlot());
 			} else {
 				supplied = suppliedBySlot.get(input.valueSlot());
 			}

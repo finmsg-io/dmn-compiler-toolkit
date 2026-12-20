@@ -19,7 +19,7 @@ Browser previews, edge workers (Cloudflare Workers, Envoy/proxy filters), and po
 
 ## Alternatives Considered
 
-- **Direct Wasm bytecode emitter in Java:** High maintenance cost; would duplicate the entire exact `DECIMAL128` and temporal FEEL runtime already verified at `3,437 / 3,437` TCK cases in `dmn-generator-rust`.
+- **Direct Wasm bytecode emitter in Java:** High maintenance cost; would duplicate the entire exact `DECIMAL128` and temporal FEEL runtime already verified at `3,439 / 3,439` TCK cases in `dmn-generator-rust`.
 - **`wasm-bindgen` + `serde_json` dependency:** Ties generated modules to JavaScript glue toolchains, adds transitive Cargo supply-chain dependencies, and breaks zero-dependency offline compilation.
 - **TeaVM / CheerpJ JVM-to-Wasm:** Heavy runtime footprint and weak exact-decimal control compared to a `~60 KB` standalone Rust `.wasm` binary.
 

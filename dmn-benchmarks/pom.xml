@@ -6,7 +6,7 @@
   <parent>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler-toolkit</artifactId>
-    <version>1.5.2</version>
+    <version>1.6.0</version>
   </parent>
 
   <artifactId>dmn-benchmarks</artifactId>
@@ -38,6 +38,20 @@
       <groupId>io.finmsg.dmn</groupId>
       <artifactId>dmn-models</artifactId>
       <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-integration-kafka-streams</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams-test-utils</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.openjdk.jmh</groupId>

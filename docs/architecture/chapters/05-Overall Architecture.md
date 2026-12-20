@@ -46,7 +46,7 @@ Each stage has a stable protobuf or IR input/output boundary and treats its inpu
 | Reference interpreter & tracing | `RuntimeModel` | `DmnEvaluationResult` / `DmnTracedEvaluationResult` | Implemented (`dmn-runtime`) |
 | JVM, SQL & gRPC generators | `RuntimeModel` | Java classes, Spark SQL CTEs, Flink SQL CTEs, gRPC services | Implemented (`dmn-generator-java`, `sparksql`, `flinksql`, `dmn-grpc`) |
 | Standalone Rust & WebAssembly | `.dmnir` `v1.0` | zero-crate Rust (`typed`, `arrow_ffi`) & `wasm32` binaries | Implemented (`dmn-generator-rust`) |
-| TCK test runner | Pinned OMG DMN TCK (`3,437` cases) | per-case accounting across all 8 backends (`27,496 / 27,496`) | Implemented (`dmn-tck-runner`, 100.00% CL2 & CL3 pass) |
+| TCK test runner | Pinned OMG DMN TCK (`3,439` cases) | per-case accounting across all 8 backends (`27,512 / 27,512`) | Implemented (`dmn-tck-runner`, 100.00% CL2 & CL3 pass) |
 
 <a id="contents-section-3"></a>
 ## 5.3 Representation Strategy

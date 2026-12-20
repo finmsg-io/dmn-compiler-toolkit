@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "revision": "ce9dbb4fd378cd5e07f38282dd32ad253b22d940",
-  "expectedCases": 3437,
+  "revision": "83608b156ec261462f55d9826ea11bc44f3d9c7d",
+  "expectedCases": 3439,
   "inventory": {
     "directories": 152,
     "testXmlFiles": 172,
-    "dmnFiles": 208,
-    "decodedCases": 3437
+    "dmnFiles": 211,
+    "decodedCases": 3439
   },
   "requiredBackends": [
     "optimized-interpreter",
@@ -18,7 +18,7 @@
     "optimized-generated-typed-grpc"
   ],
   "sparkBackend": "optimized-generated-sparksql-hybrid",
-  "inventorySha256": "b0597e32442efb6766063992e1dab4561777e6a11b758e17fbde4aa0cf8c3f84",
+  "inventorySha256": "cb3f8f15332f2566bf39c555b32047ee8e88dfeb961b80cef992ae8c42280666",
   "cases": [
     [
       "compliance-level-2/0001-input-data-string/0001-input-data-string-test-01.xml",
@@ -5435,6 +5435,14 @@
     [
       "compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml",
       "015"
+    ],
+    [
+      "compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml",
+      "016"
+    ],
+    [
+      "compliance-level-3/0085-decision-services/0085-decision-services-test-01.xml",
+      "017"
     ],
     [
       "compliance-level-3/0086-import/0086-import-test-01.xml",

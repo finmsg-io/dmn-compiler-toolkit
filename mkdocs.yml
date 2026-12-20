@@ -55,7 +55,11 @@ nav:
       - Standalone Rust Generator: guides/rust-generator-guide.md
       - WebAssembly (wasm32): guides/webassembly-guide.md
       - WebAssembly Browser Tutorial: guides/wasm-browser-tutorial.md
+      - Business & IT Sponsors Guide: guides/business-value-and-sponsors.md
+      - Engineering Manager Guide: guides/engineering-manager-guide.md
+      - Apache Spark SQL Developer Guide: guides/spark-sql-developer-guide.md
       - Apache Flink SQL Developer Guide: guides/flink-sql-developer-guide.md
+      - Apache Kafka Streams Developer Guide: guides/kafka-streams-developer-guide.md
       - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md
@@ -93,6 +97,8 @@ nav:
           - ADR-0019 Generic gRPC Schema: architecture/adr/adr-0019-generic-grpc-dynamic-value-schema.md
           - ADR-0020 Distributed SQL Execution: architecture/adr/adr-0020-distributed-sql-execution-model.md
           - ADR-0021 WebAssembly via Rust: architecture/adr/adr-0021-webassembly-backend-via-rust.md
+          - ADR-0022 Kafka Streams 4.x Integration: architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md
+          - ADR-0023 Pluggable Kafka Streams Runtimes: architecture/adr/adr-0023-kafka-streams-pluggable-execution-runtimes.md
           - ADR-0024 LSP & Bounded MCP: architecture/adr/adr-0024-lsp-and-bounded-mcp-integration.md
           - ADR-0025 Runtime IR Persistence: architecture/adr/adr-0025-runtime-ir-persistence-and-compatibility-boundary.md
           - ADR-0026 Structured Portable DMNIR: architecture/adr/adr-0026-structured-portable-dmnir.md

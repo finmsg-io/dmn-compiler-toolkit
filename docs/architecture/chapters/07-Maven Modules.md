@@ -88,7 +88,7 @@ The text schema does not depend on the parsed schema. `feel.proto` composes both
 <a id="portable-dmnir"></a>
 ## 7.2a `dmn-ir-protobuf`
 
-Frozen portable **`DMNIR v1.0`** Protobuf schema ([ADR-0026](../adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](../adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)) with retained backward-compatible decoding for `v0` (`0.0`–`0.11`) artifacts. Production depends only on `protobuf-java`. Covers full DMN 1.3/1.5/1.6 semantics across all 3,437 pinned official TCK cases. Generated bindings do not establish artifact validity; `dmn-ir-codec` validates wire bounds, capability gates, and semantic invariants.
+Frozen portable **`DMNIR v1.0`** Protobuf schema ([ADR-0026](../adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](../adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)) with retained backward-compatible decoding for `v0` (`0.0`–`0.11`) artifacts. Production depends only on `protobuf-java`. Covers full DMN 1.3/1.5/1.6 semantics across all 3,439 pinned official TCK cases. Generated bindings do not establish artifact validity; `dmn-ir-codec` validates wire bounds, capability gates, and semantic invariants.
 
 <a id="portable-dmnir-codec"></a>
 ## 7.2b `dmn-ir-codec`

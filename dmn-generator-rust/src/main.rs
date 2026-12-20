@@ -24,24 +24,27 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    let (wasm_target, artifact, output) = match arguments.as_slice() {
-        [artifact, output] => (false, artifact, output),
+    let (target_kind, artifact, output) = match arguments.as_slice() {
+        [artifact, output] => ("rust", artifact, output),
         [flag, target, artifact, output] if flag == "--target" && target == "rust" => {
-            (false, artifact, output)
+            ("rust", artifact, output)
         }
         [flag, target, artifact, output] if flag == "--target" && target == "wasm" => {
-            (true, artifact, output)
+            ("wasm", artifact, output)
+        }
+        [flag, target, artifact, output] if flag == "--target" && target == "cdylib" => {
+            ("cdylib", artifact, output)
         }
         _ => {
             return Err(
-                "usage: dmn-generator-rust [--target rust|wasm] <artifact.dmnir> <new-output-directory>\n       dmn-generator-rust --sha256 <artifact.dmnir>"
+                "usage: dmn-generator-rust [--target rust|wasm|cdylib] <artifact.dmnir> <new-output-directory>\n       dmn-generator-rust --sha256 <artifact.dmnir>"
                     .into(),
             );
         }
     };
 
     let bytes = read_bounded(Path::new(artifact))?;
-    let (source, schema_json) = if wasm_target {
+    let (source, schema_json) = if target_kind == "wasm" || target_kind == "cdylib" {
         let (src, schema) = verify_and_generate_wasm_bundle_from_bytes(&bytes)?;
         (src, Some(schema))
     } else {
@@ -51,7 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let output = Path::new(output);
     fs::create_dir(output)?;
     fs::write(output.join("lib.rs"), source)?;
-    if wasm_target {
+    if target_kind == "wasm" {
         fs::write(
             output.join("Cargo.toml"),
             "[package]\nname = \"generated-dmn\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[lib]\npath = \"lib.rs\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[profile.release]\nopt-level = \"z\"\nlto = \"thin\"\ncodegen-units = 1\npanic = \"abort\"\nstrip = true\n",
@@ -61,6 +64,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             fs::write(output.join("dmn_schema.json"), schema)?;
         }
         fs::write(output.join("index.html"), wasm::WASM_BROWSER_HTML)?;
+    } else if target_kind == "cdylib" {
+        fs::write(
+            output.join("Cargo.toml"),
+            "[package]\nname = \"generated-dmn\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[lib]\npath = \"lib.rs\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[profile.release]\nopt-level = 3\nlto = \"thin\"\ncodegen-units = 1\n",
+        )?;
+        if let Some(schema) = schema_json {
+            fs::write(output.join("dmn_schema.json"), schema)?;
+        }
     } else {
         fs::write(
             output.join("Cargo.toml"),

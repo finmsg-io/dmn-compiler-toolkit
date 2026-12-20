@@ -1,6 +1,6 @@
 # Standalone Rust Generator (`dmn-generator-rust`) Guide
 
-`dmn-generator-rust` is a standalone, zero-JVM Rust 2024 crate that verifies portable `.dmnir` artifacts, computes canonical-wire SHA-256 digests identical to Java (`dmn-ir-codec`), and generates self-contained, zero-dependency Rust source code (`generated-dmn`) verified at **3,437 / 3,437 (100.00%)** on the pinned official OMG DMN TCK.
+`dmn-generator-rust` is a standalone, zero-JVM Rust 2024 crate that verifies portable `.dmnir` artifacts, computes canonical-wire SHA-256 digests identical to Java (`dmn-ir-codec`), and generates self-contained, zero-dependency Rust source code (`generated-dmn`) verified at **3,439 / 3,439 (100.00%)** on the pinned official OMG DMN TCK.
 
 ---
 
@@ -73,7 +73,7 @@ let pts = typed::evaluate_violation_points(&inputs);        // demand-driven sin
 typed::evaluate_batch(&input_slice, &mut output_slice);     // zero-bounds-check batch slice
 ```
 
-**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity of `pub mod typed` vs. dynamic `evaluate(&map)`, which is verified at `3,437 / 3,437` official OMG DMN TCK PASS; `µs` figures are amortized per-evaluation loop/batch cost, not individual request p99 latency):**
+**Verified Throughput (`cargo run --release --offline`, 1,000-case exact parity of `pub mod typed` vs. dynamic `evaluate(&map)`, which is verified at `3,439 / 3,439` official OMG DMN TCK PASS; `µs` figures are amortized per-evaluation loop/batch cost, not individual request p99 latency):**
 
 | Tier | 1T Single (`pub mod typed`) | 1T Batch (`evaluate_batch`) | vs. Forked JMH Java (`JAVA-OPT-02`) | 4–8 Threads (4 Physical Cores) |
 | --- | ---: | ---: | ---: | ---: |

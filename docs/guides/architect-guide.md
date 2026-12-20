@@ -35,7 +35,7 @@ flowchart TB
 1. **Single Source of Truth (`DMNIR v1.0`):** Models authored in DMN XML or `.decision` DSL compile once into a canonical, SHA-256-digested `.dmnir` artifact that targets JVM, native Rust, Apache Arrow FFI, WebAssembly, Spark SQL, Flink SQL, and gRPC without hand-rewriting rules per platform.
 2. **Zero-Reflection Generated Hot Paths:** Generated Java classes (`dmn-generator-java`) use flat `int`-indexed slots, hoisted `static final` `RuntimeType` and `BigDecimal` pools, and direct method calls ([ADR-0013](../architecture/adr/adr-0013-no-reflection-in-generated-code.md), [ADR-0017](../architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md)). Model-defined external Java calls remain gated behind an explicit default-deny `ExternalJavaPolicy`.
 3. **Immutable, Thread-Safe Execution:** Compiled models, Runtime IR, and generated Java/Rust/Wasm engines are immutable and lock-free. 16-thread isolation across backends and distinct `ExternalJavaPolicy` instances is verified by `DmnRuntimeAndBackendConcurrencyTest`.
-4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,437 / 3,437` official OMG DMN TCK cases verified across all 8 backends).
+4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,439 / 3,439` official OMG DMN TCK cases verified across all 8 backends).
 
 ---
 
@@ -46,8 +46,8 @@ flowchart TB
 | **1. Embedded JVM Library** | `dmn-generator-java` / `dmn-runtime` | JDK 25+ (Spring Boot, Quarkus, Kafka Streams, Flink) | In-process Java bytecode; `13.70M` Small / `3.44M` Medium / `209.5k` Big ops/s in forked JMH on measured 4-core host; zero native FFI friction. |
 | **2. Standalone Native Rust / Arrow FFI** | `dmn-generator-rust` (`pub mod typed`, `pub mod arrow_ffi`) | Linux/macOS/Windows native binary, Python (PyArrow/Polars), DuckDB, Panama FFM | Zero JVM, zero external crates, zero GC pauses; `68.99M` Small / `263.2M` Medium batch / `1.21M–1.38M` Big ops/s (`495k` ops/s on 100k unique worst-case payloads); `757k` Big rows/s via Arrow FFI. |
 | **3. Browser, Edge & Polyglot Wasm** | `dmn-generator-rust --target wasm` | Node.js, Browsers, Cloudflare Workers, Wasmtime | `~60 KB` zero-dependency `.wasm` binary + `dmn_wasm_host.mjs`; see [WebAssembly Usage Guide](webassembly-guide.md). |
-| **4. Polyglot gRPC Service** | `dmn-grpc` | Container / Kubernetes / Service Mesh | Generic `Evaluate` and model-specific typed Protobuf/gRPC over Netty HTTP/2 (`3,437 / 3,437` TCK verified); network/IPC latency applies. |
-| **5. Distributed Lakehouse & Streaming SQL** | `dmn-generator-sparksql`, `dmn-generator-flinksql` | Apache Spark `4.2.0` & Apache Flink `2.3.1` | 100% native pure-CTE SQL (`0` UDFs, `0` fallback across `3,437 / 3,437` TCK cases on both Spark and Flink); `946k` Small / `358k` Medium / `52k` Big Spark rows/s on measured host. |
+| **4. Polyglot gRPC Service** | `dmn-grpc` | Container / Kubernetes / Service Mesh | Generic `Evaluate` and model-specific typed Protobuf/gRPC over Netty HTTP/2 (`3,439 / 3,439` TCK verified); network/IPC latency applies. |
+| **5. Distributed Lakehouse & Streaming SQL** | `dmn-generator-sparksql`, `dmn-generator-flinksql` | Apache Spark `4.2.0` & Apache Flink `2.3.1` | 100% native pure-CTE SQL (`0` UDFs, `0` fallback across `3,439 / 3,439` TCK cases on both Spark and Flink); `946k` Small / `358k` Medium / `52k` Big Spark rows/s on measured host. |
 | **6. Developer & Agentic Authoring** | `dmn-lsp`, `editors/vscode`, `dmnc` CLI | VS Code, CI/CD, AI coding agents (`--mcp`) | Live FEEL diagnostics, DRG previews, scenario witness synthesis (`synthesize`), and workspace-sandboxed read-only-by-default MCP server; see [LSP, VS Code & MCP Guide](lsp-and-vscode-guide.md). |
 
 *Note: All throughput numbers above reflect the measured 4-physical-core host and 3-model benchmark corpus; see [Performance & Benchmarks](performance-and-benchmarks.md) for methodology, amortized cost vs. latency distinctions, and interface-overhead boundaries.*
@@ -80,7 +80,7 @@ flowchart TB
 
 ## 4. Standards Conformance, Performance & Governance
 
-- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,437 / 3,437` pinned official CL2/CL3 test cases** on all 8 execution backends (`27,496 / 27,496` outcomes; revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
+- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,439 / 3,439` pinned official CL2/CL3 test cases** on all 8 execution backends (`27,512 / 27,512` outcomes; revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
 - **Transparent Benchmarks & Claim Discipline:** Full cross-provider results, optimization phases (`JAVA-OPT-01/02`, `RUST-OPT-01..03`, Pure-CTE Spark SQL), and methodology boundaries are maintained in the [Performance & Benchmarks Guide](performance-and-benchmarks.md).
 - **Zero Silent Failures:** All parsing, semantic analysis, and lowering diagnostics are captured in first-class `DiagnosticSink` objects ([ADR-0012](../architecture/adr/adr-0012-diagnostics-as-first-class-objects.md)).
 - **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0028`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).

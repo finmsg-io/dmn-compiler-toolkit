@@ -23,7 +23,7 @@ flowchart LR
 
 Key properties:
 
-- **100.00% OMG DMN TCK compliance:** All **`3,437 / 3,437`** pinned official TCK cases execute natively on Apache Flink `2.3.1` (`0` fallback, `0` UDFs, verified in `-Ptck-flink`).
+- **100.00% OMG DMN TCK compliance:** All **`3,439 / 3,439`** pinned official TCK cases execute natively on Apache Flink `2.3.1` (`0` fallback, `0` UDFs, verified in `-Ptck-flink`).
 - **Stateless per-row execution:** Generated queries compile to fused `Calc` operators with **`0` hash-shuffle `Exchange`s** across Small, Medium (`abigone`), and Big (`OMG Ch. 11`) workloads, making them safe for both bounded batch and unbounded append-only streaming jobs.
 - **Exact decimal precision:** FEEL `number` values default to `DECIMAL(38, 10)` (configurable via `DmnFlinkSqlGeneratorOptions`).
 - **Default-deny security:** Model-defined external Java calls are denied by default via `ExternalJavaPolicy.denyAll()`.
@@ -248,7 +248,7 @@ See the [Performance & Benchmarks Guide](performance-and-benchmarks.md) for meas
 
 ## 6. Official TCK Verification
 
-Run all `3,437` pinned official OMG DMN TCK cases through `dmn-generator-flinksql`:
+Run all `3,439` pinned official OMG DMN TCK cases through `dmn-generator-flinksql`:
 
 ```bash
 mvn -Ptck -Ptck-flink -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest test

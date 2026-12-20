@@ -54,6 +54,22 @@ public final class DmnToolkitTckEngine {
 		return execute(compilation, testCase);
 	}
 
+	public static TckValue resolveInvocableParam(TckTestCase testCase, String paramName) {
+		int hash = paramName.lastIndexOf('#');
+		if (hash > 0) {
+			String expectedNs = paramName.substring(0, hash);
+			String localName = paramName.substring(hash + 1);
+			for (TckTestCase.NamespacedInput ni : testCase.namespacedInputs()) {
+				if (ni.namespace().isPresent() && expectedNs.equals(ni.namespace().get())
+						&& localName.equals(ni.name())) {
+					return ni.value();
+				}
+			}
+			return null;
+		}
+		return testCase.inputs().get(paramName);
+	}
+
 	public TckExecutionResult execute(DmnCompilationResult compilation, TckTestCase testCase) {
 		RuntimeNames names = runtimeNames(compilation);
 		io.finmsg.dmn.ir.RuntimeModel model = compilation.optimizedRuntimeModel().orElseThrow().model();
@@ -72,8 +88,9 @@ public final class DmnToolkitTckEngine {
 			List<Object> posArgs = new ArrayList<>();
 			boolean missingParam = false;
 			for (io.finmsg.dmn.ir.RuntimeFunctionParameter param : fn.parameters()) {
-				if (testCase.inputs().containsKey(param.name())) {
-					posArgs.add(testCase.inputs().get(param.name()).runtimeValue());
+				TckValue resolved = resolveInvocableParam(testCase, param.name());
+				if (resolved != null) {
+					posArgs.add(resolved.runtimeValue());
 				} else {
 					missingParam = true;
 				}
@@ -94,11 +111,10 @@ public final class DmnToolkitTckEngine {
 			}
 
 			Map<Integer, Object> inputs = new LinkedHashMap<>();
+			model.inputs().forEach(input -> inputs.put(input.valueSlot(), null));
 			names.inputSlots().forEach((name, slot) -> {
 				if (testCase.inputs().containsKey(name)) {
 					inputs.put(slot, testCase.inputs().get(name).runtimeValue());
-				} else {
-					inputs.put(slot, null);
 				}
 			});
 			names.decisionSlots().forEach((name, slot) -> {

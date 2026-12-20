@@ -102,8 +102,11 @@ jobs:
           path: dmn-tck-runner/target/tck-accounting-optimized-flinksql-hybrid.json
           if-no-files-found: error
 
+      - name: Verify complete Apache Kafka Streams 4.x TCK gate
+        run: mvn --batch-mode -Ptck,tck-kafka -pl dmn-tck-runner -am -Dtest=KafkaStreamsTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
+
       - name: Set up Node.js for early VS Code VSIX validation
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -174,7 +177,7 @@ jobs:
 
       - name: Import GPG key
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_maven_deploy }}
-        uses: crazy-max/ghaction-import-gpg@v6
+        uses: crazy-max/ghaction-import-gpg@v7
         with:
           gpg_private_key: ${{ secrets.MAVEN_GPG_KEY }}
           passphrase: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
@@ -229,7 +232,7 @@ jobs:
           exit 1
 
       - name: Set up Node.js for VS Code VSIX packaging
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 

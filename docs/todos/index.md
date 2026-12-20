@@ -11,12 +11,12 @@ Historical checkpoints remain dated evidence and do not override the current bac
 
 | ID | Priority | Work item | Status | Primary owner / acceptance |
 | --- | --- | --- | --- | --- |
-| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | closed (`R14-06`) | `SparkSqlLiterals.string` consolidated; `166/166` default & legacy generator tests + `3,437/3,437` native Spark 4.2.0 TCK pass; supported parser contract locked to default `spark.sql.parser.escapedStringLiterals=false` (deprecated legacy-parser full-TCK timeouts formally closed as unsupported legacy mode) |
+| HARD-02 | P1 | Reproduce and consolidate Spark SQL literal escaping | closed (`R14-06`) | `SparkSqlLiterals.string` consolidated; `166/166` default & legacy generator tests + `3,439/3,439` native Spark 4.2.0 TCK pass; supported parser contract locked to default `spark.sql.parser.escapedStringLiterals=false` (deprecated legacy-parser full-TCK timeouts formally closed as unsupported legacy mode) |
 | COVERAGE | P2 | Measured coverage baselines and enforcement | delivered (`R14-06`) | `tools/verify_coverage_floors.py` + `docs/assets/coverage-floors-1.4.json` enforce calibrated per-module JaCoCo line floors in `.github/workflows/ci.yml` |
-| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,437 cases across all 7 backends |
+| P19.1 | P2 | Explicit TCK inventory/outcome regression ratchet | delivered (`R13-06`) | [Runner task](dmn-tck-runner.md); `tools/verify_tck_ratchet.py` + `docs/assets/tck-ratchet-baseline-3437.json` lock 3,439 cases across all 7 backends |
 | TCK-COLD | P2 | Diagnose prior first-use timeout; evaluate warmup from measurements | planned | [Runner P19.2](dmn-tck-runner.md); later passing runs do not prove the cause or a fix |
 | BENCH-003 | P2 | Continuous benchmark regression monitoring | baseline recorded (`R13-06`); scheduled CI unverified | [Benchmarks](dmn-benchmarks.md); reproducible baseline in `docs/assets/jmh-baseline-1.3.json` |
-| RUST-OPT-01..03 | P2 | Generated Rust runtime & codegen optimization (`Coeff`/`Text`, `pub mod typed`, Möller-Granlund div, static `i64`, `evaluate_batch`, `pub mod arrow_ffi`) | delivered (`R14-02b`) | [Rust Generator TODO](dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01); `67/67` tests + `3,437/3,437` Rust TCK + `1,000`-case typed parity (`69.0M` Small / `263.2M` Medium batch / `1.38M` Big) |
+| RUST-OPT-01..03 | P2 | Generated Rust runtime & codegen optimization (`Coeff`/`Text`, `pub mod typed`, Möller-Granlund div, static `i64`, `evaluate_batch`, `pub mod arrow_ffi`) | delivered (`R14-02b`) | [Rust Generator TODO](dmn-generator-rust.md#runtime-performance-tuning-and-optimization-opportunities-rust-opt-01); `67/67` tests + `3,439/3,439` Rust TCK + `1,000`-case typed parity (`69.0M` Small / `263.2M` Medium batch / `1.38M` Big) |
 | JAVA-OPT-01..02 | P2 | Generated Java tuning for complex BKM/record DRGs (demand-driven sub-DAG entrypoints, hoisted BigDecimal pool, zero-alloc COLLECT, scalar fast paths) | delivered (`R14-02b`) | [Java Generator TODO](dmn-generator-java.md#contents-section-3); `JAVA-OPT-01` & `JAVA-OPT-02` delivered (`13.7M` Small / `3.44M` Medium / `209k` Big) |
 | FEEL-FUZZ-CI | P2 | Continuous randomized grammar fuzzing in CI | delivered (`R14-06`) | [Parser](dmn-feel-parser.md); `FeelContinuousFuzzTest` (deterministically seeded, prints exact repro command) + nightly/PR `.github/workflows/feel-fuzz.yml` |
 | P17.4 | P2 | Smoke verification of published release packages | harness delivered (`R13-06`) | [Consumer smoke tests](dmn-smoke-test.md); `tools/verify_external_consumer.py` verified clean external Maven + CLI + Rust consumption |
@@ -58,7 +58,7 @@ records the cause, retained diagnostics and final typed rerun.
   claims/evidence refreshed; current links and publication/orphan roles enforced;
   historical journals archived; strict MkDocs severities reviewed.
 
-- All-case native Spark TCK goal achieved (2026-10-26, extended to **3,437 / 3,437** in `1.3.0`/`1.4.0`):
+- All-case native Spark TCK goal achieved (2026-10-26, extended to **3,439 / 3,439** in `1.3.0`/`1.4.0`):
   **100% native, zero fallback**, zero failures, errors, compilation blocks or unknown routes;
   see [TCK conformance record](../tck-conformance.md).
 
@@ -99,9 +99,9 @@ records the cause, retained diagnostics and final typed rerun.
 
 | Module | Delivered foundation | Open work / details |
 | --- | --- | --- |
-| `dmn-tck` | Pre-compiled `v1.0` `.dmnir` TCK archive (172 artifacts, 3,437 cases) | `R13-06a` & `R13-02` delivered (retained `1.2.0` `v0` fixtures under `dmn-ir-codec`) |
-| `dmn-tck-runner` | Official runner and accounting (3,437/3,437 across all 7 backends) | [Ratchet, timeout and rejection work](dmn-tck-runner.md) (`R13-06` / `P19.1`) |
-| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,437/3,437 TCK), `v1` SHA-256 parity, and offline tarball packager | [Module scope](dmn-generator-rust.md); `R13-02`, `R13-06`, `R13-07` delivered |
+| `dmn-tck` | Pre-compiled `v1.0` `.dmnir` TCK archive (172 artifacts, 3,439 cases) | `R13-06a` & `R13-02` delivered (retained `1.2.0` `v0` fixtures under `dmn-ir-codec`) |
+| `dmn-tck-runner` | Official runner and accounting (3,439/3,439 across all 7 backends) | [Ratchet, timeout and rejection work](dmn-tck-runner.md) (`R13-06` / `P19.1`) |
+| `dmn-generator-rust` | Standalone zero-JVM Rust generator (3,439/3,439 TCK), `v1` SHA-256 parity, and offline tarball packager | [Module scope](dmn-generator-rust.md); `R13-02`, `R13-06`, `R13-07` delivered |
 | `dmn-benchmarks` | Benchmark suite and summarization | [CI monitoring](dmn-benchmarks.md) |
 | `dmn-models` | Sample models and streaming ingestion helpers | [Module scope](dmn-models.md) |
 
@@ -113,11 +113,11 @@ records the cause, retained diagnostics and final typed rerun.
 
 ## TCK & build-time performance optimization opportunities
 
-Observed bottlenecks during full 3,437-case TCK runs (harness/compilation overhead rather than runtime evaluation latency; unimplemented candidate optimizations):
+Observed bottlenecks during full 3,439-case TCK runs (harness/compilation overhead rather than runtime evaluation latency; unimplemented candidate optimizations):
 
 | Backend / area | Observed bottleneck | Candidate optimization |
 | --- | --- | --- |
 | Standalone Rust (`dmn-generator-rust`) | Each of the 172 generated crates inlines its own full copy of the Rust FEEL runtime (`decimal.rs`, `date.rs`, `generated_*.rs.txt`), causing `rustc`/LLVM to compile the same runtime 172 times (~2.2 min warm). | Extract the shared FEEL runtime into a single pre-compiled `dmn-rust-runtime` library crate (zero JVM dependency) so `rustc` compiles it once instead of 172 times. |
 | Typed gRPC (`dmn-grpc` / `TypedGrpcTckExecution`) | Generates 172 separate `.proto` files and `javac`-compiles 12 batches of thousands of Protobuf message/stub classes (e.g., `0100-arithmetic` generates 1,087 request/response pairs), taking ~10–15 min before RPC execution (~seconds). | Cache compiled `protoc` + `javac` outputs keyed by model/schema hash and share common `TypedValue_*` wrapper messages across generated schemas. |
-| Spark SQL (`OfficialTckSuiteTest`) | Executes 3,437 separate 1-row Spark queries (`newSession()` + 1-row `DataFrame` + temp view + full Catalyst planning ≈ ~100 ms/case, ~6 min total) with `NO_CODEGEN`. | Batch test cases sharing the same model into a single multi-row `DataFrame` (keyed by `case_id`) so Catalyst plans each model's CTE once per model instead of once per test case. |
+| Spark SQL (`OfficialTckSuiteTest`) | Executes 3,439 separate 1-row Spark queries (`newSession()` + 1-row `DataFrame` + temp view + full Catalyst planning ≈ ~100 ms/case, ~6 min total) with `NO_CODEGEN`. | Batch test cases sharing the same model into a single multi-row `DataFrame` (keyed by `case_id`) so Catalyst plans each model's CTE once per model instead of once per test case. |
 | Portable DMNIR Java & Maven runs | `OfficialTckSuiteTest` batch-compiles all 172 generated Java engines upfront (~50 s) on every run; `-pl dmn-tck-runner -am` walks all 17 modules (~15–20 s). | Cache pre-compiled `.class` outputs keyed by `dmn-tck` `.dmnir` manifest hash; install reactor once (`mvn -o install -DskipTests`) for fast single-module `-pl dmn-tck-runner` runs. |

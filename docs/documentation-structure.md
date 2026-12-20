@@ -115,7 +115,7 @@ Accepted ADR decision bodies were not changed during this classification cleanup
 `python tools/verify_documentation.py` checks the default reactor module order,
 selected current-page certification wording, and the maintained Spark conformance
 table against its designated retained ledger. It verifies the pinned revision,
-optimized backend, complete 3,437-case inventory, unique keys, status totals and
+optimized backend, complete 3,439-case inventory, unique keys, status totals and
 all-native outcomes. It deliberately leaves dated historical metrics unchanged.
 
 The same command checks local link/image targets, reference-style links and

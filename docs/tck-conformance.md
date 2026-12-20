@@ -1,6 +1,6 @@
 # TCK Conformance Record
 
-Last reviewed: 2026-12-19 (`v1.5.2`)
+Last reviewed: 2026-12-19 (`v1.6.0`)
 
 This page records the current, self-verified OMG DMN Technology Compatibility Kit (TCK) conformance status of the DMN Compiler Toolkit across all execution backends.
 
@@ -9,8 +9,8 @@ This page records the current, self-verified OMG DMN Technology Compatibility Ki
 | Field | Value |
 | --- | --- |
 | **Repository** | [https://github.com/dmn-tck/tck](https://github.com/dmn-tck/tck) |
-| **Pinned TCK commit** | `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
-| **Decoded CL2/CL3 cases** | **3,437** |
+| **Pinned TCK commit** | `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
+| **Decoded CL2/CL3 cases** | **3,439** |
 | **Submodule location** | `dmn-tck-runner/src/test/resources/tck-official` |
 
 The submodule is initialized automatically on CI via `submodules: recursive`. Locally:
@@ -23,27 +23,27 @@ git submodule update --init --recursive
 
 ## Current 8-backend conformance status
 
-All **8 execution backends** pass **3,437 / 3,437 (100.00%)** pinned official CL2/CL3 cases (**27,496 / 27,496** total executions, `0` failures, `0` errors, `0` skipped, `0` exclusions):
+All **8 execution backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**27,512 / 27,512** total executions, `0` failures, `0` errors, `0` skipped, `0` exclusions):
 
-| Backend | Runner / Profile | Passed / 3,437 | Failures / Errors | Notes |
+| Backend | Runner / Profile | Passed / 3,439 | Failures / Errors | Notes |
 | --- | --- | ---: | ---: | --- |
-| **Java Interpreter** | `optimized-interpreter` | **3,437 (100.00%)** | 0 / 0 | Process-local Runtime IR interpreter |
-| **Direct Generated Java** | `optimized-generated-java` | **3,437 (100.00%)** | 0 / 0 | Generated zero-reflection Java classes |
-| **Portable DMNIR Java** | `optimized-generated-portable-java` | **3,437 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 Protobuf artifacts + batch `javac` |
-| **Standalone Rust** | `dmn-generator-rust` (`evaluate(&BTreeMap)`) | **3,437 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 artifacts, zero JVM, zero external crates |
-| **Apache Spark SQL** | `optimized-generated-sparksql-hybrid` (`-Ptck-spark`) | **3,437 (100.00%)** | 0 / 0 | **3,437 native (100.00%)**, **0 fallback** on Spark 4.2.0 |
-| **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | **3,437 (100.00%)** | 0 / 0 | **3,437 native (100.00%)**, **0 fallback**, gated in `publish-release.yml` |
-| **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | **3,437 (100.00%)** | 0 / 0 | `3,437` completed Netty HTTP/2 Protobuf RPCs |
-| **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | **3,437 (100.00%)** | 0 / 0 | `3,540` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
-| **Total (8 backends)** | — | **27,496 / 27,496 (100.00%)** | **0 / 0** | Pinned TCK revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940` |
+| **Java Interpreter** | `optimized-interpreter` | **3,439 (100.00%)** | 0 / 0 | Process-local Runtime IR interpreter |
+| **Direct Generated Java** | `optimized-generated-java` | **3,439 (100.00%)** | 0 / 0 | Generated zero-reflection Java classes |
+| **Portable DMNIR Java** | `optimized-generated-portable-java` | **3,439 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 Protobuf artifacts + batch `javac` |
+| **Standalone Rust** | `dmn-generator-rust` (`evaluate(&BTreeMap)`) | **3,439 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 artifacts, zero JVM, zero external crates |
+| **Apache Spark SQL** | `optimized-generated-sparksql-hybrid` (`-Ptck-spark`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback** on Spark 4.2.0 |
+| **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback**, gated in `publish-release.yml` |
+| **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,439` completed Netty HTTP/2 Protobuf RPCs |
+| **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
+| **Total (8 backends)** | — | **27,512 / 27,512 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
 
 ### Native Spark SQL
 
 Retained ledger: `docs/assets/tck-accounting-sparksql-native.json` (verified in CI by `tools/verify_documentation.py`):
 
-| Result | Cases | Rate of all 3,437 cases |
+| Result | Cases | Rate of all 3,439 cases |
 | --- | ---: | ---: |
-| Native passed | **3,437** | **100.00%** |
+| Native passed | **3,439** | **100.00%** |
 | Fallback passed | **0** | **0.00%** |
 | Failed | 0 | 0.00% |
 | Compilation blocked | 0 | 0.00% |
@@ -56,9 +56,10 @@ Configuration: `optimized-generated-sparksql-hybrid`, Spark 4.2.0 (`NO_CODEGEN`)
 
 ## Additional conformance & parity surfaces
 
-To keep conformance claims exact, secondary surfaces that use targeted parity gates instead of full 3,437-case TCK execution are reported separately:
+To keep conformance claims exact, secondary surfaces that use targeted parity gates instead of full 3,439-case TCK execution are reported separately:
 
-- **DMNIR → DMN XML Round-Trip (`1.3` / `1.5` / `1.6`):** `3,437 / 3,437` passing round-trip executions on each of DMN `1.3`, `1.5`, and `1.6` (`10,311 / 10,311` total) regenerated from the `172` `.dmnir` artifacts.
+- **Apache Kafka Streams `4.x` (`-Ptck,tck-kafka`):** **`3,439 / 3,439 (100.00%)`** official CL2/CL3 cases verified end-to-end through `DmnKafkaStreamsTopology`, `DmnLosslessJsonSerde`, `DmnOutcomeEnvelope` (`dmn.outcome/1`), and `TopologyTestDriver` (`KafkaStreamsTckExecutionTest`, `0` failures, `0` errors).
+- **DMNIR → DMN XML Round-Trip (`1.3` / `1.5` / `1.6`):** `3,439 / 3,439` passing round-trip executions on each of DMN `1.3`, `1.5`, and `1.6` (`10,317 / 10,317` total) regenerated from the `172` `.dmnir` artifacts.
 - **Rust Typed API (`pub mod typed`) & Arrow FFI (`pub mod arrow_ffi`):** `1,000`-case (`typed`) and `10,000`-case (`arrow_ffi`) exact parity gates against `evaluate(&BTreeMap)` across benchmark tiers.
 - **WebAssembly (`wasm_abi` JSON C-ABI):** Targeted conformance fixtures (`0001`, `0087`, `0014` covering strings, nulls, nested records, booleans, exact `DECIMAL128`, lists, and error envelopes) verified under mandatory Node.js `WebAssembly.instantiate` CI (`rust-ci.yml`) and Playwright browser E2E.
 
@@ -75,6 +76,7 @@ mvn -o -Ptck -Ptck-spark -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest -DfailIf
 mvn -o -Ptck -Ptck-flink -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest -DfailIfNoTests=false -Dtck.requireFull=true test
 mvn -o -Ptck -Ptck-grpc -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest -DfailIfNoTests=false test
 mvn -o -Ptck -Ptck-typed-grpc -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest -DfailIfNoTests=false test
+mvn -o -Ptck,tck-kafka -pl dmn-tck-runner -Dtest=KafkaStreamsTckExecutionTest -DfailIfNoTests=false test
 ```
 
 Run the standalone Rust TCK audit:

@@ -170,7 +170,7 @@ var dmn16Bundle = new DmnIrScalarDmnExporter().export(verified, DmnVersion.DMN_1
 
 The toolkit provides automated verification and release utilities in `tools/`:
 
-- **3,437-Case TCK Regression Ratchet (`P19.1`)**: `python tools/verify_tck_ratchet.py`
+- **3,439-Case TCK Regression Ratchet (`P19.1`)**: `python tools/verify_tck_ratchet.py`
 - **External Consumer Smoke (`P17.4`, Maven + CLI + Rust)**: `python tools/verify_external_consumer.py --offline --with-rust`
 - **Java Public API & Protobuf Wire-Compatibility Gate**: `python tools/verify_api_and_wire_compat.py`
 - **End-to-End Data Quality Adoption Parity (Java ↔ Rust)**: `python tools/verify_adoption_example.py --offline`
