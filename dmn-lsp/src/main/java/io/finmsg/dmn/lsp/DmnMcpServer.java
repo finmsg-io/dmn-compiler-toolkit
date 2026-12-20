@@ -996,7 +996,7 @@ public final class DmnMcpServer {
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("protocolVersion", negotiated);
 		result.put("capabilities", capabilities);
-		result.put("serverInfo", Map.of("name", "dmn-mcp", "version", "1.6.0"));
+		result.put("serverInfo", Map.of("name", "dmn-mcp", "version", "1.7.0"));
 		return result;
 	}
 

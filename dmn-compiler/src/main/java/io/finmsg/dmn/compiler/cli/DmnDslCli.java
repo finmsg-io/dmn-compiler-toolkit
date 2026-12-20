@@ -63,7 +63,7 @@ public final class DmnDslCli {
 	public static final int EXIT_USAGE = DmnOutcomeStatus.MALFORMED_FIXTURE_OR_USAGE.exitCode();
 	public static final int EXIT_TARGET_UNSUPPORTED = DmnOutcomeStatus.TARGET_UNSUPPORTED.exitCode();
 
-	public static final String CLI_VERSION = "1.6.0";
+	public static final String CLI_VERSION = "1.7.0";
 	private final PrintStream out;
 	private final PrintStream err;
 
