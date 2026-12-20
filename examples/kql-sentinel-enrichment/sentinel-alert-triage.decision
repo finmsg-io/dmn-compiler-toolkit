@@ -1,0 +1,33 @@
+model "sentinel_alert_triage"
+namespace "https://finmsg.io/examples/kql/sentinel-alert-triage"
+id "sentinel-alert-triage"
+
+input FailedLogins: number
+input ImpossibleTravel: boolean
+input RiskyCountry: boolean
+input MfaSatisfied: boolean
+
+decision RiskScore: number
+  requires FailedLogins, ImpossibleTravel, RiskyCountry, MfaSatisfied
+  table collect sum {
+    when FailedLogins: number | ImpossibleTravel: boolean | RiskyCountry: boolean | MfaSatisfied: boolean => number
+    | >= 20 | - | - | - | => 45.0
+    | [5..20) | - | - | - | => 20.0
+    | - | true | - | - | => 40.0
+    | - | - | true | - | => 25.0
+    | - | - | - | false | => 15.0
+  }
+
+decision Severity: string
+  requires RiskScore
+  table first {
+    when RiskScore: number => string
+    | >= 80 | => "High"
+    | >= 45 | => "Medium"
+    | >= 15 | => "Low"
+    | - | => "Informational"
+  }
+
+decision EscalateToSoc: boolean
+  requires Severity, ImpossibleTravel
+  = Severity = "High" or (Severity = "Medium" and ImpossibleTravel)

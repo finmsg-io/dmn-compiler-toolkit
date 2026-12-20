@@ -15,7 +15,7 @@ Instead of interpreting XML at request time, it parses DMN XML or `.decision` DS
 | **DMN Modeler & Analyst** | [Modeler & Analyst Guide](guides/modeler-guide.md) · [Authoring DSL (`.decision`)](dsl.md) · [VS Code Plugin Tutorial](guides/vscode-plugin-tutorial.md) |
 | **Java / JVM Developer** | [Getting Started](getting-started.md) · [Java Developer Guide](guides/developer-guide.md) · [GraalVM Native & `dmnc` CLI](guides/graalvm-native-guide.md) |
 | **Rust & WebAssembly Developer** | [Standalone Rust Generator](guides/rust-generator-guide.md) · [WebAssembly (`wasm32`) Guide](guides/webassembly-guide.md) · [Live WASM Playground](playground.md) |
-| **Data & Streaming Engineer** | [Apache Spark SQL Guide](guides/spark-sql-developer-guide.md) · [Apache Flink SQL Guide](guides/flink-sql-developer-guide.md) · [Apache Kafka Streams Guide](guides/kafka-streams-developer-guide.md) · [Performance & Benchmarks](guides/performance-and-benchmarks.md) |
+| **Data & Streaming Engineer** | [Apache Spark SQL Guide](guides/spark-sql-developer-guide.md) · [Apache Flink SQL Guide](guides/flink-sql-developer-guide.md) · [Apache Kafka Streams Guide](guides/kafka-streams-developer-guide.md) · [Microsoft KQL Guide](guides/kql-developer-guide.md) · [Performance & Benchmarks](guides/performance-and-benchmarks.md) |
 | **Enterprise Architect** | [Enterprise Architect Guide](guides/architect-guide.md) · [Architecture Overview](architecture.md) · [Backend Capability Matrix](architecture/backend-parity-matrix.md) |
 | **IDE & AI Tooling Integrator** | [LSP & VS Code Extension](guides/lsp-and-vscode-guide.md) · [MCP Server & Workbench Tutorial](guides/mcp-server-tutorial.md) · [Portable DMNIR (v1.0)](dmnir.md) |
 

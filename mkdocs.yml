@@ -60,6 +60,7 @@ nav:
       - Apache Spark SQL Developer Guide: guides/spark-sql-developer-guide.md
       - Apache Flink SQL Developer Guide: guides/flink-sql-developer-guide.md
       - Apache Kafka Streams Developer Guide: guides/kafka-streams-developer-guide.md
+      - Microsoft KQL Developer Guide: guides/kql-developer-guide.md
       - Performance & Benchmarks: guides/performance-and-benchmarks.md
       - Enterprise Architect Guide: guides/architect-guide.md
       - Java Developer Guide: guides/developer-guide.md

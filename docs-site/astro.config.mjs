@@ -232,6 +232,7 @@ export default defineConfig({
             { label: 'Apache Kafka Streams Guide', slug: 'guides/kafka-streams-developer-guide' },
             { label: 'Apache Spark SQL Guide', slug: 'guides/spark-sql-developer-guide' },
             { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
+            { label: 'Microsoft KQL Guide (ADX / Fabric / Sentinel)', slug: 'guides/kql-developer-guide' },
             { label: 'Standalone Rust Guide', slug: 'guides/rust-generator-guide' },
             { label: 'WebAssembly Browser Tutorial', slug: 'guides/wasm-browser-tutorial' },
           ],
