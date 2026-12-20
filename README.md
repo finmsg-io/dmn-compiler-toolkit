@@ -1,7 +1,7 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
-[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(9%20Backends)-16a34a)](docs/tck-conformance.md)
+[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(10%20Backends)-16a34a)](docs/tck-conformance.md)
 [![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
 [![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
 [![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
@@ -45,13 +45,14 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 9 execution backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each — **30,951 / 30,951** total executions on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+- **100.00% self-verified conformance across all 10 backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each — **34,390 / 34,390** total outcomes on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
   - **Portable DMNIR Java (`dmnir -> java`)**: **3,439 / 3,439 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
   - **Standalone Rust (`dmnir -> rust`)**: **3,439 / 3,439 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency (plus `--target wasm` and Linux `x86_64`/`aarch64` `--target cdylib`)
   - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,439 / 3,439 (100.00%)** each
   - **Apache Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
   - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
   - **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`, `-Ptck,tck-kafka`)**: **3,439 / 3,439 (100.00%)** in-process with Lossless JSON, Protobuf & Avro (`logicalType: decimal`) codecs, `dmn.outcome/1` DLQ routing, atomic hot-reload, Chicory WASM & Linux Panama FFM Rust `cdylib`
+  - **Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql`)**: **3,439 / 3,439 native pure KQL lowering (100.00%, 0 fallback)** for Azure Data Explorer, Microsoft Fabric RTI & Sentinel (zero Azure SDK deps, exact 128-bit `decimal`) + live Docker Kustainer execution parity in CI
   - **Generic gRPC (`optimized-generated-grpc`)**: **3,439 / 3,439 (100.00%)** over real HTTP/2 and binary Protobuf
   - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,439 / 3,439 (100.00%)** across 3,542 completed typed RPCs
 - **Verified Cross-Provider Benchmarks (Java, Rust, Spark SQL & Kafka Streams)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries) and [Executive PDF Report](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf):

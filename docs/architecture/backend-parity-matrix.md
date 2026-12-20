@@ -67,7 +67,7 @@ generated-Java parity/comparator regressions.
 
 The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 cases**):
 
-- **All 9 backends pass 3,439 / 3,439 (100.00%)** (`30,951 / 30,951` total executions, `0` failures, `0` errors):
+- **All 10 backends pass 3,439 / 3,439 (100.00%)** (`34,390 / 34,390` total outcomes, `0` failures, `0` errors):
   - Standalone Rust (`dmnir -> rust`, dynamic API): **3,439 / 3,439 (100.00%)**
   - Portable DMNIR Java (`dmnir -> java`): **3,439 / 3,439 (100.00%)** (`73.31 s`)
   - Java Interpreter (`optimized-interpreter`): **3,439 / 3,439 (100.00%)** (`28.57 s`)
@@ -77,7 +77,7 @@ The [public TCK record](../tck-conformance.md) owns current figures and provenan
   - Generic gRPC (`optimized-generated-grpc`): **3,439 / 3,439 (100.00%)** (`3,439` RPCs, `101.2 s`)
   - Typed gRPC (`optimized-generated-typed-grpc`): **3,439 / 3,439 (100.00%)** (`3,542` RPCs, `0` unsupported, `905.6 s`)
   - Apache Kafka Streams `4.x` (`-Ptck,tck-kafka` / `KafkaStreamsTckExecutionTest`): **3,439 / 3,439 (100.00%)** (`20.15 s`, lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml`)
-- **Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql` / `KqlTckExecutionTest`):** **3,439 / 3,439 (100.00%)** native pure KQL lowering (**0 fallback**, `33.92 s`, zero Azure SDK deps) plus live Docker Kustainer (`mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest`) tabular & `.create-or-alter function` execution parity vs `DmnRuntime` (`DmnKqlKustainerParityTest` in `Maven CI`).
+  - Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql` / `KqlTckExecutionTest`): **3,439 / 3,439 native pure KQL lowering (100.00%)** (**0 fallback**, `33.92 s`) + live Docker Kustainer execution parity vs `DmnRuntime` (`DmnKqlKustainerParityTest` in `Maven CI`)
 - [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` (`3,439` cases), Spark `4.2.0` and JDK `25`.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,
