@@ -8,7 +8,7 @@ Teams adopt the **DMN Compiler Toolkit** to eliminate decision-engine bottleneck
 
 - **JVM Microservices — 185× to 552× faster than tested legacy JVM interpreters:** Compiled Java reaches **`13.70M ops/s`** (Small), **`3.44M ops/s`** (Medium), and **`209.5k ops/s`** on full OMG Ch. 11 loan origination — passing complex models where other JVM engines fail. → [How Generated Java achieves this](#1-why-generated-java-dmn-generator-java-is-a-major-jvm-asset)
 - **Native Rust & Arrow FFI — 5× to 76× faster than compiled Java with zero GC pauses:** Standalone Rust reaches **`68.99M ops/s`** (Small), **`263.2M ops/s`** (Medium), and **`1.38M ops/s`** (Big OMG Ch. 11), plus **`31.07M rows/s`** zero-copy Arrow FFI for Python/Polars/DuckDB. → [How Standalone Rust achieves this](#2-standalone-rust-dmn-generator-rust-pub-mod-typed)
-- **Lakehouse & Streaming — zero-UDF SQL and zero-hop Kafka Streams:** Apache Spark SQL processes up to **`946k rows/s`** with **`0` UDFs** (`100%` native Catalyst SQL), Apache Flink SQL `2.3.1` processes up to **`185k rows/s`** with **`0` UDFs** and **`0` hash shuffles**, and Apache Kafka Streams `4.x` evaluates rules **in-process** at **`9,446 records/s`** end-to-end through `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope framing (not raw processor speed; DMN evaluation itself is `0.073 µs`). → [Complete Cross-Provider Shootout](#3-complete-cross-provider-shootout-single-threaded)
+- **Lakehouse & Streaming — zero-UDF SQL, Microsoft KQL, and zero-hop Kafka Streams:** Apache Spark SQL processes up to **`946k rows/s`** with **`0` UDFs** (`100%` native Catalyst SQL), Apache Flink SQL `2.3.1` reaches **`200.5k rows/s`** (Small, **`2.40×` faster** in `v1.7.0`), **`191.0k rows/s`** (Medium), and **`23.6k rows/s`** (Big OMG Ch. 11, **`1.99×` faster**) with **`0` UDFs** and **`0` hash shuffles**, Apache Kafka Streams `4.x` reaches **`406,713 rec/s`** (`2.46 µs/rec`, `1` thread) with binary Protobuf (`DmnProtobufRecordCodec`) and **`6,401–9,446 rec/s`** end-to-end through `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope framing, and Microsoft KQL compiles 32-rule binary range trees + vectorized `in (...)` probes in **`548.5 µs` (`1,823 compiles/s`)**. → [Complete Cross-Provider Shootout](#3-complete-cross-provider-shootout-single-threaded)
 
 ---
 
@@ -32,8 +32,9 @@ The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughp
 | **Zero-Copy Arrow FFI (`pub mod arrow_ffi`)** | **31.07M rows/s** (Small) and **756.8k rows/s** (Big OMG Ch. 11, 4 nested `Struct`s, 11 output cols) on 1 core | Zero-dependency Apache Arrow C Data Interface for **Python/PyArrow, Polars, DuckDB, Spark, and Java Panama FFM** with `10,000 / 10,000` exact parity |
 | **Multi-Core Rust Scaling (4–8 Threads / 4 Physical Cores)** | **2.56M OMG Ch. 11 routing ops/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling across the 4 measured physical cores (`2.37×–3.98×`) |
 | **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | **946k rows/s** (Small), **358k rows/s** (Medium), **52k rows/s** (Big OMG Ch. 11) with **0 UDFs** | 100% native Catalyst Whole-Stage CodeGen SQL (`native=100%, fallback=0`), **600/600 exact parity**, zero JVM/Python UDF serialization tax |
-| **Pure-CTE Apache Flink SQL (`dmn-generator-flinksql`)** | **83.6k rows/s** (Small), **185.0k rows/s** (Medium), **11.9k rows/s** (Big OMG Ch. 11) on `1M` rows (`P=4`, `0` UDFs, `0` hash shuffles) | Stateless per-row Flink `2.3.1` SQL (`3,439 / 3,439` native TCK PASS); `v1.7.0` `SQL-OPT-02` narrows `DECIMAL(38,10)` → unboxed `DECIMAL(18,s)` to remove heap `BigDecimal` overhead |
-| **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)** | **`9,446 records/s`** (`105.9 µs/record`) Generated Java / **`3,513 records/s`** (`284.7 µs/record`) `DmnRuntime` — **end-to-end `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope & 5 UTF-8 headers** (not raw processor speed; Small `traffic-violation.dmn`, 50k records, 1 thread) | Zero-hop in-process evaluation (`2.7×` end-to-end speedup with Generated Java); **>99% of `105.9 µs` is `TopologyTestDriver` harness + double JSON parse/serialize**, while bare Generated Java evaluation is `0.073 µs` — real Kafka Streams threads with binary Protobuf/Avro codecs run substantially faster; **3,439 / 3,439 (100.00%)** TCK verified |
+| **Pure-CTE Apache Flink SQL (`dmn-generator-flinksql`, `SQL-OPT-01/02`)** | **200.5k rows/s** (Small, **`2.40×`** vs `v1.6.0`), **191.0k rows/s** (Medium), **23.6k rows/s** (Big OMG Ch. 11, **`1.99×`** vs `v1.6.0`) on `1M` rows (`P=4`, `0` UDFs, `0` hash shuffles) | Stateless per-row Flink `2.3.1` SQL (`3,439 / 3,439` native TCK PASS); shared CTE CSE + Janino stage splitting + compact `DECIMAL(18, s)` narrowing (`2.05×` speedup on `100k` rows vs wide `DECIMAL(38,10)`) |
+| **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)** | **`406,713 rec/s`** (`2.46 µs/rec`) Binary Protobuf + Compiled Java / **`109,829 rec/s`** (`9.11 µs/rec`) Binary Protobuf + `DmnRuntime` (`1` thread); **`6,401–9,446 rec/s`** end-to-end `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope & 5 UTF-8 headers | Zero-hop in-process evaluation (`63.5×` faster with binary Protobuf vs. `TopologyTestDriver` + JSON text framing, proving `>98%` of harness latency is mock-broker + JSON ser/de); **3,439 / 3,439 (100.00%)** TCK verified |
+| **Microsoft KQL (`dmn-generator-kql`)** | **`548.5 µs/compile`** (`1,823 compiles/s`) for 32-rule balanced binary range-tree `iff(...)` + 8-way vectorized `in (...)` hash-set lowering; live `100k`-row Kustainer benchmark (`DmnKqlKustainerBenchmarkTest`) in Linux CI | Zero Azure SDK compile dependencies; **3,439 / 3,439 (100.00%)** native TCK lowering (`0` fallback) for ADX, Microsoft Fabric Eventhouse, and Microsoft Sentinel |
 
 > **Downloadable Executive PDF Report:** [dmn-compiler-toolkit-performance-executive-report.pdf](../reports/dmn-compiler-toolkit-performance-executive-report.pdf)
 
@@ -183,20 +184,37 @@ Measured baseline on `local[4]` (`10,000` rows, `warmup=1`, `iters=3`, `0` UDFs,
 
 *Key findings:* (1) Physical plans contain **0 unexpected `Exchange` shuffles** across all three tiers; (2) on small `10k`-row batches, Catalyst planning (`148–1,288 ms`) accounts for ~40–60% of wall time, whereas at `1M` rows (`-Dspark.bench.full=true`) planning is amortized (`946k` S / `358k` M / `52k` Big rows/s); (3) all Spark numbers represent **cached batch amortized cost**, not single-request latency or distributed cluster scaling.
 
-### Pure-CTE Apache Flink 2.3.1 SQL Benchmark & Physical Plan Baseline (`FlinkSqlPureCteBatchThroughputTest`)
+### Pure-CTE Apache Flink 2.3.1 SQL Benchmark & `v1.7.0` Tuning Gains (`FlinkSqlPureCteBatchThroughputTest`)
 
-Measured on a **persistent shared `MiniCluster`** (`execution.target=remote`, `pipeline.object-reuse=true`, unthrottled `datagen` `'rows-per-second'='100000000'` → `blackhole` sink, `0` UDFs, `P=4`, `warmup=2`, `iters=3`, exact row-count parity verified on every tier):
+Measured on a **persistent shared `MiniCluster`** (`execution.target=remote`, `pipeline.object-reuse=true`, unthrottled `datagen` `'rows-per-second'='100000000'` → `blackhole` sink, `0` UDFs, `P=4`, `warmup=1`, `iters=3`, exact row-count parity verified on every tier):
 
-| Workload (`P=4`, Flink `2.3.1` BATCH, Persistent `MiniCluster`) | HashEx | Rows | Median Plan | Median Exec (Full Batch) | Exec Min..Max | Exec Throughput | Per-Record Cost |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Small (`Traffic Violation`, 2 dec)** | `0` | `100,000` | `938.56 ms` | `3,972.93 ms` | `3,845.52..6,420.68 ms` | `25,170 rows/s` | `39.73 µs/row` |
-| **Small (`Traffic Violation`, 2 dec)** | `0` | `1,000,000` | `717.03 ms` | `11,965.17 ms` | `9,346.16..14,819.89 ms` | **`83,576 rows/s`** | **`11.97 µs/row`** |
-| **Medium (`abigone`, 21 dec DRG)** | `0` | `100,000` | `437.32 ms` | `2,272.43 ms` | `2,116.96..2,282.14 ms` | `44,006 rows/s` | `22.72 µs/row` |
-| **Medium (`abigone`, 21 dec DRG)** | `0` | `1,000,000` | `311.78 ms` | `5,404.45 ms` | `5,086.18..5,594.28 ms` | **`185,033 rows/s`** | **`5.40 µs/row`** |
-| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `100,000` | `3,771.60 ms` | `18,549.75 ms` | `15,427.28..19,024.53 ms` | `5,391 rows/s` | `185.50 µs/row` |
-| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `1,000,000` | `1,716.22 ms` | `84,247.84 ms` | `77,334.89..88,058.18 ms` | **`11,870 rows/s`** | **`84.25 µs/row`** |
+| Workload (`P=4`, Flink `2.3.1` BATCH, Persistent `MiniCluster`) | HashEx | Rows | `v1.6.0` Baseline | `v1.7.0` (`SQL-OPT-01/02`) | Speedup | Per-Record Cost (`v1.7.0`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Small (`Traffic Violation`, `DECIMAL(38,10)`)** | `0` | `100,000` | `25,170 rows/s` | `26,747 rows/s` | `1.06×` | `37.39 µs/row` |
+| **Small (`Traffic Violation`, compact `DECIMAL(18,2)`)** | `0` | `100,000` | `25,170 rows/s` | **`54,755 rows/s`** | **`2.18×`** (`2.05×` vs wide) | **`18.26 µs/row`** |
+| **Small (`Traffic Violation`, `1M` rows)** | `0` | `1,000,000` | `83,576 rows/s` | **`200,455 rows/s`** | **`2.40×`** | **`4.99 µs/row`** |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `100,000` | `44,006 rows/s` | **`55,533 rows/s`** | **`1.26×`** | **`18.01 µs/row`** |
+| **Medium (`abigone`, 21 dec DRG)** | `0` | `1,000,000` | `185,033 rows/s` | **`191,020 rows/s`** | **`1.03×`** | **`5.24 µs/row`** |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `100,000` | `5,391 rows/s` | **`9,192 rows/s`** | **`1.71×`** | **`108.79 µs/row`** |
+| **Big (`OMG Ch. 11`, 11 dec, 10 BKMs)** | `0` | `1,000,000` | `11,870 rows/s` | **`23,562 rows/s`** | **`1.99×`** | **`42.44 µs/row`** |
 
-*Methodology notes:* `Median Exec` is the full-batch execution time for all `100,000` or `1,000,000` rows; `Per-Record Cost` is the amortized cost per row (`Median Exec / Rows`). Reusing a persistent `MiniCluster` and setting `'rows-per-second' = '100000000'` eliminates both ephemeral per-job cluster startup (~4 s) and `datagen`'s default 10,000 rows/s throttle. Physical-plan inspection (`env.explainSql`) confirms **`0` hash-shuffle exchanges (`HashEx = 0`) across all three tiers** after adding `FLATTEN` unwrapping to `tryEmitAlgebraicSum` in `FlinkSqlExpressionEmitter`, ensuring stateless per-row evaluation in both batch and append-only streaming modes.
+*Methodology notes:* `Median Exec` is the full-batch execution time for all `100,000` or `1,000,000` rows; `Per-Record Cost` is the amortized cost per row (`Median Exec / Rows`). At `1,000,000` rows on `P=4`, Small and Medium both saturate the built-in `datagen` sequence-source ceiling (~`200k rows/s`). Physical-plan inspection (`env.explainSql`) confirms **`0` hash-shuffle exchanges (`HashEx = 0`) across all tiers**, and `v1.7.0` `SQL-OPT-01` (shared CTE CSE + 12 KB Janino stage splitting) + `SQL-OPT-02` (compact unboxed `DECIMAL(18, s)` narrowing) nearly double Big OMG Ch. 11 throughput (`11.9k` → `23.6k rows/s`) and cut `100k` Small execution time in half (`3,739 ms` → `1,826 ms`).
+
+### Apache Kafka Streams 4.1.0 Throughput Breakdown (`KafkaStreamsThroughputBenchmarkTest`)
+
+Single-threaded breakdown on `Traffic Violation` (`50,000` records, `5,000` warmup) isolating raw DMN evaluation and binary Protobuf decoding from `TopologyTestDriver` + Lossless JSON framing:
+
+| Mode (1 Thread, OpenJDK `25.0.2`) | Records | Throughput | Cost / Record | vs. JSON Harness |
+| --- | ---: | ---: | ---: | ---: |
+| **Binary Protobuf (`DmnProtobufRecordCodec` + Compiled Java)** | `50,000` | **`406,713 rec/s`** | **`2.46 µs`** | **`63.5×`** |
+| **Raw Compiled Java (`DmnKafkaStreamsEvaluator`, pre-decoded `Map`)** | `50,000` | **`359,309 rec/s`** | **`2.78 µs`** | **`56.1×`** |
+| **Binary Protobuf (`DmnProtobufRecordCodec` + `DmnRuntime` interpreter)** | `50,000` | **`109,829 rec/s`** | **`9.11 µs`** | **`17.2×`** |
+| **End-to-End `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` + 5 headers** | `20,000` | `6,401 rec/s` | `156.22 µs` | `1.0×` |
+
+### Microsoft KQL (`dmn-generator-kql`) Codegen & Kustainer Benchmark (`DmnKqlKustainerBenchmarkTest`)
+
+- **32-rule balanced binary range-tree `iff(...)` + 8-way vectorized `in (...)` hash-set codegen:** **`548.5 µs/compile`** (`1,823 compiles/s`, `4,510`-char KQL output, `0` Azure SDK deps, `3,439 / 3,439` native TCK lowering).
+- **Live Kustainer (`kustainer-linux`) `100,000`-row columnar benchmark:** `DmnKqlKustainerBenchmarkTest.measuresLiveKustainerColumnarThroughputWhenDockerAvailable` runs live on Docker-enabled Linux CI runners and auto-skips on hosts without Docker Desktop.
 
 ---
 

@@ -266,6 +266,14 @@ class FlinkSqlPureCteBatchThroughputTest {
 		String trafficSql = trafficGen.sqlFiles().get("Decision_" + actionSlot + ".sql");
 		assertThat(trafficSql).contains("cte_0 AS (");
 
+		DmnFlinkSqlGeneratorOptions compactOpts = DmnFlinkSqlGeneratorOptions.autoCompactDecimal(
+				trafficComp.optimizedRuntimeModel().orElseThrow(), "traffic_batch_compact_input",
+				Map.of(speedSlot, "driver_speed", limitSlot, "speed_limit", actionSlot, "enforcement_action"));
+		DmnFlinkSqlGeneratorResult trafficCompactGen = generator
+				.generate(trafficComp.optimizedRuntimeModel().orElseThrow(), compactOpts);
+		assertThat(trafficCompactGen.allNative()).isTrue();
+		String trafficCompactSql = trafficCompactGen.sqlFiles().get("Decision_" + actionSlot + ".sql");
+
 		for (int p : parallelisms) {
 			TableEnvironment env = createEnv(streaming, p);
 			for (long n : rowCounts) {
@@ -275,8 +283,17 @@ class FlinkSqlPureCteBatchThroughputTest {
 						+ "CAST(25 + MOD(id * 11, 9) * 10 + (MOD(id * 29, 65) - 15) AS DECIMAL(38, 10)) AS `driver_speed`, "
 						+ "CAST(25 + MOD(id * 11, 9) * 10 AS DECIMAL(38, 10)) AS `speed_limit` "
 						+ "FROM `traffic_seq`");
-				measurePureCte(env, "small-traffic-violation (2-dec)", trafficSql, "enforcement_action", "traffic_sink",
+				measurePureCte(env, "small-traffic (DECIMAL(38,10))", trafficSql, "enforcement_action", "traffic_sink",
 						"STRING", n, p, warmup, measured, dumpExplain, true);
+
+				env.executeSql("DROP TEMPORARY VIEW IF EXISTS `traffic_batch_compact_input`");
+				env.executeSql("CREATE TEMPORARY VIEW `traffic_batch_compact_input` AS SELECT "
+						+ "CAST(25 + MOD(id * 11, 9) * 10 + (MOD(id * 29, 65) - 15) AS " + compactOpts.decimalTypeSql()
+						+ ") AS `driver_speed`, " + "CAST(25 + MOD(id * 11, 9) * 10 AS " + compactOpts.decimalTypeSql()
+						+ ") AS `speed_limit` " + "FROM `traffic_seq`");
+				measurePureCte(env, "small-traffic (" + compactOpts.decimalTypeSql() + ")", trafficCompactSql,
+						"enforcement_action", "traffic_compact_sink", "STRING", n, p, warmup, measured, dumpExplain,
+						true);
 			}
 		}
 
