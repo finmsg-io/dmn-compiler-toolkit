@@ -60,7 +60,10 @@ public final class DmnKqlGenerator {
 		}
 
 		List<RuntimeDecision> ordered = selectAndOrderDecisions(model.decisions(), options.targetDecisionIds());
-		KqlExpressionEmitter emitter = new KqlExpressionEmitter(slotNames, bkmBySlot);
+		Map<Integer, Map<String, RuntimeFunctionDefinition>> contextFunctions = extractContextFunctions(model);
+		KqlExpressionEmitter emitter = new KqlExpressionEmitter(slotNames, bkmBySlot, contextFunctions,
+				options.externalJavaPolicy());
+		KqlConstantFolder constFolder = new KqlConstantFolder(model, options.externalJavaPolicy());
 
 		Map<String, String> outputColumns = new LinkedHashMap<>();
 		List<DecisionStep> steps = new ArrayList<>();
@@ -69,7 +72,7 @@ public final class DmnKqlGenerator {
 				continue;
 			}
 			String colName = slotNames.get(decision.resultSlot());
-			String kqlExpr = emitter.emitDecision(decision);
+			String kqlExpr = constFolder.tryFoldDecisionToKql(decision).orElseGet(() -> emitter.emitDecision(decision));
 			steps.add(new DecisionStep(colName, kqlExpr));
 			outputColumns.put(colName, KqlTypeMapper.toKqlType(decision.type()));
 		}
@@ -82,6 +85,87 @@ public final class DmnKqlGenerator {
 		files.put(DmnKqlGeneratorResult.STORED_FUNCTION_FILE, storedFunctionKql);
 
 		return new DmnKqlGeneratorResult(files, inputColumns, outputColumns, options.outputMode());
+	}
+
+	/**
+	 * Diagnoses any decisions in {@code optimizedModel} that cannot currently be
+	 * lowered natively to pure KQL. Returns an empty map when every decision is
+	 * 100% native KQL.
+	 */
+	public Map<Integer, String> diagnoseUnsupportedReasons(RuntimeOptimizedModel optimizedModel,
+			DmnKqlGeneratorOptions options) {
+		Objects.requireNonNull(optimizedModel, "optimizedModel");
+		Objects.requireNonNull(options, "options");
+		RuntimeModel model = optimizedModel.model();
+		Map<Integer, String> slotNames = new LinkedHashMap<>();
+		for (RuntimeInput input : model.inputs()) {
+			slotNames.put(input.valueSlot(),
+					options.customSlotNames().getOrDefault(input.valueSlot(), "input_" + input.valueSlot()));
+		}
+		Map<Integer, RuntimeBkm> bkmBySlot = new HashMap<>();
+		for (RuntimeBkm bkm : model.businessKnowledgeModels()) {
+			slotNames.put(bkm.resultSlot(),
+					options.customSlotNames().getOrDefault(bkm.resultSlot(), "bkm_" + bkm.resultSlot()));
+			bkmBySlot.put(bkm.resultSlot(), bkm);
+		}
+		for (RuntimeDecision decision : model.decisions()) {
+			slotNames.put(decision.resultSlot(),
+					options.customSlotNames().getOrDefault(decision.resultSlot(), "decision_" + decision.resultSlot()));
+			if (decision.expression().isPresent()
+					&& decision.expression().get() instanceof RuntimeFunctionDefinition fn) {
+				bkmBySlot.put(decision.resultSlot(), new RuntimeBkm(decision.id(), decision.resultSlot(),
+						decision.type(), decision.dependencies(), RuntimeFunctionKind.FEEL, Optional.of(fn)));
+			}
+		}
+		Map<Integer, Map<String, RuntimeFunctionDefinition>> contextFunctions = extractContextFunctions(model);
+		KqlExpressionEmitter emitter = new KqlExpressionEmitter(slotNames, bkmBySlot, contextFunctions,
+				options.externalJavaPolicy());
+		KqlConstantFolder constFolder = new KqlConstantFolder(model, options.externalJavaPolicy());
+		Map<Integer, String> reasons = new LinkedHashMap<>();
+		for (RuntimeDecision decision : selectAndOrderDecisions(model.decisions(), options.targetDecisionIds())) {
+			if (decision.expression().isPresent() && decision.expression().get() instanceof RuntimeFunctionDefinition) {
+				continue;
+			}
+			if (constFolder.tryFoldDecisionToKql(decision).isPresent()) {
+				continue;
+			}
+			try {
+				emitter.emitDecision(decision);
+			} catch (RuntimeException ex) {
+				reasons.put(decision.id(), ex.getMessage());
+			}
+		}
+		return reasons;
+	}
+
+	private static Map<Integer, Map<String, RuntimeFunctionDefinition>> extractContextFunctions(RuntimeModel model) {
+		Map<Integer, Map<String, RuntimeFunctionDefinition>> result = new HashMap<>();
+		for (RuntimeDecision decision : model.decisions()) {
+			if (decision.expression().isPresent()
+					&& decision.expression().get() instanceof RuntimeContextExpression ctx) {
+				Map<String, RuntimeFunctionDefinition> fns = new LinkedHashMap<>();
+				collectContextFunctions("", ctx, fns);
+				if (!fns.isEmpty()) {
+					result.put(decision.resultSlot(), fns);
+				}
+			}
+		}
+		return result;
+	}
+
+	private static void collectContextFunctions(String prefix, RuntimeContextExpression ctx,
+			Map<String, RuntimeFunctionDefinition> out) {
+		for (RuntimeContextEntry entry : ctx.entries()) {
+			if (entry.name().isEmpty()) {
+				continue;
+			}
+			String key = prefix.isEmpty() ? entry.name() : prefix + "." + entry.name();
+			if (entry.expression() instanceof RuntimeFunctionDefinition fn) {
+				out.put(key, fn);
+			} else if (entry.expression() instanceof RuntimeContextExpression nested) {
+				collectContextFunctions(key, nested, out);
+			}
+		}
 	}
 
 	private record DecisionStep(String columnName, String expression) {
