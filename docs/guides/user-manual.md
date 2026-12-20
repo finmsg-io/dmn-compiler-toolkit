@@ -138,7 +138,7 @@ See [Portable DMNIR](../dmnir.md) for wire details and capability negotiation.
 
 ## 5. Choosing an Execution Backend
 
-Every backend is verified at **3,437 / 3,437 (100.00%)** on the pinned official OMG DMN TCK (revision `ce9dbb4fd378cd5e07f38282dd32ad253b22d940`; see [TCK Conformance](../tck-conformance.md)):
+Every backend is verified at **3,439 / 3,439 (100.00%)** on the pinned official OMG DMN TCK (revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`; see [TCK Conformance](../tck-conformance.md)):
 
 | Backend | Module / Crate | Best For |
 | --- | --- | --- |

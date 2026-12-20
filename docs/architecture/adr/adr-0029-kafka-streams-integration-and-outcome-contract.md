@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed (Drafted for `KS-01` ratification) |
+| Status | Accepted (Implemented in `v1.6.0`) |
 | Decision | ADR-0029 |
 | Date | 2026-12-19 |
 | Work Package | `KS-01` (`IDEA-022` — Apache Kafka Streams Integration) |
@@ -10,7 +10,7 @@
 
 ## Context
 
-Through Release `1.5.2`, the FinMsg DMN Compiler Toolkit delivers 100.00% OMG DMN TCK compliance (`3,437 / 3,437`) across 8 execution backends (interpreter, generated Java, portable Java, standalone Rust + Arrow FFI, WebAssembly, Apache Spark SQL, Apache Flink SQL, and gRPC), frozen portable `DMNIR v1.0` with canonical-wire SHA-256 digests ([ADR-0027](adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)), zero-overhead-when-disabled execution tracing (`evaluateWithTrace`), and ratified exact-value / outcome contracts (`DmnValueCodec` and `dmn.outcome/1` in [Unified Decision DevX Contracts](../../specs/decision-devx-contracts-v1.md)).
+Through Release `1.5.2`, the FinMsg DMN Compiler Toolkit delivers 100.00% OMG DMN TCK compliance (`3,439 / 3,439`) across 8 execution backends (interpreter, generated Java, portable Java, standalone Rust + Arrow FFI, WebAssembly, Apache Spark SQL, Apache Flink SQL, and gRPC), frozen portable `DMNIR v1.0` with canonical-wire SHA-256 digests ([ADR-0027](adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)), zero-overhead-when-disabled execution tracing (`evaluateWithTrace`), and ratified exact-value / outcome contracts (`DmnValueCodec` and `dmn.outcome/1` in [Unified Decision DevX Contracts](../../specs/decision-devx-contracts-v1.md)).
 
 Event-driven JVM services running **Apache Kafka Streams** frequently need deterministic, low-latency, in-process DMN evaluation on streaming topologies (enrichment, routing, compliance gating, and policy replay) without introducing:
 

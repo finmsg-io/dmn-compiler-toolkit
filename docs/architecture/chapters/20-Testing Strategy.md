@@ -65,15 +65,15 @@ Semantic-analysis tests verify:
 <a id="contents-section-4"></a>
 ## 20.4 Official OMG DMN TCK Conformance Suite
 
-The primary correctness oracle for the entire toolkit is the pinned official OMG DMN TCK suite (`ce9dbb4fd378cd5e07f38282dd32ad253b22d940`, **3,437 CL2/CL3 cases**) executed by `dmn-tck-runner` and `dmn-generator-rust`:
+The primary correctness oracle for the entire toolkit is the pinned official OMG DMN TCK suite (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) executed by `dmn-tck-runner` and `dmn-generator-rust`:
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    Root["Official OMG DMN TCK Suite (3,437 cases)"] --> CL2["Compliance Level 2 official test models (CL2)"]
+    Root["Official OMG DMN TCK Suite (3,439 cases)"] --> CL2["Compliance Level 2 official test models (CL2)"]
     Root --> CL3["Compliance Level 3 official test models (CL3)"]
     Root --> Parity["100.00% 8-backend value parity<br/>(Interpreter, Direct/Portable Java, Rust, Spark SQL, Flink SQL, Generic & Typed gRPC)"]
 ```
 
-- **8-backend TCK pass rate:** **3,437 / 3,437 (100.00%)** on each of all 8 backends (`27,496 / 27,496` passing outcomes, `0` failures, `0` errors, `0` skipped, `0` SQL fallbacks), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
-- **Additional verification layers:** `10,311 / 10,311` DMNIR → DMN `1.3`/`1.5`/`1.6` XML round-trip executions, mandatory Node.js `wasm_abi` CI & Playwright browser E2E, `FeelContinuousFuzzTest`, 16-thread concurrency & `ExternalJavaPolicy` isolation tests, calibrated JaCoCo coverage floors, live MCP stdio harness, and CI-tested adoption/Flink streaming examples. See the [TCK conformance record](../../tck-conformance.md).
+- **8-backend TCK pass rate:** **3,439 / 3,439 (100.00%)** on each of all 8 backends (`27,512 / 27,512` passing outcomes, `0` failures, `0` errors, `0` skipped, `0` SQL fallbacks), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
+- **Additional verification layers:** `10,317 / 10,317` DMNIR → DMN `1.3`/`1.5`/`1.6` XML round-trip executions, mandatory Node.js `wasm_abi` CI & Playwright browser E2E, `FeelContinuousFuzzTest`, 16-thread concurrency & `ExternalJavaPolicy` isolation tests, calibrated JaCoCo coverage floors, live MCP stdio harness, and CI-tested adoption/Flink streaming examples. See the [TCK conformance record](../../tck-conformance.md).

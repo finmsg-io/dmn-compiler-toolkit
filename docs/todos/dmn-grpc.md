@@ -1,7 +1,7 @@
 # `dmn-grpc` TODO List
 
 Last reviewed: 2026-12-06
-Current status: **Generator/adapter foundation, typed/generic 3,437-case TCK conformance, concurrency verification, and deployment-boundary contract delivered (`R14-06`).**
+Current status: **Generator/adapter foundation, typed/generic 3,439-case TCK conformance, concurrency verification, and deployment-boundary contract delivered (`R14-06`).**
 
 ## Work Items
 

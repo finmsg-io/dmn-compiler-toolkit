@@ -21,7 +21,7 @@ The project monitors eight core architectural risks:
 
 | Risk ID | Architectural Risk Description | Severity | Concrete Mitigation & Guardrail |
 | --- | --- | --- | --- |
-| **RSK-001** | **Interpreter vs Generator Semantic Divergence**: Discrepancies in FEEL evaluation semantics across execution backends. | High | 8-backend `3,437 / 3,437` official OMG DMN TCK ratchet (`tools/verify_tck_ratchet.py`) and release Flink TCK gate. |
+| **RSK-001** | **Interpreter vs Generator Semantic Divergence**: Discrepancies in FEEL evaluation semantics across execution backends. | High | 8-backend `3,439 / 3,439` official OMG DMN TCK ratchet (`tools/verify_tck_ratchet.py`) and release Flink TCK gate. |
 | **RSK-002** | **Complex Import Graph Resolution Cycles**: Multi-file DMN models containing cyclic or unresolvable namespace references. | Medium | Bounded transitive loader (`DmnModelLoader`) and cycle detection in `dmn-compiler` and `dmn-semantic-analysis`. |
 | **RSK-003** | **Unbounded Hostile XML / FEEL Payloads**: Memory exhaustion via nested entity expansion or recursive expressions. | High | VTD-XML entity expansion disabled; recursion depth limits in ANTLR FEEL parser. |
 | **RSK-004** | **Premature Runtime IR Serialization Lock-in**: Exposing volatile internal IR over network or disk boundaries. | Medium | **ADR-0025**: Runtime IR remains strictly process-local and non-serializable until schema stabilizes. |

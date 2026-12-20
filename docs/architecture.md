@@ -39,7 +39,7 @@ flowchart TD
     DMNIR --> XmlExport["DMN 1.3 / 1.5 / 1.6 XML Export"]
 ```
 
-**17 default Maven reactor modules**, the standalone zero-JVM **Rust/WebAssembly crate** (`dmn-generator-rust`), and editor/MCP tooling (`editors/vscode`, `editors/mcp-app`) implement this pipeline end to end, verified at **3,437 / 3,437 (100.00%)** pinned official OMG DMN TCK conformance across all **8 execution backends** (`27,496 / 27,496` outcomes).
+**17 default Maven reactor modules**, the standalone zero-JVM **Rust/WebAssembly crate** (`dmn-generator-rust`), and editor/MCP tooling (`editors/vscode`, `editors/mcp-app`) implement this pipeline end to end, verified at **3,439 / 3,439 (100.00%)** pinned official OMG DMN TCK conformance across all **8 execution backends** (`27,512 / 27,512` outcomes).
 
 <a id="contents-section-2"></a>
 ## Stage boundaries
@@ -82,7 +82,7 @@ Owns `DmnCompiler`, `DmnCompiledModel`, resolver-independent source loading (`Fi
 ### Code generators & Execution Backends
 
 - **Java (`dmn-generator-java`):** Zero-reflection Java source code generation with hoisted constant/type pools and demand-driven sub-DAG entrypoints.
-- **Apache Spark SQL (`dmn-generator-sparksql`) & Apache Flink SQL (`dmn-generator-flinksql`):** 100% native pure-CTE SQL generators (`0` UDFs, `0` fallback across all 3,437 TCK cases).
+- **Apache Spark SQL (`dmn-generator-sparksql`) & Apache Flink SQL (`dmn-generator-flinksql`):** 100% native pure-CTE SQL generators (`0` UDFs, `0` fallback across all 3,439 TCK cases).
 - **gRPC (`dmn-grpc`):** Generic and strongly-typed Protobuf/gRPC service adapters plus GraalVM native `dmn-grpc-native` sidecar.
 - **Standalone Rust, Arrow FFI & WebAssembly (`dmn-generator-rust`):** Zero-JVM, zero-crate Rust codegen from `.dmnir`, `pub mod typed`, zero-copy Apache Arrow C Data Interface (`arrow_ffi`), and standalone `wasm32` (`--target wasm`).
 
@@ -92,7 +92,7 @@ Pure-Java LSP 3.17 server powering the VS Code extension (`.vsix`) and a workspa
 
 ### Verification & Benchmarks (`dmn-tck`, `dmn-tck-runner`, `dmn-benchmarks`, `dmn-smoke-test`)
 
-Opt-in TCK runner verifying all 8 backends (`3,437 / 3,437` each), JMH/cross-provider benchmarks, and downstream consumer isolation smoke tests.
+Opt-in TCK runner verifying all 8 backends (`3,439 / 3,439` each), JMH/cross-provider benchmarks, and downstream consumer isolation smoke tests.
 
 <a id="contents-section-8"></a>
 ## Core rules

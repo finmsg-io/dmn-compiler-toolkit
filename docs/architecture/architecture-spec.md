@@ -8,7 +8,7 @@ Related normative material:
 
 - [Glossary](../glossary.md) — shared terminology and acronyms.
 - [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0028`) and their rationale.
-- [TCK conformance record](../tck-conformance.md) — pinned `3,437`-case 8-backend verification evidence (`27,496 / 27,496` outcomes).
+- [TCK conformance record](../tck-conformance.md) — pinned `3,439`-case 8-backend verification evidence (`27,512 / 27,512` outcomes).
 
 ### Portable Representation (`DMNIR v1.0`)
 
@@ -16,7 +16,7 @@ Per [ADR-0026](adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](adr/adr
 
 - `dmn-ir-protobuf` defines the `DMNIR v1.0` Protobuf schema (while retaining backward-compatible decoding for `1.2.0` `v0` `0.0`–`0.11` profiles).
 - `dmn-ir-codec` enforces bounded wire decoding, ascending-tag canonicalization, SHA-256 digest verification, and fail-closed semantic graph validation.
-- `DmnIrScalarProducer`, `DmnIrRuntimeAdapter`, and `DmnIrScalarDmnExporter` provide lossless `.decision`/DMN XML → `.dmnir` → Runtime IR / DMN `1.3`/`1.5`/`1.6` XML round-trips (`3,437 / 3,437` verified across all `172` TCK artifacts).
+- `DmnIrScalarProducer`, `DmnIrRuntimeAdapter`, and `DmnIrScalarDmnExporter` provide lossless `.decision`/DMN XML → `.dmnir` → Runtime IR / DMN `1.3`/`1.5`/`1.6` XML round-trips (`3,439 / 3,439` verified across all `172` TCK artifacts).
 - `dmn-generator-rust` consumes `.dmnir` directly with zero JVM dependency, verifying bit-for-bit identical canonical-wire SHA-256 digests against Java across all golden vectors and emitting native Rust (`pub mod typed`, `pub mod arrow_ffi`) or WebAssembly (`--target wasm`, `pub mod wasm_abi`).
 
 ## Document status
