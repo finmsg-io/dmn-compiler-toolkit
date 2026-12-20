@@ -5,6 +5,7 @@ Last reviewed: 2026-12-19
 <!-- generated-toc:start -->
 ## Table of contents
 
+- [`v1.7.0` (In Progress) — Microsoft KQL, Spark/Flink SQL Tuning, OR-Tools Formal Verifier, DevX & Starlight Polish](#v170)
 - [`v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance](#v160)
 - [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
@@ -15,6 +16,15 @@ Last reviewed: 2026-12-19
 - [`v1.1.0` — Spark SQL & gRPC Backends](#v110)
 - [`v1.0.0` — Compiler Foundation, 100% Java TCK & Static Optimizer](#v100)
 <!-- generated-toc:end -->
+
+<a id="v170"></a>
+## `v1.7.0` (In Progress) — Microsoft KQL, Spark/Flink SQL Tuning, OR-Tools Formal Verifier, DevX & Starlight Polish
+
+- [ ] **Microsoft KQL Backend (`KQL-01`–`KQL-04`, [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md)):** Pure-KQL generator (`dmn-generator-kql`) for Azure Data Explorer, Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel (`128-bit decimal`, `.create-or-alter function`, `DmnTargetPreflight`, Kustainer Docker parity, Sentinel/Fabric guide) — `KQL-01` (`ADR-0029`) completed
+- [ ] **Spark SQL & Flink SQL Performance Tuning (`SQL-OPT-01`–`SQL-OPT-03`):** Shared CTE Common Subexpression Elimination (CSE), 64 KB Janino Whole-Stage CodeGen stage splitting, bounded `DECIMAL(18,s)` / `BIGINT` narrowing, balanced binary range-tree `CASE` lowering, and verified before/after benchmarks
+- [ ] **Google OR-Tools Formal Verifier (`OR-01`–`OR-03`):** Optional `dmn-verifier-ortools` (`CP-SAT`, zero impact on `dmn-runtime`) for mathematical completeness/overlap/dead-rule proofs, optimal counterfactuals (`dmnc counterfactual --solver cp-sat`), 100%-coverage witness synthesis, and VS Code "Prove Table Health" CodeLens
+- [ ] **DevX & Scaffolding (`DEVX-17`):** Live side-by-side KQL / Spark SQL / Flink SQL Preview Pane in VS Code & MCP Workbench + `dmnc init --target kafka|spark|flink|kql|rust|wasm`
+- [ ] **Astro Starlight Documentation Polish (`DOC-UX-02`):** Concise, scannable, visually refined Starlight docs covering all `v1.7.0` capabilities
 
 <a id="v160"></a>
 ## `v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance
