@@ -59,6 +59,7 @@ Configuration: `optimized-generated-sparksql-hybrid`, Spark 4.2.0 (`NO_CODEGEN`)
 
 To keep conformance claims exact, secondary surfaces that use targeted parity gates instead of full 3,439-case TCK execution are reported separately:
 
+- **Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql` / `KqlTckExecutionTest`):** **3,439 / 3,439 (100.00%)** native pure KQL lowering (`0` fallback, `33.92 s`, zero Azure SDK deps) plus live Docker Kustainer (`mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest`) tabular & `.create-or-alter function` execution parity against `DmnRuntime` in CI (`DmnKqlKustainerParityTest`).
 - **DMNIR → DMN XML Round-Trip (`1.3` / `1.5` / `1.6`):** `3,439 / 3,439` passing round-trip executions on each of DMN `1.3`, `1.5`, and `1.6` (`10,317 / 10,317` total) regenerated from the `172` `.dmnir` artifacts.
 - **Rust Typed API (`pub mod typed`) & Arrow FFI (`pub mod arrow_ffi`):** `1,000`-case (`typed`) and `10,000`-case (`arrow_ffi`) exact parity gates against `evaluate(&BTreeMap)` across benchmark tiers.
 - **WebAssembly (`wasm_abi` JSON C-ABI):** Targeted conformance fixtures (`0001`, `0087`, `0014` covering strings, nulls, nested records, booleans, exact `DECIMAL128`, lists, and error envelopes) verified under mandatory Node.js `WebAssembly.instantiate` CI (`rust-ci.yml`) and Playwright browser E2E.
