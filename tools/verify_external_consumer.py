@@ -271,7 +271,7 @@ def verify_kafka_streams_consumer(tmp_root: Path, version: str, mvn_bin: str, of
     if comp.returncode != 0:
         raise RuntimeError(f"Kafka Streams external consumer compile failed:\n{comp.stdout}\n{comp.stderr}")
     cp_text = (ks_dir / "cp.txt").read_text(encoding="utf-8").strip()
-    forbidden = ("dmn-compiler-", "dmn-frontend-xml-", "dmn-frontend-dsl-", "dmn-feel-parser-", "avro-")
+    forbidden = ("dmn-compiler-", "dmn-frontend-xml-", "dmn-frontend-dsl-", "dmn-feel-parser-", "avro-", "chicory-")
     leaked = [tok for tok in forbidden if tok in cp_text]
     if leaked:
         raise RuntimeError(f"dmn-integration-kafka-streams leaked forbidden transitive dependencies: {leaked}")

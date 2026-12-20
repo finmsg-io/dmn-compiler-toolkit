@@ -194,6 +194,39 @@ class DmnAvroRecordCodecTest {
 		}
 	}
 
+	@Test
+	void decodesPrimitivesMultiBranchUnionsAndRejectsInvalidInputs() {
+		assertThatThrownBy(() -> DmnAvroRecordCodec.instance().decodeInputs(null))
+				.isInstanceOf(DmnRecordCodecException.class);
+
+		Schema multiUnion = Schema.createUnion(Schema.create(Schema.Type.NULL), Schema.create(Schema.Type.STRING),
+				Schema.create(Schema.Type.INT), Schema.create(Schema.Type.BOOLEAN), Schema.create(Schema.Type.DOUBLE));
+		Schema fixedRaw = Schema.createFixed("RawFixed", null, "io.finmsg.test", 3);
+		Schema schema = SchemaBuilder.record("Primitives").namespace("io.finmsg.test").fields().requiredFloat("f")
+				.requiredDouble("d").requiredBytes("b").name("fx").type(fixedRaw).noDefault().name("u1")
+				.type(multiUnion).noDefault().name("u2").type(multiUnion).noDefault().endRecord();
+
+		GenericRecord rec = new GenericData.Record(schema);
+		rec.put("f", 1.5f);
+		rec.put("d", 2.25d);
+		rec.put("b", ByteBuffer.wrap(new byte[]{1, 2, 3}));
+		rec.put("fx", new GenericData.Fixed(fixedRaw, new byte[]{4, 5, 6}));
+		rec.put("u1", 42);
+		rec.put("u2", "hello");
+
+		Map<String, Object> decoded = DmnAvroRecordCodec.instance().decodeInputs(rec);
+		assertThat(decoded.get("f")).isEqualTo(new BigDecimal("1.5"));
+		assertThat(decoded.get("d")).isEqualTo(new BigDecimal("2.25"));
+		assertThat(decoded.get("b")).isEqualTo("AQID");
+		assertThat(decoded.get("fx")).isEqualTo("BAUG");
+		assertThat(decoded.get("u1")).isEqualTo(BigDecimal.valueOf(42));
+		assertThat(decoded.get("u2")).isEqualTo("hello");
+
+		rec.put("f", Float.POSITIVE_INFINITY);
+		assertThatThrownBy(() -> DmnAvroRecordCodec.instance().decodeInputs(rec))
+				.isInstanceOf(DmnRecordCodecException.class).hasMessageContaining("Non-finite float");
+	}
+
 	private static Serde<IndexedRecord> inMemoryAvroSerde(Schema schema) {
 		return Serdes.serdeFrom((topic, data) -> {
 			if (data == null) {

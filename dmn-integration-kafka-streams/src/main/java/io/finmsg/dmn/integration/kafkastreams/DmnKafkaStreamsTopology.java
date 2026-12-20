@@ -1,6 +1,7 @@
 package io.finmsg.dmn.integration.kafkastreams;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.streams.kstream.Branched;
 import org.apache.kafka.streams.kstream.KStream;
@@ -30,12 +31,23 @@ public final class DmnKafkaStreamsTopology {
 	 */
 	public static <K, V> KStream<K, DmnOutcomeEnvelope> enrich(KStream<K, V> input, DmnKafkaStreamsEvaluator evaluator,
 			DmnRecordCodec<V> codec, DmnTombstonePolicy tombstonePolicy) {
-		Objects.requireNonNull(input, "input");
 		Objects.requireNonNull(evaluator, "evaluator");
+		return enrich(input, () -> evaluator, codec, tombstonePolicy);
+	}
+
+	/**
+	 * Enriches a {@link KStream} using a hot-reloadable {@link Supplier} of
+	 * {@link DmnKafkaStreamsEvaluator} (ADR-0023).
+	 */
+	public static <K, V> KStream<K, DmnOutcomeEnvelope> enrich(KStream<K, V> input,
+			Supplier<DmnKafkaStreamsEvaluator> evaluatorSupplier, DmnRecordCodec<V> codec,
+			DmnTombstonePolicy tombstonePolicy) {
+		Objects.requireNonNull(input, "input");
+		Objects.requireNonNull(evaluatorSupplier, "evaluatorSupplier");
 		Objects.requireNonNull(codec, "codec");
 		Objects.requireNonNull(tombstonePolicy, "tombstonePolicy");
-		return input.processValues(
-				DmnFixedKeyProcessorSupplier.<K, V>builder(evaluator, codec).tombstonePolicy(tombstonePolicy).build());
+		return input.processValues(DmnFixedKeyProcessorSupplier.<K, V>builder(evaluatorSupplier, codec)
+				.tombstonePolicy(tombstonePolicy).build());
 	}
 
 	/**
@@ -45,6 +57,16 @@ public final class DmnKafkaStreamsTopology {
 	public static <K> KStream<K, DmnOutcomeEnvelope> enrichJson(KStream<K, String> input,
 			DmnKafkaStreamsEvaluator evaluator) {
 		return enrich(input, evaluator, DmnLosslessJsonSerde.jsonStringRecordCodec());
+	}
+
+	/**
+	 * Enriches a raw UTF-8 JSON {@link KStream} using a hot-reloadable evaluator
+	 * supplier (ADR-0023).
+	 */
+	public static <K> KStream<K, DmnOutcomeEnvelope> enrichJson(KStream<K, String> input,
+			Supplier<DmnKafkaStreamsEvaluator> evaluatorSupplier) {
+		return enrich(input, evaluatorSupplier, DmnLosslessJsonSerde.jsonStringRecordCodec(),
+				DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE);
 	}
 
 	/**

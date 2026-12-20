@@ -41,6 +41,11 @@
             <artifactId>avro</artifactId>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>com.dylibso.chicory</groupId>
+            <artifactId>runtime</artifactId>
+            <scope>provided</scope>
+        </dependency>
 
         <dependency>
             <groupId>org.apache.kafka</groupId>

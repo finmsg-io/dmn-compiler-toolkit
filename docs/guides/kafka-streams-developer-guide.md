@@ -58,19 +58,23 @@ DmnKafkaStreamsTopology.enrichAndRoute(
 
 For custom branching or intermediate stream transformations, call `DmnKafkaStreamsTopology.enrichJson(stream, evaluator)` or attach `DmnFixedKeyProcessorSupplier.forLosslessJson(evaluator).build()` directly via `KStream#processValues(...)`.
 
-### Evaluator Modes
+### Evaluator Modes & Pluggable Execution Runtimes ([ADR-0023](../architecture/adr/adr-0023-kafka-streams-pluggable-execution-runtimes.md))
 
-`DmnKafkaStreamsEvaluator` is immutable and thread-safe across all Kafka Streams task threads:
+`DmnKafkaStreamsEvaluator` is immutable and thread-safe across all Kafka Streams task threads. All four execution runtimes plug into the exact same `DmnKafkaStreamsTopology` and `dmn.outcome/1` contract:
 
-1. **In-process `DmnRuntime` (`forRuntimeModel`):** Evaluates a compiled `RuntimeModel` directly, with optional zero-overhead-when-disabled execution tracing (`traceEnabled = true` populates `outcome.trace()`). Pass `"*"` as `targetDecisionName` to return all decisions as a map, or a single decision name (e.g. `"ReleaseAction"`).
-2. **Zero-reflection Generated Java (`forFunction`):** Wraps a `dmn-generator-java` decision function directly for maximum hot-path throughput:
+1. **Zero-reflection Generated Java (`forFunction`):** Default low-latency JVM hot path wrapping a `dmn-generator-java` decision function directly.
+2. **Hot-Reloadable `DmnRuntime` (`forRuntimeModel` + `DmnReloadableEvaluator`):** Evaluates a compiled `RuntimeModel` directly (with optional `traceEnabled = true`). Wrap in `DmnReloadableEvaluator.of(initial)` (`AtomicReference`) and pass it to `DmnKafkaStreamsTopology.enrichJson(stream, reloadable)` to hot-swap policies mid-stream without `javac` or topology restarts — updating `dmn.model.digest` and `dmn.model.version` headers atomically on every record.
+3. **Linux `x86_64` / `aarch64` Rust `cdylib` via JDK 25 Panama FFM (`DmnRustFfmEvaluator`):** For heavy models on uniform Linux Kubernetes pods (`--enable-native-access=ALL-UNNAMED`), compile `.dmnir` via `dmn-generator-rust --target cdylib` into a native `.so` and load it with `DmnRustFfmEvaluator.load(soPath, decisionName, digest, version).toEvaluator()` (zero external Java dependencies, zero JVM GC during evaluation).
+4. **Sandboxed Embedded WebAssembly (`DmnWasmEvaluator`):** Executes OS-independent `.wasm` binaries from `dmn-generator-rust --target wasm` inside pure-Java Chicory (`com.dylibso.chicory:runtime`, `provided` scope) with `ThreadLocal` isolated linear memory — ideal for memory-sandboxed, hot-swappable policy bundles from a compacted Kafka topic.
 
 ```java
-DmnKafkaStreamsEvaluator evaluator = DmnKafkaStreamsEvaluator.forFunction(
-        "ReleaseAction",
-        modelDigest,
-        "v1",
-        inputs -> MyGeneratedModel.evaluateReleaseAction(inputs));
+// Example: Atomic hot-reload (works with DmnRuntime, Generated Java, Rust FFM, or WASM)
+DmnReloadableEvaluator reloadable = DmnReloadableEvaluator.of(
+        DmnWasmEvaluator.fromWasmPath(wasmPath, "Violation Points", "", "1.6.0-wasm").toEvaluator());
+DmnKafkaStreamsTopology.enrichJson(stream, reloadable)
+        .to("decisions.out", Produced.with(Serdes.String(), DmnLosslessJsonSerde.outcomeEnvelopeSerde()));
+// Later, swap atomically on policy update:
+reloadable.reload(nextEvaluator);
 ```
 
 Compute the canonical `DMNIR v1.0` SHA-256 digest (`sha256:<64-hex>`) from any `.dmnir` artifact via:

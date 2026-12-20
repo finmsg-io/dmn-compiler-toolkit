@@ -645,6 +645,52 @@ const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
         ((out_ptr as u64) << 32) | (len as u64)
     }
 
+    /// 64-bit pointer-safe C-ABI allocator for Linux `x86_64` / `aarch64`
+    /// `cdylib` consumers (e.g., JDK 25 Panama FFM `DmnRustFfmEvaluator`).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn dmn_ffm_alloc(len: usize) -> *mut u8 {
+        dmn_alloc(len)
+    }
+
+    /// 64-bit pointer-safe C-ABI deallocator paired with `dmn_ffm_alloc` and
+    /// `dmn_ffm_eval_json`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn dmn_ffm_dealloc(ptr: *mut u8, len: usize) {
+        unsafe { dmn_dealloc(ptr, len) }
+    }
+
+    /// 64-bit pointer-safe C-ABI JSON evaluator for Linux `x86_64` / `aarch64`
+    /// `cdylib` shared libraries (ADR-0023). Writes the UTF-8 output byte length
+    /// to `out_len_ptr` and returns a pointer to the allocated UTF-8 JSON buffer
+    /// (freed by the caller via `dmn_ffm_dealloc`).
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn dmn_ffm_eval_json(
+        in_ptr: *const u8,
+        in_len: usize,
+        out_len_ptr: *mut usize,
+    ) -> *mut u8 {
+        let input_slice = if in_ptr.is_null() || in_len == 0 {
+            b"{}"
+        } else {
+            unsafe { std::slice::from_raw_parts(in_ptr, in_len) }
+        };
+        let response = eval_json_str(std::str::from_utf8(input_slice).unwrap_or("{}"));
+        let bytes = response.into_bytes();
+        let len = bytes.len();
+        let out_ptr = dmn_alloc(len);
+        if !out_ptr.is_null() {
+            unsafe {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, len);
+            }
+        }
+        if !out_len_ptr.is_null() {
+            unsafe {
+                *out_len_ptr = len;
+            }
+        }
+        out_ptr
+    }
+
     pub fn eval_json_str(json_input: &str) -> String {
         let parsed = match parse_json(json_input) {
             Ok(Value::Record(map)) => map,

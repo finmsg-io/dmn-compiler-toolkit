@@ -1,8 +1,18 @@
-# Performance & Cross-Provider Benchmarks (Java, Rust & Spark SQL)
+# Performance & Cross-Provider Benchmarks (Java, Rust, Spark SQL & Kafka Streams)
 
-Last verified: 2026-12-06 (OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`).
+Last verified: 2026-12-20 (OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`, Kafka Streams `4.1.0`).
 
-The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughput across **Generated Java (`dmn-generator-java`)**, **Standalone Rust (`dmn-generator-rust`)**, and **Pure-CTE Spark SQL (`dmn-generator-sparksql`)**, paired with **100.00% (`3,439 / 3,439`) official OMG DMN TCK conformance** on `optimized-generated-java`, `optimized-interpreter`, and `dmn-generator-rust`'s dynamic `evaluate(&BTreeMap)` API, plus differential parity gates on every benchmark tier.
+## Performance Gains at a Glance
+
+Teams adopt the **DMN Compiler Toolkit** to eliminate decision-engine bottlenecks, cut compute costs, and run the exact same regulated rules everywhere without hand-translating them:
+
+- **JVM Microservices — 185× to 552× faster than tested legacy JVM interpreters:** Compiled Java reaches **`13.70M ops/s`** (Small), **`3.44M ops/s`** (Medium), and **`209.5k ops/s`** on full OMG Ch. 11 loan origination — passing complex models where other JVM engines fail. → [How Generated Java achieves this](#1-why-generated-java-dmn-generator-java-is-a-major-jvm-asset)
+- **Native Rust & Arrow FFI — 5× to 76× faster than compiled Java with zero GC pauses:** Standalone Rust reaches **`68.99M ops/s`** (Small), **`263.2M ops/s`** (Medium), and **`1.38M ops/s`** (Big OMG Ch. 11), plus **`31.07M rows/s`** zero-copy Arrow FFI for Python/Polars/DuckDB. → [How Standalone Rust achieves this](#2-standalone-rust-dmn-generator-rust-pub-mod-typed)
+- **Lakehouse & Streaming — zero-UDF SQL and zero-hop Kafka Streams:** Apache Spark SQL processes up to **`946k rows/s`** with **`0` UDFs** (`100%` native Catalyst SQL), and Apache Kafka Streams `4.x` evaluates rules **in-process** at **`9,446 records/s`** (`2.7×` faster with Generated Java vs. interpreter, including full lossless JSON & `dmn.outcome/1` envelope framing). → [Complete Cross-Provider Shootout](#3-complete-cross-provider-shootout-single-threaded)
+
+---
+
+The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughput across **Generated Java (`dmn-generator-java`)**, **Standalone Rust (`dmn-generator-rust`)**, **Pure-CTE Spark SQL (`dmn-generator-sparksql`)**, and **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)**, paired with **100.00% (`3,439 / 3,439`) official OMG DMN TCK conformance** on `optimized-generated-java`, `optimized-interpreter`, and `dmn-generator-rust`'s dynamic `evaluate(&BTreeMap)` API, plus differential parity gates on every benchmark tier.
 
 > **Methodology & Scope Boundaries:**
 > - **Tested scope:** Results cover **3 reference models** (`Traffic Violation`, `abigone`, `OMG Ch. 11 Loan Origination`) on one **4-physical-core (8 logical CPU) x86_64 host**. They support **"fastest among the tested configurations on this host and corpus"**, not a universal claim across all engines or workloads.
