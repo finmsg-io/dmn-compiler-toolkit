@@ -25,6 +25,7 @@ Last reviewed: 2026-12-19
 - [ ] **Google OR-Tools Formal Verifier (`OR-01`–`OR-03`):** Optional `dmn-verifier-ortools` (`CP-SAT`, zero impact on `dmn-runtime`) for mathematical completeness/overlap/dead-rule proofs, optimal counterfactuals (`dmnc counterfactual --solver cp-sat`), 100%-coverage witness synthesis, and VS Code "Prove Table Health" CodeLens
 - [ ] **DevX & Scaffolding (`DEVX-17`):** Live side-by-side KQL / Spark SQL / Flink SQL Preview Pane in VS Code & MCP Workbench + `dmnc init --target kafka|spark|flink|kql|rust|wasm`
 - [ ] **Astro Starlight Documentation Polish (`DOC-UX-02`):** Concise, scannable, visually refined Starlight docs covering all `v1.7.0` capabilities
+- [ ] **Incubating → Established Graduation (`GRAD-01`–`GRAD-03`):** Graduate all remaining `Incubating` capabilities in [Capability Maturity](capabilities.md) to **`Established`** with hard verification evidence: WebAssembly `wasm32` (TCK sweep + frozen `wasm_abi` v1 contract), Bounded MCP Server & DMN Workbench (locked 12-tool schema contract + Playwright UI E2E), and GraalVM Native `dmnc` CLI (full subcommand parity + SHA-256-checksummed 3-OS release assets)
 
 <a id="v160"></a>
 ## `v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance
