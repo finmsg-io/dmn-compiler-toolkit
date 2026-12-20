@@ -14,6 +14,7 @@ In-process, deterministic **DMN 1.3 / 1.5 / 1.6** evaluation for **Apache Kafka 
 ### For Architects & Engineering Managers — Zero-Hop In-Process Execution
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 flowchart LR
     subgraph Authoring["1. Author & Verify (Build Time)"]
         DMN[".dmn / .decision"] --> Comp["dmn-compiler"]
@@ -34,6 +35,7 @@ flowchart LR
 ### For Developers — Topology & `dmn.outcome/1` Routing
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 flowchart TD
     Rec["Incoming FixedKeyRecord (K, V)"] --> IsNull{"value == null?\n(Kafka Tombstone)"}
     IsNull -->|Yes: PASS_THROUGH| Pass["Forward (K, null) unchanged"]
@@ -52,6 +54,7 @@ flowchart TD
 ### For DevOps / SRE — Deployment, Auditability & Failure Isolation
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 sequenceDiagram
     participant P as Producer (JSON/Proto/Avro)
     participant K as Kafka 4.x KRaft Cluster

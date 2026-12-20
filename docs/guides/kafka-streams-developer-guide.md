@@ -147,6 +147,7 @@ For custom wire formats, implement the single-method `DmnRecordCodec<V>` SPI wit
 ### Architects & Engineering Managers — Zero-Hop In-Process Execution
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 flowchart LR
     DMN[".dmn / .decision"] --> Comp["dmn-compiler (Build Time)"]
     Comp --> IR["DMNIR v1.0 + SHA-256"]
@@ -162,6 +163,7 @@ flowchart LR
 ### DevOps & SRE — Partition Isolation & Audit Headers
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 sequenceDiagram
     participant P as Producer
     participant K as Kafka 4.x KRaft Broker
