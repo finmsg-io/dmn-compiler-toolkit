@@ -17,6 +17,7 @@
 - [dmn-generator-java](#contents-section-9)
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-generator-flinksql](#dmn-generator-flinksql)
+- [dmn-generator-kql](#dmn-generator-kql)
 - [dmn-grpc](#contents-section-11)
 - [dmn-integration-kafka-streams](#dmn-integration-kafka-streams)
 - [dmn-lsp](#dmn-lsp)
@@ -201,6 +202,12 @@ Provides pure native Spark / Databricks SQL query generation directly from Runti
 ## `dmn-generator-flinksql`
 
 Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR (`DmnFlinkSqlGenerator`) for bounded batch and append-only streaming message enrichment (`SchemaDdl.sql`, `AllDecisions.sql`, `EnrichmentJob.sql`), with optional lossless hybrid fallback (`FlinkSqlDecisionFunction` / `FlinkSqlModelFunction`). Verified at **`3,439 / 3,439` (`100.00%`)** pinned official OMG DMN TCK compliance (**`NATIVE 3,439 / 100.00%`** | **`FALLBACK 0 / 0.00%`**, zero UDFs, `219.9 s`).
+
+
+<a id="dmn-generator-kql"></a>
+## `dmn-generator-kql`
+
+Provides pure Microsoft Kusto Query Language (KQL) code generation directly from Runtime IR (`DmnKqlGenerator`) for Azure Data Explorer (ADX), Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel with zero Azure SDK dependencies (`dmn-runtime-ir` only). Emits tabular enrichment queries (`AllDecisions.kql`) and deployable `.create-or-alter function` DDL (`CreateFunction.kql`) with exact 128-bit `decimal` literals, FEEL three-valued null logic, all decision-table hit policies, and `dmnc compile --target kql` integration via `ServiceLoader`. See [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md).
 
 
 <a id="contents-section-11"></a>

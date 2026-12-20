@@ -26,6 +26,7 @@ import io.finmsg.dmn.frontend.dsl.DmnDslParseException;
 import io.finmsg.dmn.frontend.dsl.DmnDslReader;
 import io.finmsg.dmn.frontend.dsl.SourceSpan;
 import io.finmsg.dmn.frontend.xml.dmn.DmnVersion;
+import io.finmsg.dmn.ir.spi.DmnTargetArtifactProvider;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -510,6 +511,10 @@ public final class DmnDslCli {
 	private int runCompile(String[] args, boolean json, Path importPath) throws Exception {
 		Path file = null;
 		Path outFile = null;
+		String target = "dmnir";
+		String mode = null;
+		String inputTable = null;
+		String functionName = null;
 		for (int i = 1; i < args.length; i++) {
 			String a = args[i];
 			if (a.equals("--out")) {
@@ -519,32 +524,131 @@ public final class DmnDslCli {
 				outFile = Path.of(args[++i]).toAbsolutePath().normalize();
 			} else if (a.startsWith("--out=")) {
 				outFile = Path.of(a.substring("--out=".length())).toAbsolutePath().normalize();
+			} else if (a.equals("--target")) {
+				if (i + 1 >= args.length) {
+					return usageError("compile", json, "Missing value after --target");
+				}
+				target = args[++i].trim().toLowerCase(Locale.ROOT);
+			} else if (a.startsWith("--target=")) {
+				target = a.substring("--target=".length()).trim().toLowerCase(Locale.ROOT);
+			} else if (a.equals("--mode")) {
+				if (i + 1 >= args.length) {
+					return usageError("compile", json, "Missing value after --mode");
+				}
+				mode = args[++i].trim();
+			} else if (a.startsWith("--mode=")) {
+				mode = a.substring("--mode=".length()).trim();
+			} else if (a.equals("--input-table")) {
+				if (i + 1 >= args.length) {
+					return usageError("compile", json, "Missing value after --input-table");
+				}
+				inputTable = args[++i].trim();
+			} else if (a.startsWith("--input-table=")) {
+				inputTable = a.substring("--input-table=".length()).trim();
+			} else if (a.equals("--function-name")) {
+				if (i + 1 >= args.length) {
+					return usageError("compile", json, "Missing value after --function-name");
+				}
+				functionName = args[++i].trim();
+			} else if (a.startsWith("--function-name=")) {
+				functionName = a.substring("--function-name=".length()).trim();
 			} else if (a.startsWith("-")) {
 				return usageError("compile", json, "Unknown option: " + a);
 			} else if (file == null) {
 				file = Path.of(a).toAbsolutePath().normalize();
 			} else {
-				return usageError("compile", json, "Usage: compile <file> --out <output.dmnir> [--format text|json]");
+				return usageError("compile", json,
+						"Usage: compile <file> --out <output> [--target dmnir|kql] [--format text|json]");
 			}
 		}
 		if (file == null || outFile == null) {
-			return usageError("compile", json, "Usage: compile <file> --out <output.dmnir> [--format text|json]");
+			return usageError("compile", json,
+					"Usage: compile <file> --out <output> [--target dmnir|kql] [--format text|json]");
 		}
 		DmnSource src = readSource(file);
 		DmnModelResolver resolver = resolverFor(file, importPath);
-		DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(src, resolver);
-		byte[] bytes = verified.canonicalBytes();
+		if ("dmnir".equals(target)) {
+			DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(src, resolver);
+			byte[] bytes = verified.canonicalBytes();
+			if (outFile.getParent() != null) {
+				Files.createDirectories(outFile.getParent());
+			}
+			Files.write(outFile, bytes);
+			if (json) {
+				out.println(
+						"{\"command\":\"compile\",\"ok\":true,\"exitCode\":0,\"output\":" + jsonStr(outFile.toString())
+								+ ",\"bytes\":" + bytes.length + ",\"sha256\":" + jsonStr(verified.sha256()) + "}");
+			} else {
+				out.println("Compiled " + file.getFileName() + " -> " + outFile + " (" + bytes.length + " bytes)");
+			}
+			return EXIT_OK;
+		}
+		DmnTargetArtifactProvider provider = findTargetProvider(target);
+		if (provider == null) {
+			throw new UnsupportedOperationException("No target artifact provider registered for target '" + target
+					+ "' (ensure io.finmsg.dmn:dmn-generator-" + target + " is on the classpath).");
+		}
+		DmnCompilationResult compiled = new DmnCompiler().compile(src, resolver, DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			String nextStep = "Fix the reported compile diagnostic(s) and re-run 'dmnc compile'.";
+			if (json) {
+				out.println(formatCompilerDiagnosticsJson("compile", file, compiled.diagnostics(), nextStep));
+			} else {
+				for (var diag : compiled.diagnostics()) {
+					err.println(formatDiagnosticText(diag));
+				}
+			}
+			return EXIT_COMPILE_ERROR;
+		}
+		DmnCompiledModel model = compiled.compiledModel().orElseThrow();
+		Map<Integer, String> slotNames = new LinkedHashMap<>();
+		model.inputSlots().forEach((name, slot) -> slotNames.put(slot, name));
+		model.decisionSlots().forEach((name, slot) -> slotNames.put(slot, name));
+		Map<String, String> targetOpts = new LinkedHashMap<>();
+		if (mode != null) {
+			targetOpts.put("mode", mode);
+		}
+		if (inputTable != null) {
+			targetOpts.put("inputTable", inputTable);
+		}
+		if (functionName != null) {
+			targetOpts.put("functionName", functionName);
+		}
+		if (model.modelName() != null && !model.modelName().isBlank()) {
+			targetOpts.put("modelName", model.modelName());
+		}
+		if (model.namespace() != null && !model.namespace().isBlank()) {
+			targetOpts.put("modelNamespace", model.namespace());
+		}
+		try {
+			DmnIrArtifactReader.VerifiedArtifact verified = new DmnIrScalarProducer().produce(src, resolver);
+			targetOpts.put("dmnirSha256", verified.sha256());
+		} catch (Exception ignored) {
+			// Optional governance metadata when DMNIR scalar profile applies
+		}
+		String generated = provider.generateArtifact(model.optimizedModel(), slotNames, targetOpts);
+		byte[] bytes = generated.getBytes(StandardCharsets.UTF_8);
 		if (outFile.getParent() != null) {
 			Files.createDirectories(outFile.getParent());
 		}
 		Files.write(outFile, bytes);
 		if (json) {
-			out.println("{\"command\":\"compile\",\"ok\":true,\"exitCode\":0,\"output\":" + jsonStr(outFile.toString())
-					+ ",\"bytes\":" + bytes.length + ",\"sha256\":" + jsonStr(verified.sha256()) + "}");
+			out.println("{\"command\":\"compile\",\"ok\":true,\"exitCode\":0,\"target\":" + jsonStr(target)
+					+ ",\"output\":" + jsonStr(outFile.toString()) + ",\"bytes\":" + bytes.length + "}");
 		} else {
-			out.println("Compiled " + file.getFileName() + " -> " + outFile + " (" + bytes.length + " bytes)");
+			out.println("Compiled " + file.getFileName() + " (" + target + ") -> " + outFile + " (" + bytes.length
+					+ " bytes)");
 		}
 		return EXIT_OK;
+	}
+
+	private static DmnTargetArtifactProvider findTargetProvider(String target) {
+		for (DmnTargetArtifactProvider provider : ServiceLoader.load(DmnTargetArtifactProvider.class)) {
+			if (target.equalsIgnoreCase(provider.targetId())) {
+				return provider;
+			}
+		}
+		return null;
 	}
 
 	private int runExport(String[] args, boolean json, Path importPath) throws Exception {
@@ -1501,7 +1605,7 @@ public final class DmnDslCli {
 						  inspect    <file.decision|file.dmn|file.dmnir>          Inspect model schema or DMNIR metadata/SHA-256
 						  eval       <file> --input <json|@file> [--trace]        Evaluate model (with optional rule/dependency trace)
 						  diff       <v1> <v2> --dataset <dataset.json>           Bounded policy replay diff between two model versions
-						  compile    <file> --out <model.dmnir>                   Compile to portable .dmnir artifact
+						  compile    <file> --out <output> [--target dmnir|kql]   Compile to portable .dmnir or target artifact (e.g. KQL)
 						  export     <file.dmnir|file.decision> --out <dir> [--dmn-version 1.6|1.5|1.3]
 						                                                          Export conforming DMN XML (default 1.6)
 						Options:

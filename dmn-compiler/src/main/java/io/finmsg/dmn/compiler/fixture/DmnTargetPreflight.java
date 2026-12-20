@@ -9,12 +9,13 @@ import java.util.*;
  *
  * <p>
  * Inspects a compiled model against a pinned target profile ({@code java},
- * {@code rust}, {@code wasm}, {@code sparksql}, {@code flinksql},
+ * {@code rust}, {@code wasm}, {@code sparksql}, {@code flinksql}, {@code kql},
  * {@code dmnir}) and reports non-blocking preflight warnings before CI runs.
  */
 public final class DmnTargetPreflight {
 
-	public static final Set<String> SUPPORTED_TARGETS = Set.of("java", "rust", "wasm", "sparksql", "flinksql", "dmnir");
+	public static final Set<String> SUPPORTED_TARGETS = Set.of("java", "rust", "wasm", "sparksql", "flinksql", "kql",
+			"dmnir");
 
 	public record PreflightWarning(String code, String target, String decisionName, String message) {
 	}
@@ -35,7 +36,7 @@ public final class DmnTargetPreflight {
 		List<PreflightWarning> warnings = new ArrayList<>();
 		RuntimeModel rt = model.optimizedModel().model();
 		boolean nonJvmTarget = target.equals("rust") || target.equals("wasm") || target.equals("sparksql")
-				|| target.equals("flinksql");
+				|| target.equals("flinksql") || target.equals("kql");
 
 		if (nonJvmTarget) {
 			for (RuntimeBkm bkm : rt.businessKnowledgeModels()) {
@@ -55,17 +56,88 @@ public final class DmnTargetPreflight {
 			}
 		}
 
-		if (target.equals("wasm") || target.equals("rust")) {
+		if (target.equals("wasm") || target.equals("rust") || target.equals("kql")) {
 			for (var e : model.inputTypes().entrySet()) {
 				if (e.getValue().kind() == RuntimeTypeKind.FUNCTION) {
 					warnings.add(new PreflightWarning("PREFLIGHT_FUNCTION_INPUT_UNSUPPORTED", target, e.getKey(),
-							"Higher-order function input '" + e.getKey() + "' cannot cross the JSON ABI for target '"
-									+ target + "'."));
+							"Higher-order function input '" + e.getKey() + "' is not supported for target '" + target
+									+ "'."));
+				}
+			}
+		}
+
+		if (target.equals("kql")) {
+			for (RuntimeBkm bkm : rt.businessKnowledgeModels()) {
+				if (bkm.function().isPresent() && isSelfRecursiveBkm(bkm)) {
+					warnings.add(new PreflightWarning("PREFLIGHT_RECURSIVE_BKM_UNSUPPORTED", target, "bkm#" + bkm.id(),
+							"Recursive BKM (id=" + bkm.id() + ") is not supported in Microsoft KQL."));
 				}
 			}
 		}
 
 		return new PreflightReport(target, warnings.isEmpty(), List.copyOf(warnings));
+	}
+
+	private static boolean isSelfRecursiveBkm(RuntimeBkm bkm) {
+		return bkm.function().flatMap(RuntimeFunctionDefinition::body)
+				.map(body -> referencesSlotInInvocation(body, bkm.resultSlot())).orElse(false);
+	}
+
+	private static boolean referencesSlotInInvocation(RuntimeExpression expr, int targetSlot) {
+		if (expr == null) {
+			return false;
+		}
+		if (expr instanceof RuntimeInvocationExpression inv) {
+			if (inv.target().isPresent() && inv.target().get() instanceof RuntimeValueReference ref
+					&& ref.sourceSlot() == targetSlot) {
+				return true;
+			}
+			for (RuntimeExpression arg : inv.positionalArguments()) {
+				if (referencesSlotInInvocation(arg, targetSlot)) {
+					return true;
+				}
+			}
+			for (RuntimeNamedArgument na : inv.namedArguments()) {
+				if (referencesSlotInInvocation(na.expression(), targetSlot)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if (expr instanceof RuntimeUnaryExpression u) {
+			return referencesSlotInInvocation(u.operand(), targetSlot);
+		}
+		if (expr instanceof RuntimeBinaryExpression b) {
+			return referencesSlotInInvocation(b.left(), targetSlot)
+					|| referencesSlotInInvocation(b.right(), targetSlot);
+		}
+		if (expr instanceof RuntimeConditionalExpression iff) {
+			return referencesSlotInInvocation(iff.condition(), targetSlot)
+					|| referencesSlotInInvocation(iff.thenExpression(), targetSlot)
+					|| referencesSlotInInvocation(iff.elseExpression(), targetSlot);
+		}
+		if (expr instanceof RuntimeContextExpression ctx) {
+			for (var entry : ctx.entries()) {
+				if (referencesSlotInInvocation(entry.expression(), targetSlot)) {
+					return true;
+				}
+			}
+		}
+		if (expr instanceof RuntimeListExpression list) {
+			for (var el : list.elements()) {
+				if (referencesSlotInInvocation(el, targetSlot)) {
+					return true;
+				}
+			}
+		}
+		if (expr instanceof RuntimeFunctionCall call) {
+			for (var arg : call.arguments()) {
+				if (referencesSlotInInvocation(arg, targetSlot)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private static boolean containsExternalJava(RuntimeExpression expr) {

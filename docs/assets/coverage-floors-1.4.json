@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "calibratedDate": "2026-12-13",
-  "scope": "Default 18-module Maven reactor (handwritten Java; generated Protobuf/ANTLR/gRPC classes excluded by JaCoCo config). Floors are set ~5 percentage points below measured baselines to prevent regressions without flaky threshold noise.",
+  "scope": "Default 19-module Maven reactor (handwritten Java; generated Protobuf/ANTLR/gRPC classes excluded by JaCoCo config). Floors are set ~5 percentage points below measured baselines to prevent regressions without flaky threshold noise.",
   "modules": [
     {
       "module": "dmn-protobuf",
@@ -80,6 +80,11 @@
       "measuredLinePercent": 41.60,
       "minLinePercent": 36.0,
       "note": "Module-own unit/integration tests only; full 3,437-case native Flink SQL parity runs in opt-in dmn-tck-runner (-Ptck-flink)"
+    },
+    {
+      "module": "dmn-generator-kql",
+      "measuredLinePercent": 64.81,
+      "minLinePercent": 59.0
     },
     {
       "module": "dmn-grpc",
