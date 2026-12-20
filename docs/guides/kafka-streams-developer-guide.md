@@ -108,7 +108,7 @@ DmnFixedKeyProcessorSupplier.<String>forLosslessJson(evaluator)
         .build();
 ```
 
-### Protobuf & Custom Codecs (Avro / Schema Registry)
+### Protobuf & Apache Avro (`logicalType: decimal`) Codecs
 
 `DmnProtobufRecordCodec` is built in (zero additional dependencies) and decodes arbitrary Protobuf `MessageOrBuilder` payloads (`DynamicMessage`, generated `.proto` classes, `google.protobuf.Struct`, `Timestamp`, and `Duration`) into exact FEEL inputs, rejecting `NaN`/`Infinity` into `MALFORMED_INPUT`:
 
@@ -124,18 +124,69 @@ DmnKafkaStreamsTopology.enrichAndRoute(
         DmnLosslessJsonSerde.outcomeEnvelopeSerde());
 ```
 
-For **Apache Avro (`logicalType: decimal`)** or Schema Registry record types, implement the `DmnRecordCodec<V>` functional interface without changing processor or `dmn.outcome/1` semantics:
+`DmnAvroRecordCodec` is also built in (`org.apache.avro:avro` declared `provided`, so non-Avro services pull zero Avro transitive dependencies) and decodes `GenericRecord` / `SpecificRecord` payloads including `logicalType: decimal` (`bytes` and `fixed`), temporal logical types (`date`, `time-millis`, `time-micros`, `timestamp-millis`, `timestamp-micros`, `local-timestamp-*`), nested records, arrays, maps, and nullable unions without IEEE-754 `double` rounding:
 
 ```java
-DmnRecordCodec<GenericRecord> avroCodec = record -> mapAvroFieldsToBigDecimalMap(record);
-var processor = DmnFixedKeyProcessorSupplier.<String, GenericRecord>builder(evaluator, avroCodec).build();
+DmnKafkaStreamsTopology.enrichAndRoute(
+        builder.stream("payments.avro", Consumed.with(Serdes.String(), avroSerde)),
+        evaluator,
+        DmnAvroRecordCodec.instance(),
+        DmnTombstonePolicy.PASS_THROUGH_TOMBSTONE,
+        "payments.enriched",
+        "payments.dlq",
+        Serdes.String(),
+        DmnLosslessJsonSerde.outcomeEnvelopeSerde());
+```
+
+For custom wire formats, implement the single-method `DmnRecordCodec<V>` SPI without changing processor or `dmn.outcome/1` semantics.
+
+---
+
+## 4. Architecture & Operational Diagrams
+
+### Architects & Engineering Managers — Zero-Hop In-Process Execution
+
+```mermaid
+flowchart LR
+    DMN[".dmn / .decision"] --> Comp["dmn-compiler (Build Time)"]
+    Comp --> IR["DMNIR v1.0 + SHA-256"]
+    Comp --> Gen["Generated Java (Zero Reflection)"]
+    InTopic[("Kafka Input Topic\nJSON / Protobuf / Avro")] --> Codec["DmnRecordCodec\n(Exact BigDecimal)"]
+    Codec --> Proc["DmnFixedKeyProcessor\n(In-Process, Thread-Safe)"]
+    IR -.-> Proc
+    Gen -.-> Proc
+    Proc -->|OK / Tombstone| OutTopic[("Enriched Topic\ndmn.outcome/1 + Headers")]
+    Proc -->|MALFORMED / ERROR| DlqTopic[("DLQ Topic\nStructured Diagnostic")]
+```
+
+### DevOps & SRE — Partition Isolation & Audit Headers
+
+```mermaid
+sequenceDiagram
+    participant P as Producer
+    participant K as Kafka 4.x KRaft Broker
+    participant S as Kafka Streams Pod (N Tasks)
+    participant E as Enriched Topic
+    participant D as DLQ Topic
+
+    P->>K: Publish record (JSON / Protobuf / Avro)
+    K->>S: Deliver partition record
+    Note over S: Zero-network evaluation + dmn.outcome/1 headers<br/>(dmn.model.digest, dmn.model.version, dmn.outcome.status)
+    alt Valid evaluation (incl. FEEL null)
+        S->>E: DmnOutcomeEnvelope (OK)
+    else Malformed payload or evaluation error
+        S->>D: DmnOutcomeEnvelope (MALFORMED_INPUT / EVALUATION_ERROR)
+    end
 ```
 
 ---
 
-## 4. Runnable Example & Verification
+## 5. Runnable Example, Throughput & Verification
 
-See `examples/kafka-streams-enrichment/` (`payment-enrichment-v1.decision` and `KafkaStreamsEnrichmentExampleTest`) for a complete broker-free `TopologyTestDriver` example verified in CI:
+- **Runnable example:** `examples/kafka-streams-enrichment/` (`payment-enrichment-v1.decision` and `KafkaStreamsEnrichmentExampleTest`)
+- **Real-broker KRaft test:** `KafkaStreamsKRaftBrokerTest` (Testcontainers `apache/kafka-native:4.1.0`, runs automatically when Docker is available)
+- **Full OMG DMN TCK (`3,439 / 3,439`):** `mvn -Ptck,tck-kafka -pl dmn-tck-runner -am test -Dtest=KafkaStreamsTckExecutionTest`
+- **Throughput benchmark (`dmn-benchmarks`):** `KafkaStreamsThroughputBenchmarkTest` (`50,000` `traffic-violation.dmn` records through `TopologyTestDriver` + `DmnLosslessJsonSerde` + `dmn.outcome/1` envelope, 1 thread): **`9,446 records/s`** (`105.9 µs/record`) with Generated Java (`forFunction`) vs. **`3,513 records/s`** (`284.7 µs/record`) with `DmnRuntime`.
 
 ```bash
 mvn -pl dmn-integration-kafka-streams -am test

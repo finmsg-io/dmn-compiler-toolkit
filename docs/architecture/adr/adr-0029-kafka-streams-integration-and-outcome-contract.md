@@ -49,7 +49,7 @@ This ADR (`KS-01`) pins the foundational version line, JDK/runtime matrix, initi
   - **Explicit `null` vs. missing:** Preserve explicit `null` map entries distinctly from absent keys.
   - **Temporals & collections:** Losslessly round-trip `$dmnType` tagged `date`, `time`, `dateTime`, and `duration` values alongside nested lists and contexts.
   - **Minimal dependencies:** Reuse the toolkit's exact-value codec without forcing Jackson/Gson or Schema Registry dependencies onto adopters who do not use them.
-- **Extensible codec SPI (Phase 2 ready):** Expose a narrow `DmnRecordCodec<T>` SPI (converting between host record value `T` and `Map<String, Object>` / typed generated input records) so **Apache Avro (`logicalType: decimal`)**, **Protobuf**, and **Schema Registry** serdes can be layered cleanly in follow-on slices without altering processor or envelope semantics.
+- **Built-in Protobuf & Avro codecs (`1.6.0`):** In addition to `DmnLosslessJsonSerde`, `dmn-integration-kafka-streams` ships `DmnProtobufRecordCodec` (zero extra dependencies) and `DmnAvroRecordCodec` (`logicalType: decimal`, temporals, unions; `org.apache.avro:avro` declared `provided`), all behind the narrow `DmnRecordCodec<V>` SPI.
 
 ### 4. Tombstone, `null`, and Domain-Error Envelope Contract (`dmn.outcome/1`)
 

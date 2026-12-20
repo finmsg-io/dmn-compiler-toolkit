@@ -14,6 +14,7 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 | Generic & Typed gRPC (`dmn-grpc`) | Generated Java engines served over real Netty HTTP/2 Protobuf RPCs (plus optional GraalVM Native Image sidecar) | Generic `Evaluate` API and model-specific typed Protobuf/gRPC services share the generated Java engine and policy boundary. |
 | Spark generator (`dmn-generator-sparksql`) | Native CTE queries with optional decision-level JVM fallback | Routing is chosen before execution. Native temporal SQL uses Spark `try_reflect` with generator-selected JDK factories; permitted model-selected literal Java calls have a separate policy check. |
 | Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,439 / 3,439` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
+| Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`) | In-process `FixedKeyProcessor` topology integration (`DmnKafkaStreamsTopology`, `DmnKafkaStreamsEvaluator`) executing `DmnRuntime` (with optional `evaluateWithTrace`) or Generated Java (`forFunction`) | Verified on `3,439 / 3,439` official TCK cases (`-Ptck,tck-kafka`, gated in `publish-release.yml`), 16-thread concurrency, and Testcontainers KRaft broker IT. Ships built-in Lossless JSON, Protobuf, and Avro (`logicalType: decimal`) codecs (`kafka-streams` and `avro` `provided`; zero `dmn-compiler` compile deps) with `dmn.outcome/1` envelopes, headers, and `DmnTombstonePolicy`. |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).
@@ -74,6 +75,7 @@ The [public TCK record](../tck-conformance.md) owns current figures and provenan
   - Optimized Apache Flink SQL (`optimized-generated-flinksql-hybrid`): **3,439 / 3,439 native (100.00%)** (**0 fallback**, gated in `publish-release.yml`)
   - Generic gRPC (`optimized-generated-grpc`): **3,439 / 3,439 (100.00%)** (`3,439` RPCs, `101.2 s`)
   - Typed gRPC (`optimized-generated-typed-grpc`): **3,439 / 3,439 (100.00%)** (`3,542` RPCs, `0` unsupported, `905.6 s`)
+  - Apache Kafka Streams `4.x` (`-Ptck,tck-kafka` / `KafkaStreamsTckExecutionTest`): **3,439 / 3,439 (100.00%)** (`20.15 s`, lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml`)
 - [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` (`3,439` cases), Spark `4.2.0` and JDK `25`.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,

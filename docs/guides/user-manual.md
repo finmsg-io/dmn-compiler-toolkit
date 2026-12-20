@@ -145,8 +145,9 @@ Every backend is verified at **3,439 / 3,439 (100.00%)** on the pinned official 
 | **Java Interpreter** | `dmn-runtime` | Dynamic deployment, hot-reloading models without `javac` |
 | **Generated Java** | `dmn-generator-java` | Low-latency, zero-reflection JVM services (2.2x–6.0x faster than interpreter) |
 | **Standalone Rust & WebAssembly** | `dmn-generator-rust` | Zero-JVM native binaries, Arrow FFI, and browser/edge `.wasm` ([Rust Guide](rust-generator-guide.md), [WASM Guide](webassembly-guide.md)) |
-| **Apache Spark SQL** | `dmn-generator-sparksql` | Batch & lakehouse decision evaluation in Apache Spark / Databricks (100% native TCK, 0 fallback) |
+| **Apache Spark SQL** | `dmn-generator-sparksql` | Batch & lakehouse decision evaluation in Apache Spark / Databricks (100% native TCK, 0 fallback; [Spark Guide](spark-sql-developer-guide.md)) |
 | **Apache Flink SQL** | `dmn-generator-flinksql` | Pure-CTE batch & append-only streaming enrichment in Apache Flink 2.3.1 (100% native TCK, 0 fallback; [Flink Guide](flink-sql-developer-guide.md)) |
+| **Apache Kafka Streams `4.x`** | `dmn-integration-kafka-streams` | In-process `FixedKeyProcessor` streaming enrichment with Lossless JSON, Protobuf, and Avro (`logicalType: decimal`) codecs, `dmn.outcome/1` envelopes/DLQ routing, and 100% TCK (`3,439 / 3,439`; [Kafka Streams Guide](kafka-streams-developer-guide.md)) |
 | **gRPC Services** | `dmn-grpc` | Generic or strongly-typed HTTP/2 Protobuf decision microservices & GraalVM native sidecar |
 
 ---
@@ -155,6 +156,9 @@ Every backend is verified at **3,439 / 3,439 (100.00%)** on the pinned official 
 
 - [LSP & VS Code Extension Guide](lsp-and-vscode-guide.md) — editor setup, diagnostics, formatting, and Test Explorer
 - [Standalone Rust Generator Guide](rust-generator-guide.md) — zero-JVM Rust code generation and consumption
+- [Apache Spark SQL Developer Guide](spark-sql-developer-guide.md) — pure-CTE batch & Structured Streaming decision evaluation in Spark `4.2.0`
+- [Apache Flink SQL Developer Guide](flink-sql-developer-guide.md) — pure-CTE batch & append-only streaming enrichment in Flink `2.3.1`
+- [Apache Kafka Streams 4.x Developer Guide](kafka-streams-developer-guide.md) — in-process Kafka Streams `4.x` enrichment, Lossless JSON/Protobuf/Avro codecs, and `dmn.outcome/1` DLQ routing
 - [Java Developer Guide](developer-guide.md) — embedding the compiler, DMNIR codec, runtime, and code generators in Java
 - [Enterprise Architect Guide](architect-guide.md) — trust boundaries, security policies, and deployment patterns
 - [DMN Modeler & Analyst Guide](modeler-guide.md) — DMN modeling conventions and validation rules
