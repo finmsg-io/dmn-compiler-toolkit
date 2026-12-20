@@ -123,12 +123,13 @@ class DmnKqlKustainerBenchmarkTest {
 		DmnKqlGeneratorResult gen = new DmnKqlGenerator().generate(comp.optimizedRuntimeModel().orElseThrow(),
 				DmnKqlGeneratorOptions.tabularQuery("InputEvents", Map.of(scoreSlot, "Score", countrySlot, "Country",
 						bandSlot, "RiskBand", regionSlot, "RegionGroup")));
-		String allKql = gen.kqlFiles().get("AllDecisions.kql");
+		String allKql = gen.tabularQuery().lines().dropWhile(line -> line.isBlank() || line.trim().startsWith("//"))
+				.collect(java.util.stream.Collectors.joining("\n")).stripTrailing();
 
 		int rows = Integer.getInteger("kql.bench.rows", 100_000);
-		String benchQuery = "let InputEvents = range i from 1 to " + rows + " step 1 "
-				+ "| extend Score = todecimal((i * 17) % 320), "
-				+ "Country = tostring(dynamic([\"US\",\"DE\",\"JP\",\"BR\",\"GB\",\"FR\",\"AU\",\"IN\"])[i % 8]);\n"
+		String benchQuery = "let Countries = dynamic([\"US\",\"DE\",\"JP\",\"BR\",\"GB\",\"FR\",\"AU\",\"IN\"]);\n"
+				+ "let InputEvents = range i from 1 to " + rows + " step 1 "
+				+ "| extend Score = todecimal((i * 17) % 320), " + "Country = tostring(Countries[toint(i % 8)]);\n"
 				+ allKql + "\n| summarize total=count(), core=countif(RegionGroup == \"CORE\")";
 
 		try (GenericContainer<?> kustainer = new GenericContainer<>(
@@ -141,14 +142,25 @@ class DmnKqlKustainerBenchmarkTest {
 
 			// Wait for NetDefaultDB readiness
 			boolean ready = false;
+			boolean triedCreate = false;
 			for (int attempt = 0; attempt < 30; attempt++) {
-				HttpResponse<String> probe = postKql(http, baseUrl + "/v2/rest/query", "NetDefaultDB", "print ok=1");
-				if (probe.statusCode() == 200) {
-					ready = true;
-					break;
-				}
-				if (probe.body() != null && probe.body().contains("EntityNotFound")) {
-					postKql(http, baseUrl + "/v1/rest/mgmt", "NetDefaultDB", ".create database NetDefaultDB volatile");
+				try {
+					HttpResponse<String> probe = postKql(http, baseUrl + "/v2/rest/query", "NetDefaultDB",
+							"print ok=1");
+					if (probe.statusCode() == 200) {
+						ready = true;
+						break;
+					}
+					if (!triedCreate && probe.body() != null && probe.body().contains("EntityNotFound")) {
+						triedCreate = true;
+						String createBody = "{\"csl\":\".create database NetDefaultDB volatile\"}";
+						HttpRequest createReq = HttpRequest.newBuilder().uri(URI.create(baseUrl + "/v1/rest/mgmt"))
+								.header("Content-Type", "application/json").timeout(Duration.ofSeconds(15))
+								.POST(HttpRequest.BodyPublishers.ofString(createBody, StandardCharsets.UTF_8)).build();
+						http.send(createReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+					}
+				} catch (Exception ignored) {
+					// Container HTTP stack still initializing
 				}
 				Thread.sleep(500);
 			}
@@ -176,10 +188,11 @@ class DmnKqlKustainerBenchmarkTest {
 	}
 
 	private static HttpResponse<String> postKql(HttpClient http, String url, String db, String csl) throws Exception {
-		String body = "{\"db\":\"" + db + "\",\"csl\":\""
-				+ csl.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"}";
+		String body = "{\"db\":" + KqlTypeMapper.stringLiteral(db) + ",\"csl\":" + KqlTypeMapper.stringLiteral(csl)
+				+ "}";
 		HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url)).header("Content-Type", "application/json")
-				.timeout(Duration.ofSeconds(60)).POST(HttpRequest.BodyPublishers.ofString(body)).build();
-		return http.send(req, HttpResponse.BodyHandlers.ofString());
+				.timeout(Duration.ofSeconds(60)).POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+				.build();
+		return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 	}
 }
