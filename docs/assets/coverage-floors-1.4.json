@@ -83,8 +83,8 @@
     },
     {
       "module": "dmn-generator-kql",
-      "measuredLinePercent": 64.81,
-      "minLinePercent": 59.0
+      "measuredLinePercent": 81.01,
+      "minLinePercent": 74.0
     },
     {
       "module": "dmn-grpc",

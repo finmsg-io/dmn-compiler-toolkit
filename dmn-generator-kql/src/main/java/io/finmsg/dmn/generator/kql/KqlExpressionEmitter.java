@@ -513,9 +513,15 @@ final class KqlExpressionEmitter {
 			return bounds.isEmpty() ? "true" : "(" + String.join(" and ", bounds) + ")";
 		}
 		if (ut instanceof RuntimeExpressionUnaryTest exprUt) {
+			RuntimeExpression inner = exprUt.expression();
+			boolean usesPlaceholder = containsPlaceholderLocal(inner, 0);
 			lexicalFrames.push(List.of(targetExpr));
 			try {
-				return "((" + emitExpression(exprUt.expression()) + ") == true)";
+				String emitted = emitExpression(inner);
+				if (usesPlaceholder) {
+					return "((" + emitted + ") == true)";
+				}
+				return "((" + targetExpr + ") == (" + emitted + "))";
 			} finally {
 				lexicalFrames.pop();
 			}
@@ -569,6 +575,44 @@ final class KqlExpressionEmitter {
 		}
 		throw new KqlGenerationException("KQL_UNRESOLVED_LOCAL",
 				"Unresolved lexical local reference (depth=" + depth + ", slot=" + slot + ").");
+	}
+
+	private static boolean containsPlaceholderLocal(RuntimeExpression expr, int depth) {
+		if (expr instanceof RuntimeLocalReference local) {
+			return local.lexicalDepth() == depth && local.localSlot() == 0;
+		}
+		if (expr instanceof RuntimeUnaryExpression u) {
+			return containsPlaceholderLocal(u.operand(), depth);
+		}
+		if (expr instanceof RuntimeBinaryExpression b) {
+			return containsPlaceholderLocal(b.left(), depth) || containsPlaceholderLocal(b.right(), depth);
+		}
+		if (expr instanceof RuntimeConditionalExpression iff) {
+			return containsPlaceholderLocal(iff.condition(), depth)
+					|| containsPlaceholderLocal(iff.thenExpression(), depth)
+					|| containsPlaceholderLocal(iff.elseExpression(), depth);
+		}
+		if (expr instanceof RuntimeBetweenExpression bw) {
+			return containsPlaceholderLocal(bw.value(), depth) || containsPlaceholderLocal(bw.lower(), depth)
+					|| containsPlaceholderLocal(bw.upper(), depth);
+		}
+		if (expr instanceof RuntimeFunctionCall call) {
+			return call.arguments().stream().anyMatch(a -> containsPlaceholderLocal(a, depth));
+		}
+		if (expr instanceof RuntimeInvocationExpression inv) {
+			return inv.positionalArguments().stream().anyMatch(a -> containsPlaceholderLocal(a, depth))
+					|| inv.namedArguments().stream().anyMatch(a -> containsPlaceholderLocal(a.expression(), depth));
+		}
+		if (expr instanceof RuntimePathExpression p) {
+			return containsPlaceholderLocal(p.source(), depth);
+		}
+		if (expr instanceof RuntimeListExpression list) {
+			return list.elements().stream().anyMatch(e -> containsPlaceholderLocal(e, depth));
+		}
+		if (expr instanceof RuntimeContextExpression ctx) {
+			return ctx.entries().stream().anyMatch(e -> containsPlaceholderLocal(e.expression(), depth + 1));
+		}
+		return false;
 	}
 
 	private static String arg(List<String> args, int index, String fnName) {
