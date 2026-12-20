@@ -129,7 +129,7 @@ jobs:
 
       - name: Run JDK 25 Panama FFM inside Kafka Streams 4.x TopologyTestDriver
         run: |
-          mvn --batch-mode -pl dmn-integration-kafka-streams -am test \
+          mvn --batch-mode -U -pl dmn-integration-kafka-streams -am test \
             -Dtest=DmnPluggableRuntimesTest \
             -Ddmn.ffm.test.so="$(pwd)/target/ffm-ci-crate/target/release/libgenerated_dmn.so" \
             -Dsurefire.failIfNoSpecifiedTests=false

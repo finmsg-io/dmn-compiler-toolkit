@@ -67,7 +67,25 @@ public final class DmnToolkitTckEngine {
 			}
 			return null;
 		}
-		return testCase.inputs().get(paramName);
+		TckValue direct = testCase.inputs().get(paramName);
+		if (direct != null) {
+			return direct;
+		}
+		if (paramName.startsWith("p")) {
+			int underscore = paramName.indexOf('_');
+			if (underscore > 1) {
+				try {
+					int idx = Integer.parseInt(paramName.substring(1, underscore)) - 1;
+					String localName = paramName.substring(underscore + 1);
+					if (idx >= 0 && idx < testCase.namespacedInputs().size()
+							&& localName.equals(testCase.namespacedInputs().get(idx).name())) {
+						return testCase.namespacedInputs().get(idx).value();
+					}
+				} catch (NumberFormatException ignored) {
+				}
+			}
+		}
+		return null;
 	}
 
 	public TckExecutionResult execute(DmnCompilationResult compilation, TckTestCase testCase) {

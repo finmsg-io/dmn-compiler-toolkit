@@ -236,10 +236,15 @@ public final class DmnIrScalarDmnExporter {
 						.setVariable(variable(bkm.getVariable(), types, fullProfile, relaxNullTypeRef));
 				var function = FunctionDefinition.newBuilder().setKind(FunctionKind.FUNCTION_KIND_FEEL);
 				Map<String, String> locals = new LinkedHashMap<>();
-				for (var parameter : bkm.getParametersList()) {
-					function.addFormalParameters(
-							variable(parameter.getVariable(), types, fullProfile, relaxNullTypeRef));
-					locals.put(parameter.getBindingId(), parameter.getVariable().getName());
+				for (int i = 0; i < bkm.getParametersCount(); i++) {
+					var parameter = bkm.getParameters(i);
+					String exportName = exportParamName(bkm, i);
+					var paramVar = parameter.getVariable();
+					if (!exportName.equals(paramVar.getName())) {
+						paramVar = paramVar.toBuilder().setName(exportName).build();
+					}
+					function.addFormalParameters(variable(paramVar, types, fullProfile, relaxNullTypeRef));
+					locals.put(parameter.getBindingId(), exportName);
 				}
 				function.setLogic(Feel.newBuilder().setText(
 						text(expression(bkm.getBody(), model, declarations, address, types, locals, fullProfile))));
@@ -355,13 +360,27 @@ public final class DmnIrScalarDmnExporter {
 		String function = referenceName(call.getTarget(), target.name(), model, address, Map.of(), fullProfile);
 		var inv = Invocation.newBuilder().setExpression(Feel.newBuilder().setText(text(function)));
 		for (var argument : call.getArgumentsList()) {
-			String paramName = target.bkm().getParameters(argument.getParameterPosition() - 1).getVariable().getName();
+			String paramName = exportParamName(target.bkm(), argument.getParameterPosition() - 1);
 			String valExpr = expression(argument.getExpression(), model, declarations, address, types, Map.of(),
 					fullProfile);
 			inv.addBindings(Binding.newBuilder().setParameter(paramName)
 					.setExpression(Feel.newBuilder().setText(text(valExpr))));
 		}
 		return inv.build();
+	}
+
+	private static String exportParamName(DmnIrBkm bkm, int paramIndex) {
+		String raw = bkm.getParameters(paramIndex).getVariable().getName();
+		int hash = raw.lastIndexOf('#');
+		if (hash < 0) {
+			return raw;
+		}
+		String local = raw.substring(hash + 1);
+		long sameLocal = bkm.getParametersList().stream().map(p -> p.getVariable().getName()).filter(n -> {
+			int h = n.lastIndexOf('#');
+			return (h >= 0 ? n.substring(h + 1) : n).equals(local);
+		}).count();
+		return sameLocal > 1 ? "p" + (paramIndex + 1) + "_" + local : local;
 	}
 
 	private static String dmnNamespace(DmnVersion version) {
@@ -930,8 +949,7 @@ public final class DmnIrScalarDmnExporter {
 			boolean canUseNamed = named && target.bkm() != null;
 			if (canUseNamed) {
 				for (var argument : call.getArgumentsList()) {
-					String paramName = target.bkm().getParameters(argument.getParameterPosition() - 1).getVariable()
-							.getName();
+					String paramName = exportParamName(target.bkm(), argument.getParameterPosition() - 1);
 					if (!NAME.matcher(paramName).matches()
 							|| Arrays.stream(paramName.split(" ")).anyMatch(KEYWORDS::contains)) {
 						canUseNamed = false;
@@ -957,8 +975,7 @@ public final class DmnIrScalarDmnExporter {
 					String value = expression(argument.getExpression(), model, declarations, address, types, locals,
 							fullProfile);
 					if (canUseNamed)
-						value = target.bkm().getParameters(argument.getParameterPosition() - 1).getVariable().getName()
-								+ ": " + value;
+						value = exportParamName(target.bkm(), argument.getParameterPosition() - 1) + ": " + value;
 					arguments.add(value);
 				}
 			}
