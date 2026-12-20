@@ -121,6 +121,29 @@ class DmnPluggableRuntimesTest {
 			assertThat(DmnOutcomeHeaders.readHeader(rec.headers(), DmnOutcomeHeaders.MODEL_DIGEST))
 					.startsWith("sha256:");
 		}
+
+		// Also verify multi-file nested-record payment routing WASM inside Kafka
+		// Streams 4.x
+		Path multiWasmPath = wasmPath.resolveSibling("multifile-payment-routing.wasm");
+		assertThat(multiWasmPath).isRegularFile();
+		DmnWasmEvaluator multiWasm = DmnWasmEvaluator.fromWasmPath(multiWasmPath, "*", "", "1.6.0-multifile-wasm");
+		reloadable.reload(multiWasm.toEvaluator());
+
+		try (TopologyTestDriver driver = new TopologyTestDriver(builder.build(), props)) {
+			TestInputTopic<String, String> in = driver.createInputTopic("wasm.in", Serdes.String().serializer(),
+					Serdes.String().serializer());
+			TestOutputTopic<String, DmnOutcomeEnvelope> out = driver.createOutputTopic("wasm.out",
+					Serdes.String().deserializer(), outcomeSerde.deserializer());
+
+			in.pipeInput("pay-1",
+					"{\"Order\":{\"Amount\":12500.50,\"Currency\":\"EUR\",\"Country\":\"DE\",\"Segment\":\"CORPORATE\"}}");
+			TestRecord<String, DmnOutcomeEnvelope> rec = out.readRecord();
+			assertThat(rec.value().isOk()).as("error=" + rec.value().error()).isTrue();
+			assertThat(rec.value().result()).isInstanceOf(Map.class);
+			@SuppressWarnings("unchecked")
+			Map<String, Object> outputs = (Map<String, Object>) rec.value().result();
+			assertThat(outputs).containsKeys("RoutingChannel", "SettlementFee", "ValidOrder");
+		}
 	}
 
 	@Test
@@ -138,12 +161,34 @@ class DmnPluggableRuntimesTest {
 					.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not found");
 			return;
 		}
-		try (DmnRustFfmEvaluator ffm = DmnRustFfmEvaluator.load(Path.of(configuredSo), "*", "sha256:ffm-ci",
-				"1.6.0-ffm")) {
-			Object result = ffm
-					.evaluateRaw(Map.of("Driver", Map.of("Points", BigDecimal.valueOf(15)), "Violation", Map.of("Type",
-							"speed", "Speed Limit", BigDecimal.valueOf(100), "Actual Speed", BigDecimal.valueOf(140))));
-			assertThat(result).isInstanceOf(Map.class);
+		try (DmnRustFfmEvaluator ffm = DmnRustFfmEvaluator.load(Path.of(configuredSo), "Violation Points",
+				"sha256:ffm-ci", "1.6.0-ffm")) {
+			Serde<DmnOutcomeEnvelope> outcomeSerde = DmnLosslessJsonSerde.outcomeEnvelopeSerde();
+			StreamsBuilder builder = new StreamsBuilder();
+			DmnKafkaStreamsTopology
+					.enrichJson(builder.stream("ffm.in", Consumed.with(Serdes.String(), Serdes.String())),
+							ffm.toEvaluator())
+					.to("ffm.out", Produced.with(Serdes.String(), outcomeSerde));
+
+			Properties props = new Properties();
+			props.put(StreamsConfig.APPLICATION_ID_CONFIG, "ffm-ks-linux-ci");
+			props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
+
+			try (TopologyTestDriver driver = new TopologyTestDriver(builder.build(), props)) {
+				TestInputTopic<String, String> in = driver.createInputTopic("ffm.in", Serdes.String().serializer(),
+						Serdes.String().serializer());
+				TestOutputTopic<String, DmnOutcomeEnvelope> out = driver.createOutputTopic("ffm.out",
+						Serdes.String().deserializer(), outcomeSerde.deserializer());
+
+				in.pipeInput("drv-ffm-1", "{\"Speed\": 140, \"SpeedLimit\": 100}");
+				TestRecord<String, DmnOutcomeEnvelope> rec = out.readRecord();
+				assertThat(rec.value().isOk()).as("error=" + rec.value().error()).isTrue();
+				assertThat(rec.value().result()).isEqualTo(BigDecimal.TEN);
+				assertThat(DmnOutcomeHeaders.readHeader(rec.headers(), DmnOutcomeHeaders.OUTCOME_STATUS))
+						.isEqualTo("OK");
+				assertThat(DmnOutcomeHeaders.readHeader(rec.headers(), DmnOutcomeHeaders.MODEL_DIGEST))
+						.isEqualTo("sha256:ffm-ci");
+			}
 		}
 	}
 
