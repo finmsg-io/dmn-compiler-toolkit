@@ -121,6 +121,7 @@ jobs:
         shell: bash
         run: |
           cargo build --manifest-path dmn-generator-rust/Cargo.toml --locked --release --bin dmn-generator-rust
+          mkdir -p target
           rm -rf target/ffm-ci-crate
           dmn-generator-rust/target/release/dmn-generator-rust --target cdylib docs/assets/wasm/small-traffic-violation.dmnir target/ffm-ci-crate
           cargo build --manifest-path target/ffm-ci-crate/Cargo.toml --release
