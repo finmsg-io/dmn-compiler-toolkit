@@ -9,7 +9,7 @@ import org.apache.kafka.common.serialization.Serializer;
 
 /**
  * Lossless exact-decimal JSON {@link Serde} factories and
- * {@link DmnRecordCodec} for Apache Kafka Streams 4.x (ADR-0029).
+ * {@link DmnRecordCodec} for Apache Kafka Streams 4.x (ADR-0022).
  *
  * <p>
  * All serializers and deserializers preserve Kafka tombstones ({@code null} in

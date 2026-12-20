@@ -1,11 +1,10 @@
-# ADR-0029 — Kafka Streams 4.x Integration, Lossless Serde, and `dmn.outcome/1` Envelope Contract (`KS-01`)
+# ADR-0022 — Kafka Streams 4.x Integration, Lossless Serde, and `dmn.outcome/1` Envelope Contract
 
 | Field | Value |
 | --- | --- |
 | Status | Accepted (Implemented in `v1.6.0`) |
-| Decision | ADR-0029 |
+| Decision | ADR-0022 |
 | Date | 2026-12-19 |
-| Work Package | `KS-01` (`IDEA-022` — Apache Kafka Streams Integration) |
 | Delivery target | `1.6.0` |
 
 ## Context
@@ -20,7 +19,7 @@ Event-driven JVM services running **Apache Kafka Streams** frequently need deter
 - broken Kafka tombstone semantics on log-compacted topics and `KTable` state stores; or
 - Kafka client dependency leakage into the zero-dependency `dmn-runtime` core ([ADR-0017](adr-0017-runtime-independence-and-minimal-dependency-boundary.md)).
 
-This ADR (`KS-01`) pins the foundational version line, JDK/runtime matrix, initial lossless serde, tombstone/null/domain-error envelope contract (`dmn.outcome/1`), and Maven module boundary before implementation of `dmn-integration-kafka-streams` begins.
+This ADR pins the foundational version line, JDK/runtime matrix, lossless serde strategy, tombstone/null/domain-error envelope contract (`dmn.outcome/1`), and Maven module boundary for `dmn-integration-kafka-streams`.
 
 ---
 
@@ -117,7 +116,7 @@ Every non-tombstone output record carries lightweight UTF-8 headers for zero-des
   - `dmn.outcome/1` unifies status semantics across CLI (`dmnc`), MCP (`dmn-lsp --mcp`), and Kafka Streams topologies.
 - **Negative / Trade-offs:**
   - Targeting Kafka 4.x excludes legacy Kafka 3.x / ZooKeeper-era `Transformer` APIs; users on Kafka 3.x must either upgrade to 4.x or wrap `DmnRuntime` directly.
-  - Avro / Protobuf / Schema Registry serdes are deferred to a follow-on slice behind the `DmnRecordCodec<V>` SPI rather than bundled in `KS-01`/`KS-02`.
+  - Schema Registry wire-framing serdes remain host-supplied behind `DmnRecordCodec<V>` so `dmn-integration-kafka-streams` avoids locking adopters to a single registry vendor.
 - **Reversibility:**
   - Because `dmn-integration-kafka-streams` is an isolated optional module consuming frozen `DMNIR v1.0` and `dmn-runtime`, its internal APIs and additional serdes can evolve independently without affecting core compiler or TCK modules.
 

@@ -1,6 +1,6 @@
 # Apache Kafka Streams 4.x Payment Enrichment Example (`KS-03`)
 
-This example demonstrates deterministic, in-process DMN enrichment inside an **Apache Kafka Streams `4.x`** topology using `dmn-integration-kafka-streams` ([ADR-0029](../../docs/architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)).
+This example demonstrates deterministic, in-process DMN enrichment inside an **Apache Kafka Streams `4.x`** topology using `dmn-integration-kafka-streams` ([ADR-0022](../../docs/architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)).
 
 ## What it proves
 

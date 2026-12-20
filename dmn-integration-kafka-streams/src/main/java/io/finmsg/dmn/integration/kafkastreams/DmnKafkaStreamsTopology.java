@@ -9,7 +9,7 @@ import org.apache.kafka.streams.kstream.Produced;
 /**
  * Ergonomic Kafka Streams 4.x DSL helpers for wiring
  * {@link DmnFixedKeyProcessorSupplier} enrichment and OK-vs-DLQ
- * {@code dmn.outcome/1} routing (ADR-0029).
+ * {@code dmn.outcome/1} routing (ADR-0022).
  */
 public final class DmnKafkaStreamsTopology {
 

@@ -23,7 +23,7 @@ import java.util.Objects;
  * Zero-new-dependency Protobuf {@link DmnRecordCodec} bridging arbitrary
  * {@link MessageOrBuilder} payloads (generated messages,
  * {@code DynamicMessage}, and {@link Struct}) into exact FEEL input bindings
- * for Kafka Streams 4.x (ADR-0029).
+ * for Kafka Streams 4.x (ADR-0022).
  *
  * <p>
  * Preserves exact integer/unsigned-64-bit precision via {@link BigDecimal},

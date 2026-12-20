@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Immutable {@code dmn.outcome/1} Kafka Streams output envelope (ADR-0029).
+ * Immutable {@code dmn.outcome/1} Kafka Streams output envelope (ADR-0022).
  *
  * <p>
  * Distinguishes valid FEEL {@code null} results

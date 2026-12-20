@@ -23,7 +23,7 @@ import java.util.Map;
 /**
  * Zero-dependency exact-value JSON &lt;-&gt; FEEL runtime codec aligned with
  * {@code DmnValueCodec} and
- * {@code docs/assets/exact-value-codec-vectors-v1.json} (ADR-0029).
+ * {@code docs/assets/exact-value-codec-vectors-v1.json} (ADR-0022).
  *
  * <p>
  * Parses JSON numbers directly into {@link BigDecimal} and serializes via

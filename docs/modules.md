@@ -212,7 +212,7 @@ Provides transport-neutral gRPC service contract definitions (`evaluation.proto`
 <a id="dmn-integration-kafka-streams"></a>
 ## `dmn-integration-kafka-streams`
 
-Provides deterministic, in-process **Apache Kafka Streams `4.x`** integration (`DmnKafkaStreamsEvaluator`, `DmnFixedKeyProcessorSupplier`, `DmnLosslessJsonSerde`, `DmnRecordCodec`, `DmnOutcomeEnvelope`, `DmnOutcomeHeaders`, and `DmnTombstonePolicy`) without pulling Kafka dependencies into `dmn-runtime` or compiler modules into streaming runtimes. Preserves exact `BigDecimal` precision and `$dmnType` temporals, honors Kafka tombstone policies (`PASS_THROUGH_TOMBSTONE` by default), distinguishes FEEL `null` results from tombstones, and routes malformed payloads or domain errors into typed `dmn.outcome/1` envelopes with Kafka headers for zero-deserialization DLQ routing. See [ADR-0029](architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md).
+Provides deterministic, in-process **Apache Kafka Streams `4.x`** integration (`DmnKafkaStreamsEvaluator`, `DmnFixedKeyProcessorSupplier`, `DmnLosslessJsonSerde`, `DmnRecordCodec`, `DmnOutcomeEnvelope`, `DmnOutcomeHeaders`, and `DmnTombstonePolicy`) without pulling Kafka dependencies into `dmn-runtime` or compiler modules into streaming runtimes. Preserves exact `BigDecimal` precision and `$dmnType` temporals, honors Kafka tombstone policies (`PASS_THROUGH_TOMBSTONE` by default), distinguishes FEEL `null` results from tombstones, and routes malformed payloads or domain errors into typed `dmn.outcome/1` envelopes with Kafka headers for zero-deserialization DLQ routing. See [ADR-0022](architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md).
 
 
 <a id="dmn-lsp"></a>

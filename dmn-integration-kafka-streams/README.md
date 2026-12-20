@@ -1,6 +1,6 @@
 # `dmn-integration-kafka-streams`
 
-In-process, deterministic **DMN 1.3 / 1.5 / 1.6** evaluation for **Apache Kafka Streams `4.x`** topologies ([ADR-0029](../docs/architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)).
+In-process, deterministic **DMN 1.3 / 1.5 / 1.6** evaluation for **Apache Kafka Streams `4.x`** topologies ([ADR-0022](../docs/architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)).
 
 - **100.00% OMG DMN TCK verified (`3,439 / 3,439`):** Every official CL2/CL3 case passes end-to-end through `DmnKafkaStreamsTopology`, `DmnLosslessJsonSerde`, `DmnOutcomeEnvelope` (`dmn.outcome/1`), and `TopologyTestDriver` (`-Ptck,tck-kafka`).
 - **Minimal runtime footprint:** Compiles against `dmn-runtime`, `dmn-runtime-ir`, `dmn-ir-codec`, and `slf4j-api` only. `kafka-streams` (`4.1.0`) and `avro` (`1.12.1`) are declared `provided` — zero `dmn-compiler`, XML, ANTLR, or Jackson/Gson transitive dependencies.

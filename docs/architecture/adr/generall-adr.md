@@ -59,6 +59,7 @@ ADRs provide historical context, improve maintainability, and help future contri
 | [ADR-0019](adr-0019-generic-grpc-dynamic-value-schema.md) | Generic gRPC dynamic-value schema |
 | [ADR-0020](adr-0020-distributed-sql-execution-model.md) | Distributed SQL execution model (pure-CTE lowering for Spark & Flink) |
 | [ADR-0021](adr-0021-webassembly-backend-via-rust.md) | WebAssembly backend (`wasm32-unknown-unknown`) via `dmn-generator-rust` |
+| [ADR-0022](adr-0022-kafka-streams-integration-and-outcome-contract.md) | Apache Kafka Streams `4.x` integration, lossless serdes (JSON, Protobuf, Avro decimal), and `dmn.outcome/1` envelope contract |
 | [ADR-0024](adr-0024-lsp-and-bounded-mcp-integration.md) | Pure-Java LSP 3.17 server, VS Code extension & bounded MCP integration |
 | [ADR-0025](adr-0025-runtime-ir-persistence-and-compatibility-boundary.md) | Runtime IR persistence and compatibility boundary |
 | [ADR-0026](adr-0026-structured-portable-dmnir.md) | One authoritative structured portable DMNIR |
@@ -103,7 +104,7 @@ References
 <a id="contents-section-5"></a>
 ## Future ADRs
 
-Unnumbered future topics (such as incremental compilation strategy, runtime caching, bytecode versus source generation, and GraalVM native image sidecar topology) will be allocated sequential IDs starting from `ADR-0029` when formal architectural decisions are made. Do not reuse retired or previously accepted ADR numbers.
+Unnumbered future topics (such as incremental compilation strategy, runtime caching, bytecode versus source generation, and GraalVM native image sidecar topology) will first close the remaining `ADR-0023` slot and then allocate sequential IDs starting from `ADR-0029` when formal architectural decisions are made. Do not reuse retired or previously accepted ADR numbers.
 
 ---
 

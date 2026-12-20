@@ -12,7 +12,7 @@ import org.apache.kafka.streams.processor.api.FixedKeyRecord;
  * Apache Kafka Streams 4.x {@link FixedKeyProcessorSupplier} executing a
  * {@link DmnKafkaStreamsEvaluator} in-process and emitting
  * {@code dmn.outcome/1} {@link DmnOutcomeEnvelope} records with standard
- * {@link DmnOutcomeHeaders} (ADR-0029).
+ * {@link DmnOutcomeHeaders} (ADR-0022).
  *
  * <p>
  * Preserves record keys and timestamps, honors {@link DmnTombstonePolicy}

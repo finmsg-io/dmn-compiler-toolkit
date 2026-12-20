@@ -19,7 +19,7 @@ import java.util.function.Function;
 
 /**
  * Immutable, thread-safe DMN evaluator for Apache Kafka Streams 4.x topologies
- * (ADR-0029).
+ * (ADR-0022).
  *
  * <p>
  * Supports both in-process {@link DmnRuntime} execution (with optional

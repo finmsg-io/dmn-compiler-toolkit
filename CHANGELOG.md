@@ -13,7 +13,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- **Apache Kafka Streams `4.x` Integration (`KS-01`–`KS-06`, `dmn-integration-kafka-streams`, [ADR-0029](docs/architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)):**
+- **Apache Kafka Streams `4.x` Integration (`KS-01`–`KS-06`, `dmn-integration-kafka-streams`, [ADR-0022](docs/architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)):**
   - Added optional `io.finmsg.dmn:dmn-integration-kafka-streams` module pinned to Apache Kafka `4.1.0` (`provided`, zero `dmn-compiler` compile dependencies, zero impact on `dmn-runtime`).
   - Shipped immutable, thread-safe `DmnKafkaStreamsEvaluator` (`DmnRuntime` with optional `evaluateWithTrace`, Generated Java `forFunction`, and `DMNIR v1.0` canonical SHA-256), `DmnFixedKeyProcessorSupplier` (`FixedKeyProcessor` API with deterministic `recordTimestampInputKey` binding), and ergonomic `DmnKafkaStreamsTopology` (`enrich`, `enrichJson`, `enrichAndRoute`).
   - Shipped built-in lossless codecs for all three Kafka payload formats: zero-dependency `DmnLosslessJsonCodec` / `DmnLosslessJsonSerde` (conformance-verified against `docs/assets/exact-value-codec-vectors-v1.json`), `DmnProtobufRecordCodec` (`MessageOrBuilder`, `DynamicMessage`, `google.protobuf.Struct`, `Timestamp`, `Duration`), and `DmnAvroRecordCodec` (`logicalType: decimal`, temporals, unions; `org.apache.avro:avro:1.12.1` `provided`), all rejecting non-finite `NaN`/`Infinity`.

@@ -7,7 +7,7 @@ import org.apache.kafka.common.header.Headers;
 
 /**
  * Standard Kafka {@link Headers} names and helpers for {@code dmn.outcome/1}
- * zero-deserialization routing and observability (ADR-0029).
+ * zero-deserialization routing and observability (ADR-0022).
  */
 public final class DmnOutcomeHeaders {
 

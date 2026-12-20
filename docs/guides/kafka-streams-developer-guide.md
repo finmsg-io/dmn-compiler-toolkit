@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-19 (`v1.6.0` / `KS-01`–`KS-04`)
 
-This guide shows how to evaluate compiled DMN 1.3 / 1.5 / 1.6 models **in-process** inside **Apache Kafka Streams `4.x`** topologies using `io.finmsg.dmn:dmn-integration-kafka-streams` ([ADR-0029](../architecture/adr/adr-0029-kafka-streams-integration-and-outcome-contract.md)).
+This guide shows how to evaluate compiled DMN 1.3 / 1.5 / 1.6 models **in-process** inside **Apache Kafka Streams `4.x`** topologies using `io.finmsg.dmn:dmn-integration-kafka-streams` ([ADR-0022](../architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)).
 
 ## Key Properties
 

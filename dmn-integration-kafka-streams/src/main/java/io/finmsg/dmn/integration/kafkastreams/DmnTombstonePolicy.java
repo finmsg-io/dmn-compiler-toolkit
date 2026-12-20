@@ -3,7 +3,7 @@ package io.finmsg.dmn.integration.kafkastreams;
 /**
  * Policy governing how Kafka Streams tombstones
  * ({@code record.value() == null}) are handled by
- * {@link DmnFixedKeyProcessorSupplier} (ADR-0029).
+ * {@link DmnFixedKeyProcessorSupplier} (ADR-0022).
  */
 public enum DmnTombstonePolicy {
 	/**
