@@ -120,6 +120,7 @@ class DmnKqlKustainerParityTest {
 
 			String baseUrl = "http://" + kustainer.getHost() + ":" + kustainer.getMappedPort(8080);
 			HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+			waitForDatabaseReady(http, baseUrl);
 
 			StringBuilder datatable = new StringBuilder(
 					"let InputEvents = datatable(Amount:decimal, Country:string, IsVerified:bool) [\n");
@@ -159,14 +160,50 @@ class DmnKqlKustainerParityTest {
 		}
 	}
 
+	private static void waitForDatabaseReady(HttpClient http, String baseUrl) throws Exception {
+		long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
+		String probeBody = "{\"db\":" + KqlTypeMapper.stringLiteral(DATABASE) + ",\"csl\":\"print ok=1\"}";
+		String lastBody = "";
+		int lastStatus = 0;
+		boolean triedCreate = false;
+		while (System.nanoTime() < deadline) {
+			try {
+				HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/v2/rest/query"))
+						.header("Content-Type", "application/json").timeout(Duration.ofSeconds(10))
+						.POST(HttpRequest.BodyPublishers.ofString(probeBody, StandardCharsets.UTF_8)).build();
+				HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+				lastStatus = resp.statusCode();
+				lastBody = resp.body();
+				if (lastStatus == 200) {
+					return;
+				}
+				if (!triedCreate && lastBody.contains("EntityNotFound")) {
+					triedCreate = true;
+					String createBody = "{\"csl\":\".create database " + DATABASE + " volatile\"}";
+					HttpRequest createReq = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/rest/mgmt"))
+							.header("Content-Type", "application/json").timeout(Duration.ofSeconds(15))
+							.POST(HttpRequest.BodyPublishers.ofString(createBody, StandardCharsets.UTF_8)).build();
+					http.send(createReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+				}
+			} catch (Exception ignored) {
+				// Container HTTP stack still initializing
+			}
+			Thread.sleep(500);
+		}
+		throw new AssertionError(
+				"Kustainer database '" + DATABASE + "' did not become ready (status=" + lastStatus + "): " + lastBody);
+	}
+
 	private static void executeKqlMgmt(HttpClient http, String baseUrl, String csl) throws Exception {
+		String trimmed = csl.lines().dropWhile(line -> line.isBlank() || line.trim().startsWith("//"))
+				.collect(java.util.stream.Collectors.joining("\n"));
 		String body = "{\"db\":" + KqlTypeMapper.stringLiteral(DATABASE) + ",\"csl\":"
-				+ KqlTypeMapper.stringLiteral(csl) + "}";
+				+ KqlTypeMapper.stringLiteral(trimmed) + "}";
 		HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/rest/mgmt"))
 				.header("Content-Type", "application/json").timeout(Duration.ofSeconds(30))
 				.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
 		HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-		assertThat(resp.statusCode()).as("Kustainer mgmt response: %s", resp.body()).isEqualTo(200);
+		assertThat(resp.statusCode()).as("Kustainer mgmt response for [%s]: %s", trimmed, resp.body()).isEqualTo(200);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -178,7 +215,7 @@ class DmnKqlKustainerParityTest {
 				.header("Content-Type", "application/json").timeout(Duration.ofSeconds(30))
 				.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
 		HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-		assertThat(resp.statusCode()).as("Kustainer query response: %s", resp.body()).isEqualTo(200);
+		assertThat(resp.statusCode()).as("Kustainer query response for [%s]: %s", csl, resp.body()).isEqualTo(200);
 
 		Object parsed = SimpleJsonParser.parse(resp.body());
 		assertThat(parsed).isInstanceOf(List.class);
