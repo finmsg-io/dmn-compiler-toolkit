@@ -1,6 +1,7 @@
 package io.finmsg.dmn.generator.flinksql;
 
 import io.finmsg.dmn.ir.*;
+import io.finmsg.dmn.ir.sql.SqlRangeTreeOptimizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -711,6 +712,12 @@ final class FlinkSqlExpressionEmitter {
 
 		return switch (table.hitPolicy()) {
 			case UNIQUE, FIRST, ANY -> {
+				var rangePlan = SqlRangeTreeOptimizer.analyze(table);
+				if (rangePlan.isPresent()) {
+					yield SqlRangeTreeOptimizer.emitSqlBinaryTree(rangePlan.get(), inputExprs.get(0), ruleConditions,
+							ruleOutputs, defaultSql,
+							v -> "CAST(" + v.toPlainString() + " AS " + options.decimalTypeSql() + ")");
+				}
 				StringBuilder sb = new StringBuilder("(CASE");
 				for (int i = 0; i < ruleConditions.size(); i++) {
 					sb.append(" WHEN ").append(ruleConditions.get(i)).append(" THEN ").append(ruleOutputs.get(i));

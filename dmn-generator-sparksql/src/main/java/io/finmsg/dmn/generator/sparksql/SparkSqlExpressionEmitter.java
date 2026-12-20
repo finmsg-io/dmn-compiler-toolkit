@@ -1,6 +1,7 @@
 package io.finmsg.dmn.generator.sparksql;
 
 import io.finmsg.dmn.ir.*;
+import io.finmsg.dmn.ir.sql.SqlRangeTreeOptimizer;
 import java.util.*;
 import java.util.function.IntFunction;
 
@@ -4244,7 +4245,21 @@ public final class SparkSqlExpressionEmitter {
 			return emitPriorityDecisionTable(table, bkmBySlot, slotNameResolver);
 		}
 
-		// Standard CASE WHEN for UNIQUE, FIRST, ANY
+		// Standard CASE WHEN for UNIQUE, FIRST, ANY (with SQL-OPT-02 balanced binary
+		// range-tree lowering for non-overlapping single-input numeric range tables)
+		var rangePlan = SqlRangeTreeOptimizer.analyze(table);
+		if (rangePlan.isPresent()) {
+			String inputExpr = emitWithBkms(table.inputs().get(0).expression(), bkmBySlot, slotNameResolver);
+			List<String> ruleConditions = new ArrayList<>(table.rules().size());
+			List<String> ruleOutputs = new ArrayList<>(table.rules().size());
+			for (RuntimeDecisionTableRule rule : table.rules()) {
+				ruleConditions.add(emitRuleCondition(table, rule, bkmBySlot, slotNameResolver));
+				ruleOutputs.add(emitRuleOutput(table, rule, bkmBySlot, slotNameResolver));
+			}
+			return SqlRangeTreeOptimizer.emitSqlBinaryTree(rangePlan.get(), inputExpr, ruleConditions, ruleOutputs,
+					"NULL", v -> v.toPlainString());
+		}
+
 		StringBuilder sb = new StringBuilder("CASE\n");
 		for (int r = 0; r < table.rules().size(); r++) {
 			RuntimeDecisionTableRule rule = table.rules().get(r);

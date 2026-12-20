@@ -1,5 +1,7 @@
 package io.finmsg.dmn.generator.flinksql;
 
+import io.finmsg.dmn.ir.RuntimeOptimizedModel;
+import io.finmsg.dmn.ir.sql.SqlNumericNarrowing;
 import io.finmsg.dmn.runtime.ExternalJavaPolicy;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,34 @@ public record DmnFlinkSqlGeneratorOptions(String inputTableName, Optional<String
 			List<String> passthroughColumns, Map<Integer, String> customSlotNames) {
 		return new DmnFlinkSqlGeneratorOptions(inputTableName, Optional.of(sinkTableName), passthroughColumns,
 				customSlotNames, false, ExternalJavaPolicy.denyAll(), DEFAULT_DECIMAL_PRECISION, DEFAULT_DECIMAL_SCALE);
+	}
+
+	/**
+	 * Compact 64-bit unboxed decimal profile ({@code DECIMAL(18, 4)}) where Flink's
+	 * {@code DecimalData} stores values in primitive {@code long} registers with
+	 * zero heap {@code BigDecimal} allocation ({@code SQL-OPT-02}).
+	 */
+	public static DmnFlinkSqlGeneratorOptions compactDecimal(String inputTableName,
+			Map<Integer, String> customSlotNames) {
+		return new DmnFlinkSqlGeneratorOptions(inputTableName, Optional.empty(), List.of(), customSlotNames, false,
+				ExternalJavaPolicy.denyAll(), SqlNumericNarrowing.COMPACT_DECIMAL_PRECISION, 4);
+	}
+
+	/**
+	 * Automatically narrows {@code DECIMAL(38, 10)} to compact unboxed
+	 * {@code DECIMAL(18, s)} when {@link SqlNumericNarrowing#inferCompactDecimal}
+	 * proves the model's numeric literals and operators fit safely in 18 digits.
+	 */
+	public static DmnFlinkSqlGeneratorOptions autoCompactDecimal(RuntimeOptimizedModel model, String inputTableName,
+			Map<Integer, String> customSlotNames) {
+		SqlNumericNarrowing.DecimalSpec spec = SqlNumericNarrowing.inferCompactDecimal(model);
+		return new DmnFlinkSqlGeneratorOptions(inputTableName, Optional.empty(), List.of(), customSlotNames, false,
+				ExternalJavaPolicy.denyAll(), spec.precision(), spec.scale());
+	}
+
+	public DmnFlinkSqlGeneratorOptions withDecimalPrecision(int precision, int scale) {
+		return new DmnFlinkSqlGeneratorOptions(inputTableName, sinkTableName, passthroughColumns, customSlotNames,
+				hybridUdfFallback, externalJavaPolicy, precision, scale);
 	}
 
 	public String decimalTypeSql() {

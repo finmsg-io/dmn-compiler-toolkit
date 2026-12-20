@@ -1,6 +1,6 @@
-# Performance & Cross-Provider Benchmarks (Java, Rust, Spark SQL & Kafka Streams)
+# Performance & Cross-Provider Benchmarks (Java, Rust, Spark SQL, Flink SQL & Kafka Streams)
 
-Last verified: 2026-12-20 (OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`, Kafka Streams `4.1.0`).
+Last verified: 2026-12-20 (OpenJDK `25.0.2+10-LTS`, JMH `1.37`, Rust `--release --offline`, Spark `4.2.0`, Flink `2.3.1`, Kafka Streams `4.1.0`).
 
 ## Performance Gains at a Glance
 
@@ -8,7 +8,7 @@ Teams adopt the **DMN Compiler Toolkit** to eliminate decision-engine bottleneck
 
 - **JVM Microservices — 185× to 552× faster than tested legacy JVM interpreters:** Compiled Java reaches **`13.70M ops/s`** (Small), **`3.44M ops/s`** (Medium), and **`209.5k ops/s`** on full OMG Ch. 11 loan origination — passing complex models where other JVM engines fail. → [How Generated Java achieves this](#1-why-generated-java-dmn-generator-java-is-a-major-jvm-asset)
 - **Native Rust & Arrow FFI — 5× to 76× faster than compiled Java with zero GC pauses:** Standalone Rust reaches **`68.99M ops/s`** (Small), **`263.2M ops/s`** (Medium), and **`1.38M ops/s`** (Big OMG Ch. 11), plus **`31.07M rows/s`** zero-copy Arrow FFI for Python/Polars/DuckDB. → [How Standalone Rust achieves this](#2-standalone-rust-dmn-generator-rust-pub-mod-typed)
-- **Lakehouse & Streaming — zero-UDF SQL and zero-hop Kafka Streams:** Apache Spark SQL processes up to **`946k rows/s`** with **`0` UDFs** (`100%` native Catalyst SQL), and Apache Kafka Streams `4.x` evaluates rules **in-process** at **`9,446 records/s`** (`2.7×` faster with Generated Java vs. interpreter, including full lossless JSON & `dmn.outcome/1` envelope framing). → [Complete Cross-Provider Shootout](#3-complete-cross-provider-shootout-single-threaded)
+- **Lakehouse & Streaming — zero-UDF SQL and zero-hop Kafka Streams:** Apache Spark SQL processes up to **`946k rows/s`** with **`0` UDFs** (`100%` native Catalyst SQL), Apache Flink SQL `2.3.1` processes up to **`185k rows/s`** with **`0` UDFs** and **`0` hash shuffles**, and Apache Kafka Streams `4.x` evaluates rules **in-process** at **`9,446 records/s`** end-to-end through `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope framing (not raw processor speed; DMN evaluation itself is `0.073 µs`). → [Complete Cross-Provider Shootout](#3-complete-cross-provider-shootout-single-threaded)
 
 ---
 
@@ -32,7 +32,8 @@ The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughp
 | **Zero-Copy Arrow FFI (`pub mod arrow_ffi`)** | **31.07M rows/s** (Small) and **756.8k rows/s** (Big OMG Ch. 11, 4 nested `Struct`s, 11 output cols) on 1 core | Zero-dependency Apache Arrow C Data Interface for **Python/PyArrow, Polars, DuckDB, Spark, and Java Panama FFM** with `10,000 / 10,000` exact parity |
 | **Multi-Core Rust Scaling (4–8 Threads / 4 Physical Cores)** | **2.56M OMG Ch. 11 routing ops/sec**, **139.3M Small ops/sec**, **295.1M Medium ops/sec** | Stateless, lock-free, GC-free native execution scaling across the 4 measured physical cores (`2.37×–3.98×`) |
 | **Pure-CTE Spark SQL (`dmn-generator-sparksql`)** | **946k rows/s** (Small), **358k rows/s** (Medium), **52k rows/s** (Big OMG Ch. 11) with **0 UDFs** | 100% native Catalyst Whole-Stage CodeGen SQL (`native=100%, fallback=0`), **600/600 exact parity**, zero JVM/Python UDF serialization tax |
-| **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)** | **`9,446 records/s`** (`105.9 µs/record`) Generated Java / **`3,513 records/s`** (`284.7 µs/record`) `DmnRuntime` (Small `traffic-violation.dmn`, 50k records, 1 thread, full `TopologyTestDriver` + `DmnLosslessJsonSerde` + `dmn.outcome/1` envelope) | Zero-hop in-process evaluation (`2.7×` end-to-end speedup with Generated Java even including JSON codec & Kafka record framing); **3,439 / 3,439 (100.00%)** TCK verified |
+| **Pure-CTE Apache Flink SQL (`dmn-generator-flinksql`)** | **83.6k rows/s** (Small), **185.0k rows/s** (Medium), **11.9k rows/s** (Big OMG Ch. 11) on `1M` rows (`P=4`, `0` UDFs, `0` hash shuffles) | Stateless per-row Flink `2.3.1` SQL (`3,439 / 3,439` native TCK PASS); `v1.7.0` `SQL-OPT-02` narrows `DECIMAL(38,10)` → unboxed `DECIMAL(18,s)` to remove heap `BigDecimal` overhead |
+| **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)** | **`9,446 records/s`** (`105.9 µs/record`) Generated Java / **`3,513 records/s`** (`284.7 µs/record`) `DmnRuntime` — **end-to-end `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope & 5 UTF-8 headers** (not raw processor speed; Small `traffic-violation.dmn`, 50k records, 1 thread) | Zero-hop in-process evaluation (`2.7×` end-to-end speedup with Generated Java); **>99% of `105.9 µs` is `TopologyTestDriver` harness + double JSON parse/serialize**, while bare Generated Java evaluation is `0.073 µs` — real Kafka Streams threads with binary Protobuf/Avro codecs run substantially faster; **3,439 / 3,439 (100.00%)** TCK verified |
 
 > **Downloadable Executive PDF Report:** [dmn-compiler-toolkit-performance-executive-report.pdf](../reports/dmn-compiler-toolkit-performance-executive-report.pdf)
 

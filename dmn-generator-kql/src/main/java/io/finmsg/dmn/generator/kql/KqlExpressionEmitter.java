@@ -1,6 +1,7 @@
 package io.finmsg.dmn.generator.kql;
 
 import io.finmsg.dmn.ir.*;
+import io.finmsg.dmn.ir.sql.SqlRangeTreeOptimizer;
 import io.finmsg.dmn.runtime.ExternalJavaPolicy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -783,6 +784,19 @@ final class KqlExpressionEmitter {
 		if (rules.isEmpty()) {
 			return defaultExpr;
 		}
+		if (table.hitPolicy() != RuntimeHitPolicy.PRIORITY) {
+			var rangePlan = SqlRangeTreeOptimizer.analyze(table);
+			if (rangePlan.isPresent()) {
+				List<String> ruleConditions = new ArrayList<>(rules.size());
+				List<String> ruleOutputs = new ArrayList<>(rules.size());
+				for (RuntimeDecisionTableRule rule : rules) {
+					ruleConditions.add(emitRuleCondition(inputExprs, rule));
+					ruleOutputs.add(emitRuleOutput(table, rule));
+				}
+				return SqlRangeTreeOptimizer.emitKqlBinaryTree(rangePlan.get(), inputExprs.get(0), ruleConditions,
+						ruleOutputs, defaultExpr, v -> "decimal(" + v.toPlainString() + ")");
+			}
+		}
 		StringBuilder sb = new StringBuilder("case(");
 		for (RuntimeDecisionTableRule rule : rules) {
 			String cond = emitRuleCondition(inputExprs, rule);
@@ -884,6 +898,15 @@ final class KqlExpressionEmitter {
 		if (tests.wildcard()) {
 			return "true";
 		}
+		// SQL-OPT-02 / KQL perf: lower multi-value constant equality lists ("US", "CA",
+		// "GB") into Kusto's native vectorized hash-set `in (...)` / `!in (...)` probe.
+		if (tests.tests().size() >= 2) {
+			List<String> inLiterals = tryExtractConstantEqualitySet(tests.tests());
+			if (inLiterals != null) {
+				String op = tests.negated() ? " !in (" : " in (";
+				return "((" + targetExpr + ")" + op + String.join(", ", inLiterals) + ")";
+			}
+		}
 		List<String> disjuncts = new ArrayList<>();
 		for (RuntimeUnaryTest ut : tests.tests()) {
 			disjuncts.add(emitSingleUnaryTest(targetExpr, ut));
@@ -892,6 +915,31 @@ final class KqlExpressionEmitter {
 				? "false"
 				: (disjuncts.size() == 1 ? disjuncts.get(0) : "(" + String.join(" or ", disjuncts) + ")");
 		return tests.negated() ? "not(" + combined + ")" : combined;
+	}
+
+	private List<String> tryExtractConstantEqualitySet(List<RuntimeUnaryTest> tests) {
+		RuntimeConstantKind uniformKind = null;
+		List<String> literals = new ArrayList<>(tests.size());
+		for (RuntimeUnaryTest ut : tests) {
+			RuntimeConstant c = null;
+			if (ut instanceof RuntimeComparisonUnaryTest cmp && cmp.operator() == RuntimeUnaryTestOperator.EQUAL
+					&& cmp.endpoint() instanceof RuntimeConstant rc) {
+				c = rc;
+			} else if (ut instanceof RuntimeExpressionUnaryTest et && et.expression() instanceof RuntimeConstant rc) {
+				c = rc;
+			}
+			if (c == null || (c.kind() != RuntimeConstantKind.STRING && c.kind() != RuntimeConstantKind.NUMBER
+					&& c.kind() != RuntimeConstantKind.BOOLEAN)) {
+				return null;
+			}
+			if (uniformKind == null) {
+				uniformKind = c.kind();
+			} else if (uniformKind != c.kind()) {
+				return null;
+			}
+			literals.add(emitExpression(c));
+		}
+		return literals;
 	}
 
 	private String emitSingleUnaryTest(String targetExpr, RuntimeUnaryTest ut) {
