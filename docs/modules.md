@@ -234,7 +234,7 @@ Provides downstream consumer integration smoke tests validating packaged artifac
 ## Opt-in: `dmn-tck` & `dmn-tck-runner`
 
 - **`dmn-tck`**: Pre-compiled `DMNIR v1.0` archive (`172` deduplicated `.dmnir` artifacts) backing portable DMNIR Java and standalone Rust TCK verification.
-- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) and verifies all **8 execution backends** (`27,512 / 27,512` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,317 / 10,317`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
+- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) and verifies all **9 execution backends** (`30,951 / 30,951` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,317 / 10,317`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
 
 
 <a id="contents-section-14"></a>

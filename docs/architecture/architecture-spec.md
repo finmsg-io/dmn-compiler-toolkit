@@ -2,13 +2,13 @@
 
 ## Architecture Specification
 
-**Version 3.1 — Release `1.5.2` implementation architecture (`100.00%` self-verified TCK conformance across all 8 backends)**
+**Version 3.2 — Release `1.6.0` implementation architecture (`100.00%` self-verified TCK conformance across all 9 backends)**
 
 Related normative material:
 
 - [Glossary](../glossary.md) — shared terminology and acronyms.
-- [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0028`) and their rationale.
-- [TCK conformance record](../tck-conformance.md) — pinned `3,439`-case 8-backend verification evidence (`27,512 / 27,512` outcomes).
+- [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0029`) and their rationale.
+- [TCK conformance record](../tck-conformance.md) — pinned `3,439`-case 9-backend verification evidence (`30,951 / 30,951` outcomes).
 
 ### Portable Representation (`DMNIR v1.0`)
 
@@ -21,7 +21,7 @@ Per [ADR-0026](adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](adr/adr
 
 ## Document status
 
-Last reviewed: **2026-12-19** (reflecting `v1.5.2`).
+Last reviewed: **2026-12-20** (reflecting `v1.6.0`).
 
 Status labels:
 
@@ -51,7 +51,7 @@ Status labels:
 | AR-011 | Performance claims and optimizations must be supported by reproducible benchmarks without weakening semantic parity. | [Performance](./chapters/21-Performance.md) |
 | AR-012 | Production module dependencies must remain acyclic and point toward lower-level contracts; compiler orchestration stays above the stages it coordinates. | [Maven modules](./chapters/07-Maven%20Modules.md), [ADR-0014](adr/adr-0014-maven-multi-module-architecture.md) |
 
-Current modules (**17 Maven reactor modules** + standalone Rust/Wasm crate + opt-in verification/benchmark modules):
+Current modules (**18 Maven reactor modules** + standalone Rust/Wasm crate + opt-in verification/benchmark modules):
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -78,6 +78,7 @@ flowchart LR
         JavaGen["dmn-generator-java"]
         SparkGen["dmn-generator-sparksql"]
         FlinkGen["dmn-generator-flinksql"]
+        KafkaInt["dmn-integration-kafka-streams"]
         Grpc["dmn-grpc (+ dmn-grpc-native)"]
         RustGen["dmn-generator-rust (Native + Arrow + Wasm)"]
     end
@@ -102,12 +103,12 @@ flowchart TD
     Analyzer --> Lowerer["RuntimeIrLowerer + DmnOptimizer"]
     Lowerer --> DMNIR["Portable DMNIR v1.0 (.dmnir)"]
     Lowerer --> Interp["DmnRuntime (Interpreter + Tracing)"]
-    Lowerer --> JavaGen["DmnJavaGenerator / Spark SQL / Flink SQL / gRPC"]
+    Lowerer --> JavaGen["DmnJavaGenerator / Spark SQL / Flink SQL / Kafka Streams / gRPC"]
     DMNIR --> RustGen["dmn-generator-rust (Native / Arrow FFI / Wasm)"]
     DMNIR --> Export["DmnIrScalarDmnExporter (DMN 1.3/1.5/1.6 XML)"]
 ```
 
-All core compiler stages — XML and `.decision` DSL frontends, ANTLR4 FEEL parsing, cross-model semantic analysis, immutable Runtime IR lowering, static optimization (`dmn-optimizer`), portable `DMNIR v1.0` encoding/verification, DMN XML synthesis, process-local interpretation with optional execution tracing (`evaluateWithTrace`), Java code generation, pure-CTE Apache Spark SQL and Apache Flink SQL generation (`0` fallback), generic/typed gRPC adapters (`dmn-grpc` + `dmn-grpc-native`), standalone Rust/Arrow/WebAssembly generation, LSP/VS Code tooling, bounded 12-tool MCP server + DMN Workbench, Decision Scenario Synthesizer, bounded policy replay diff (`DmnPolicyDiff`, `dmnc diff`, `dmn_diff_policy`), and the 8-backend TCK runner — are **IMPLEMENTED** and verified. Go, C++, KQL, and ONNX remain deferred per [ADR-0028](adr/adr-0028-release-1-5-capability-and-topology-decision.md).
+All core compiler stages — XML and `.decision` DSL frontends, ANTLR4 FEEL parsing, cross-model semantic analysis, immutable Runtime IR lowering, static optimization (`dmn-optimizer`), portable `DMNIR v1.0` encoding/verification, DMN XML synthesis, process-local interpretation with optional execution tracing (`evaluateWithTrace`), Java code generation, pure-CTE Apache Spark SQL and Apache Flink SQL generation (`0` fallback), Apache Kafka Streams `4.x` integration (`dmn-integration-kafka-streams` with lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope, atomic hot-reload, WASM, and Linux Panama FFM Rust runtimes), generic/typed gRPC adapters (`dmn-grpc` + `dmn-grpc-native`), standalone Rust/Arrow/WebAssembly generation, LSP/VS Code tooling, bounded 12-tool MCP server + DMN Workbench, Decision Scenario Synthesizer, bounded policy replay diff (`DmnPolicyDiff`, `dmnc diff`, `dmn_diff_policy`), and the 9-backend TCK runner — are **IMPLEMENTED** and verified. Microsoft KQL is specified in [ADR-0029](adr/adr-0029-microsoft-kql-backend.md) for `v1.7.0`; Go, C++, and ONNX remain deferred per [ADR-0028](adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 ## Table of contents
 

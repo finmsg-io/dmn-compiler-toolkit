@@ -21,9 +21,9 @@ git submodule update --init --recursive
 
 ---
 
-## Current 8-backend conformance status
+## Current 9-backend conformance status
 
-All **8 execution backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**27,512 / 27,512** total executions, `0` failures, `0` errors, `0` skipped, `0` exclusions):
+All **9 execution backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**30,951 / 30,951** total executions, `0` failures, `0` errors, `0` skipped, `0` exclusions):
 
 | Backend | Runner / Profile | Passed / 3,439 | Failures / Errors | Notes |
 | --- | --- | ---: | ---: | --- |
@@ -33,9 +33,10 @@ All **8 execution backends** pass **3,439 / 3,439 (100.00%)** pinned official CL
 | **Standalone Rust** | `dmn-generator-rust` (`evaluate(&BTreeMap)`) | **3,439 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 artifacts, zero JVM, zero external crates |
 | **Apache Spark SQL** | `optimized-generated-sparksql-hybrid` (`-Ptck-spark`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback** on Spark 4.2.0 |
 | **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback**, gated in `publish-release.yml` |
+| **Apache Kafka Streams `4.x`** | `KafkaStreamsTckExecutionTest` (`-Ptck,tck-kafka`) | **3,439 (100.00%)** | 0 / 0 | Lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml` |
 | **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,439` completed Netty HTTP/2 Protobuf RPCs |
 | **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
-| **Total (8 backends)** | — | **27,512 / 27,512 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
+| **Total (9 backends)** | — | **30,951 / 30,951 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
 
 ### Native Spark SQL
 
@@ -58,7 +59,6 @@ Configuration: `optimized-generated-sparksql-hybrid`, Spark 4.2.0 (`NO_CODEGEN`)
 
 To keep conformance claims exact, secondary surfaces that use targeted parity gates instead of full 3,439-case TCK execution are reported separately:
 
-- **Apache Kafka Streams `4.x` (`-Ptck,tck-kafka`):** **`3,439 / 3,439 (100.00%)`** official CL2/CL3 cases verified end-to-end through `DmnKafkaStreamsTopology`, `DmnLosslessJsonSerde`, `DmnOutcomeEnvelope` (`dmn.outcome/1`), and `TopologyTestDriver` (`KafkaStreamsTckExecutionTest`, `0` failures, `0` errors).
 - **DMNIR → DMN XML Round-Trip (`1.3` / `1.5` / `1.6`):** `3,439 / 3,439` passing round-trip executions on each of DMN `1.3`, `1.5`, and `1.6` (`10,317 / 10,317` total) regenerated from the `172` `.dmnir` artifacts.
 - **Rust Typed API (`pub mod typed`) & Arrow FFI (`pub mod arrow_ffi`):** `1,000`-case (`typed`) and `10,000`-case (`arrow_ffi`) exact parity gates against `evaluate(&BTreeMap)` across benchmark tiers.
 - **WebAssembly (`wasm_abi` JSON C-ABI):** Targeted conformance fixtures (`0001`, `0087`, `0014` covering strings, nulls, nested records, booleans, exact `DECIMAL128`, lists, and error envelopes) verified under mandatory Node.js `WebAssembly.instantiate` CI (`rust-ci.yml`) and Playwright browser E2E.

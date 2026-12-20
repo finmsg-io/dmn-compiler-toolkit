@@ -10,6 +10,8 @@ Instead of interpreting XML at request time, it parses DMN XML or `.decision` DS
 
 | Role | Start Here |
 | --- | --- |
+| **Business & IT Sponsors** | [Business Value & IT Sponsors](guides/business-value-and-sponsors.md) · [Performance & Benchmarks](guides/performance-and-benchmarks.md) |
+| **Engineering Manager** | [Engineering Manager Guide](guides/engineering-manager-guide.md) · [Capability Maturity](capabilities.md) · [User Manual](guides/user-manual.md) |
 | **DMN Modeler & Analyst** | [Modeler & Analyst Guide](guides/modeler-guide.md) · [Authoring DSL (`.decision`)](dsl.md) · [VS Code Plugin Tutorial](guides/vscode-plugin-tutorial.md) |
 | **Java / JVM Developer** | [Getting Started](getting-started.md) · [Java Developer Guide](guides/developer-guide.md) · [GraalVM Native & `dmnc` CLI](guides/graalvm-native-guide.md) |
 | **Rust & WebAssembly Developer** | [Standalone Rust Generator](guides/rust-generator-guide.md) · [WebAssembly (`wasm32`) Guide](guides/webassembly-guide.md) · [Live WASM Playground](playground.md) |
@@ -32,7 +34,7 @@ flowchart TD
     Lowerer --> Optimizer["Static Optimizer Pass"]
     Optimizer --> DMNIR["Portable DMNIR v1.0 (.dmnir)"]
     Optimizer --> Interp["Java Interpreter (dmn-runtime)"]
-    Optimizer --> JavaGen["Java / Spark SQL / Flink SQL / gRPC"]
+    Optimizer --> JavaGen["Java / Spark SQL / Flink SQL / Kafka Streams / gRPC"]
     DMNIR --> RustGen["Standalone Rust & WebAssembly (wasm32)"]
     DMNIR --> DmnExport["DMN 1.3/1.5/1.6 XML Export"]
 ```
@@ -43,7 +45,7 @@ flowchart TD
 
 We aim to keep claims grounded in reproducible test evidence rather than marketing estimates. For exact scope boundaries and maturity levels, see [Capability Maturity](capabilities.md), [Modules](modules.md), and [TCK Conformance](tck-conformance.md).
 
-- **Official OMG DMN TCK Conformance (`3,439 / 3,439`):** Verified on pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` across the Java interpreter, direct generated Java, portable DMNIR Java, standalone Rust (`evaluate(&BTreeMap)`), Spark SQL (`0` fallback), Flink SQL (`0` fallback), generic gRPC, and typed gRPC.
+- **Official OMG DMN TCK Conformance (`3,439 / 3,439`):** Verified on pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` across all **9 execution backends** (`30,951 / 30,951` outcomes): Java interpreter, direct generated Java, portable DMNIR Java, standalone Rust (`evaluate(&BTreeMap)`), Spark SQL (`0` fallback), Flink SQL (`0` fallback), Apache Kafka Streams `4.x`, generic gRPC, and typed gRPC.
 - **Portable Intermediate Representation (`DMNIR v1.0`):** Stable Protobuf wire format with canonical-wire SHA-256 parity between Java and Rust, plus lossless DMN 1.3 / 1.5 / 1.6 XML export.
 - **Measured Performance:** Verified JMH and native benchmark suites across Small, Medium, and OMG Ch. 11 Loan Origination tiers — see [Performance & Benchmarks](guides/performance-and-benchmarks.md) for host details, methodology, and scope limits.
 - **Authoring & Integration Tooling:** Human-friendly `.decision` DSL with inline tests and scenario synthesis, `dmnc` CLI (JVM and GraalVM native), `dmn-lsp` VS Code extension, and a workspace-sandboxed MCP server with an interactive DMN Workbench.

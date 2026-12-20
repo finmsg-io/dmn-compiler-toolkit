@@ -42,12 +42,12 @@ generation alone does not establish those deployment properties.
 
 ## Verified conformance
 
-All 8 execution backends — including optimized generated Spark SQL and Apache Flink SQL (`0` fallback) —
+All 9 execution backends — including optimized generated Spark SQL, Apache Flink SQL (`0` fallback), and Apache Kafka Streams `4.x` —
 executed **3,439 / 3,439 pinned official TCK cases (100.00%)** and matched expected
 results on pinned revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`.
 
 The [public conformance record](../tck-conformance.md) gives the pinned suite,
-configuration, retained per-case ledger, and offline reproduction commands across all 8 execution backends (`27,512 / 27,512` outcomes).
+configuration, retained per-case ledger, and offline reproduction commands across all 9 execution backends (`30,951 / 30,951` outcomes).
 
 ## Performance claims
 

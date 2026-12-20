@@ -66,7 +66,7 @@ generated-Java parity/comparator regressions.
 
 The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 cases**):
 
-- **All 8 backends pass 3,439 / 3,439 (100.00%)** (`27,512 / 27,512` total executions, `0` failures, `0` errors):
+- **All 9 backends pass 3,439 / 3,439 (100.00%)** (`30,951 / 30,951` total executions, `0` failures, `0` errors):
   - Standalone Rust (`dmnir -> rust`, dynamic API): **3,439 / 3,439 (100.00%)**
   - Portable DMNIR Java (`dmnir -> java`): **3,439 / 3,439 (100.00%)** (`73.31 s`)
   - Java Interpreter (`optimized-interpreter`): **3,439 / 3,439 (100.00%)** (`28.57 s`)

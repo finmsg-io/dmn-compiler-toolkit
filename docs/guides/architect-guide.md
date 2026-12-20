@@ -35,7 +35,7 @@ flowchart TB
 1. **Single Source of Truth (`DMNIR v1.0`):** Models authored in DMN XML or `.decision` DSL compile once into a canonical, SHA-256-digested `.dmnir` artifact that targets JVM, native Rust, Apache Arrow FFI, WebAssembly, Spark SQL, Flink SQL, and gRPC without hand-rewriting rules per platform.
 2. **Zero-Reflection Generated Hot Paths:** Generated Java classes (`dmn-generator-java`) use flat `int`-indexed slots, hoisted `static final` `RuntimeType` and `BigDecimal` pools, and direct method calls ([ADR-0013](../architecture/adr/adr-0013-no-reflection-in-generated-code.md), [ADR-0017](../architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md)). Model-defined external Java calls remain gated behind an explicit default-deny `ExternalJavaPolicy`.
 3. **Immutable, Thread-Safe Execution:** Compiled models, Runtime IR, and generated Java/Rust/Wasm engines are immutable and lock-free. 16-thread isolation across backends and distinct `ExternalJavaPolicy` instances is verified by `DmnRuntimeAndBackendConcurrencyTest`.
-4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,439 / 3,439` official OMG DMN TCK cases verified across all 8 backends).
+4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,439 / 3,439` official OMG DMN TCK cases verified across all 9 backends).
 
 ---
 
@@ -80,7 +80,7 @@ flowchart TB
 
 ## 4. Standards Conformance, Performance & Governance
 
-- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,439 / 3,439` pinned official CL2/CL3 test cases** on all 8 execution backends (`27,512 / 27,512` outcomes; revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
+- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,439 / 3,439` pinned official CL2/CL3 test cases** on all 9 execution backends (`30,951 / 30,951` outcomes; revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`), locked by `tools/verify_tck_ratchet.py`, `-Ptck,tck-kafka`, and the release Flink TCK gate.
 - **Transparent Benchmarks & Claim Discipline:** Full cross-provider results, optimization phases (`JAVA-OPT-01/02`, `RUST-OPT-01..03`, Pure-CTE Spark SQL), and methodology boundaries are maintained in the [Performance & Benchmarks Guide](performance-and-benchmarks.md).
 - **Zero Silent Failures:** All parsing, semantic analysis, and lowering diagnostics are captured in first-class `DiagnosticSink` objects ([ADR-0012](../architecture/adr/adr-0012-diagnostics-as-first-class-objects.md)).
-- **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0028`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).
+- **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0029`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).

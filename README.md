@@ -1,10 +1,11 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
-[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(8%20Backends)-16a34a)](docs/tck-conformance.md)
+[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(9%20Backends)-16a34a)](docs/tck-conformance.md)
 [![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
 [![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
 [![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
+[![Apache Kafka Streams](https://img.shields.io/badge/Apache%20Kafka%20Streams%204.x-100%25%20TCK-231f20?logo=apachekafka&logoColor=white)](docs/guides/kafka-streams-developer-guide.md)
 [![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](docs/guides/flink-sql-developer-guide.md)
 [![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/sparksql-architecture.md)
 [![gRPC](https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white)](docs/architecture/backend-parity-matrix.md)
@@ -44,18 +45,20 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 8 execution backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+- **100.00% self-verified conformance across all 9 execution backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each — **30,951 / 30,951** total executions on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
   - **Portable DMNIR Java (`dmnir -> java`)**: **3,439 / 3,439 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
-  - **Standalone Rust (`dmnir -> rust`)**: **3,439 / 3,439 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency
+  - **Standalone Rust (`dmnir -> rust`)**: **3,439 / 3,439 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency (plus `--target wasm` and Linux `x86_64`/`aarch64` `--target cdylib`)
   - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,439 / 3,439 (100.00%)** each
-  - **Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
+  - **Apache Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
   - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
+  - **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`, `-Ptck,tck-kafka`)**: **3,439 / 3,439 (100.00%)** in-process with Lossless JSON, Protobuf & Avro (`logicalType: decimal`) codecs, `dmn.outcome/1` DLQ routing, atomic hot-reload, Chicory WASM & Linux Panama FFM Rust `cdylib`
   - **Generic gRPC (`optimized-generated-grpc`)**: **3,439 / 3,439 (100.00%)** over real HTTP/2 and binary Protobuf
-  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,439 / 3,439 (100.00%)** across 3,540 completed typed RPCs
-- **Verified Cross-Provider Benchmarks (Java, Rust & Spark SQL)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries) and [Executive PDF Report](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf):
+  - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,439 / 3,439 (100.00%)** across 3,542 completed typed RPCs
+- **Verified Cross-Provider Benchmarks (Java, Rust, Spark SQL & Kafka Streams)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries) and [Executive PDF Report](docs/reports/dmn-compiler-toolkit-performance-executive-report.pdf):
   - **Generated Java (`dmn-generator-java`, `JAVA-OPT-02`, Forked JMH `1.37`)**: **13.70M ops/s** (Small), **3.44M ops/s** (Medium `abigone`), and **209.5k ops/s** (Big OMG Ch. 11) — ~**3.4×–5.2×** faster than our earlier Java baseline, ~**10× Small / ~52× Medium** vs. tested Goldman Sachs jDMN AOT `10.2.0`, and ~**185×–552×** vs. tested Apache KIE `10.2.0`
   - **Standalone Rust (`dmn-generator-rust` `pub mod typed`, 0 JVM, 0 crates)**: **68.99M ops/s** (`0.014 µs` amortized) on Small, **263.22M ops/s** (`0.004 µs` amortized batch) on Medium, and **1.21M full / 1.38M routing ops/s** (`0.825 / 0.722 µs` amortized; **495k ops/s** on 100k unique worst-case payloads) on Big OMG Ch. 11 (1 thread), plus zero-copy **Apache Arrow FFI** (`757k` Big rows/s) and **WebAssembly (`--target wasm`)**
   - **Pure-CTE Spark SQL `4.2.0` (0 UDFs)**: **946k rows/s** (Small), **358k rows/s** (Medium), and **52k rows/s** (Big OMG Ch. 11) with **600/600 exact parity**
+  - **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)**: **9,446 records/s** (`105.9 µs/record`) Generated Java vs. **3,513 records/s** (`284.7 µs/record`) `DmnRuntime` end-to-end (50k Small records, 1 thread, including `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope)
 - **DMNIR → DMN 1.3 / 1.5 / 1.6 XML regeneration**: **3,439 / 3,439 (100.00%)** round-trip parity on each of DMN 1.3, 1.5, and 1.6 (172 / 172 artifacts) plus multi-file `dmn-models` suites
 - **`.decision` Authoring DSL, CLI, Scenario Synthesizer, LSP/VS Code & MCP Server**: ANTLR4 grammar (`DecisionDsl.g4`), canonical formatter, inline `test` blocks, `check` / `format` / `test` / `synthesize` / `compile` / `export` CLI (`dmn-compiler-*-cli.jar` and GraalVM `dmnc` native CLI), bounded sandboxed MCP server (`dmn-lsp-*-server.jar --mcp`), and composable pattern catalog (`examples/pattern-catalog/`); see the [Authoring DSL guide](docs/dsl.md), [LSP, VS Code & MCP guide](docs/guides/lsp-and-vscode-guide.md), and [WebAssembly usage guide](docs/guides/webassembly-guide.md)
 - Static optimization passes (`dmn-optimizer`) enabled by default through `DmnCompiler`
@@ -99,9 +102,10 @@ The architecture separates parsing, semantic analysis, optimization, and runtime
 | `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,439 pinned official TCK cases |
 | `dmn-generator-flinksql` | Apache Flink SQL pure-CTE generator with verified native execution of all 3,439 pinned official TCK cases |
 | `dmn-grpc` | Generic and strongly-typed Protobuf schema & gRPC service adapter generator |
+| `dmn-integration-kafka-streams` | In-process Apache Kafka Streams `4.x` `FixedKeyProcessorSupplier` with lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope, and pluggable runtimes (Generated Java, hot-reload `DmnRuntime`, WASM, Linux Panama FFM Rust) |
 | `dmn-smoke-test` | Downstream consumer integration smoke tests |
 | `dmn-generator-rust` | Standalone Rust & WebAssembly (`wasm32`) crate generating zero-JVM code directly from `.dmnir` (3,439/3,439 TCK cases) with canonical SHA-256 parity |
-| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 8 backends (3,439 cases) |
+| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 9 backends (3,439 cases each, 30,951 total) |
 | `dmn-benchmarks` | Opt-in JMH microbenchmarks & DataFaker reference model workloads |
 | `dmn-models` | Opt-in benchmark models and streaming ingestion fixtures |
 

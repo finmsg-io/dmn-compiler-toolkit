@@ -29,7 +29,7 @@ flowchart TB
     subgraph Entry["Top-Level Entry & Reference"]
         E1["index.md — Overview & asset entry"]
         E2["getting-started.md — First build & usage"]
-        E3["tck-conformance.md — 8-backend TCK record"]
+        E3["tck-conformance.md — 9-backend TCK record"]
         E4["modules.md — Reactor & crate catalog"]
         E5["roadmap.md — Release history"]
         E6["glossary.md — Normative terminology"]
