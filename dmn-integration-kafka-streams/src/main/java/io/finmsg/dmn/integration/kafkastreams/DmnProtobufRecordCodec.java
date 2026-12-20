@@ -78,22 +78,25 @@ public final class DmnProtobufRecordCodec<M extends MessageOrBuilder> implements
 
 	private Map<String, Object> decodeMessage(MessageOrBuilder message, String path) {
 		Map<String, Object> out = new LinkedHashMap<>();
-		for (var entry : message.getAllFields().entrySet()) {
-			FieldDescriptor field = entry.getKey();
+		for (FieldDescriptor field : message.getDescriptorForType().getFields()) {
 			String name = useJsonFieldNames ? field.getJsonName() : field.getName();
 			String childPath = path.isEmpty() ? name : path + "." + name;
-			Object val = entry.getValue();
 			if (field.isMapField()) {
-				out.put(name, decodeMapField((List<?>) val, childPath));
-			} else if (field.isRepeated()) {
-				List<?> rawList = (List<?>) val;
-				List<Object> converted = new ArrayList<>(rawList.size());
-				for (int i = 0; i < rawList.size(); i++) {
-					converted.add(convertFieldValue(field, rawList.get(i), childPath + "[" + i + "]"));
+				List<?> entries = (List<?>) message.getField(field);
+				if (!entries.isEmpty()) {
+					out.put(name, decodeMapField(entries, childPath));
 				}
-				out.put(name, converted);
-			} else {
-				out.put(name, convertFieldValue(field, val, childPath));
+			} else if (field.isRepeated()) {
+				List<?> rawList = (List<?>) message.getField(field);
+				if (!rawList.isEmpty()) {
+					List<Object> converted = new ArrayList<>(rawList.size());
+					for (int i = 0; i < rawList.size(); i++) {
+						converted.add(convertFieldValue(field, rawList.get(i), childPath + "[" + i + "]"));
+					}
+					out.put(name, converted);
+				}
+			} else if (!field.hasPresence() || message.hasField(field)) {
+				out.put(name, convertFieldValue(field, message.getField(field), childPath));
 			}
 		}
 		return out;
@@ -161,11 +164,11 @@ public final class DmnProtobufRecordCodec<M extends MessageOrBuilder> implements
 		if (STRUCT_FULL_NAME.equals(fullName)) {
 			return nested instanceof Struct s ? decodeStruct(s, path) : decodeDynamicStruct(nested, path);
 		}
-		if (VALUE_FULL_NAME.equals(fullName) && nested instanceof Value v) {
-			return decodeStructValue(v, path);
+		if (VALUE_FULL_NAME.equals(fullName)) {
+			return nested instanceof Value v ? decodeStructValue(v, path) : decodeDynamicValue(nested, path);
 		}
-		if (LIST_VALUE_FULL_NAME.equals(fullName) && nested instanceof ListValue lv) {
-			return decodeListValue(lv, path);
+		if (LIST_VALUE_FULL_NAME.equals(fullName)) {
+			return nested instanceof ListValue lv ? decodeListValue(lv, path) : decodeDynamicListValue(nested, path);
 		}
 		return decodeMessage(nested, path);
 	}
@@ -186,6 +189,49 @@ public final class DmnProtobufRecordCodec<M extends MessageOrBuilder> implements
 			return Map.of();
 		}
 		return decodeMapField((List<?>) structMsg.getField(fieldsDesc), path);
+	}
+
+	private Object decodeDynamicValue(MessageOrBuilder valueMsg, String path) {
+		Descriptors.OneofDescriptor kindOneof = valueMsg.getDescriptorForType().getOneofs().stream()
+				.filter(o -> "kind".equals(o.getName())).findFirst().orElse(null);
+		FieldDescriptor active = kindOneof != null ? valueMsg.getOneofFieldDescriptor(kindOneof) : null;
+		if (active == null) {
+			return null;
+		}
+		return switch (active.getName()) {
+			case "null_value" -> null;
+			case "bool_value" -> (Boolean) valueMsg.getField(active);
+			case "string_value" -> (String) valueMsg.getField(active);
+			case "number_value" -> {
+				double d = ((Number) valueMsg.getField(active)).doubleValue();
+				if (!Double.isFinite(d)) {
+					throw new DmnRecordCodecException("Non-finite Struct number '" + d + "' at '" + path + "'", path);
+				}
+				yield BigDecimal.valueOf(d);
+			}
+			case "list_value" -> decodeDynamicListValue((MessageOrBuilder) valueMsg.getField(active), path);
+			case "struct_value" -> {
+				Map<String, Object> nested = decodeDynamicStruct((MessageOrBuilder) valueMsg.getField(active), path);
+				if (nested.containsKey(DmnLosslessJsonCodec.TYPE_KEY)) {
+					yield DmnLosslessJsonCodec.decodeAny(DmnLosslessJsonCodec.encode(nested));
+				}
+				yield nested;
+			}
+			default -> null;
+		};
+	}
+
+	private List<Object> decodeDynamicListValue(MessageOrBuilder listMsg, String path) {
+		FieldDescriptor valuesDesc = listMsg.getDescriptorForType().findFieldByName("values");
+		if (valuesDesc == null) {
+			return List.of();
+		}
+		List<?> raw = (List<?>) listMsg.getField(valuesDesc);
+		List<Object> out = new ArrayList<>(raw.size());
+		for (int i = 0; i < raw.size(); i++) {
+			out.add(decodeDynamicValue((MessageOrBuilder) raw.get(i), path + "[" + i + "]"));
+		}
+		return out;
 	}
 
 	private Object decodeStructValue(Value value, String path) {

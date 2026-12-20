@@ -280,9 +280,12 @@ public final class DmnAvroRecordCodec implements DmnRecordCodec<IndexedRecord> {
 			case FLOAT -> raw instanceof Float;
 			case DOUBLE -> raw instanceof Double;
 			case STRING -> raw instanceof CharSequence;
-			case ENUM -> raw instanceof Enum<?> || raw instanceof org.apache.avro.generic.GenericEnumSymbol<?>;
+			case ENUM -> (raw instanceof org.apache.avro.generic.GenericEnumSymbol<?> sym
+					&& branch.getFullName().equals(sym.getSchema().getFullName()))
+					|| (raw instanceof Enum<?> e && branch.getEnumSymbols().contains(e.name()));
 			case BYTES -> raw instanceof ByteBuffer || raw instanceof byte[] || raw instanceof BigDecimal;
-			case FIXED -> raw instanceof GenericFixed || raw instanceof BigDecimal;
+			case FIXED -> (raw instanceof GenericFixed gf && branch.getFullName().equals(gf.getSchema().getFullName()))
+					|| raw instanceof BigDecimal;
 			case RECORD -> raw instanceof IndexedRecord ir && branch.getFullName().equals(ir.getSchema().getFullName());
 			case ARRAY -> raw instanceof Collection<?>;
 			case MAP -> raw instanceof Map<?, ?>;

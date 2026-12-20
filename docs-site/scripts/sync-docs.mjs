@@ -248,7 +248,7 @@ function main() {
         '',
         '<div class="dmn-badge-strip not-content">',
         '  <a href="https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central" alt="Maven Central" /></a>',
-        `  <a href="${BASE_PATH}/tck-conformance/"><img src="https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(9%20Backends)-16a34a" alt="OMG DMN TCK 100% across 9 backends" /></a>`,
+        `  <a href="${BASE_PATH}/tck-conformance/"><img src="https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(9%20Backends)-16a34a" alt="OMG DMN TCK Self-Verified 100% across 9 backends" /></a>`,
         `  <a href="${BASE_PATH}/guides/performance-and-benchmarks/"><img src="https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9" alt="High Performance" /></a>`,
         `  <a href="${BASE_PATH}/guides/developer-guide/"><img src="https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white" alt="Java 25+" /></a>`,
         `  <a href="${BASE_PATH}/guides/rust-generator-guide/"><img src="https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black" alt="Rust and WebAssembly" /></a>`,

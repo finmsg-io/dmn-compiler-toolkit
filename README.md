@@ -1,7 +1,7 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
-[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(9%20Backends)-16a34a)](docs/tck-conformance.md)
+[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(9%20Backends)-16a34a)](docs/tck-conformance.md)
 [![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
 [![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
 [![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
@@ -200,24 +200,22 @@ GitHub Packages requires authentication. Add credentials to `~/.m2/settings.xml`
 The token requires package read permission. Published releases on Maven Central require no configuration or authentication.
 
 <a id="contents-section-9"></a>
-## Continuous Integration
+## Continuous Integration & Release Governance
 
-GitHub Actions performs the following operations:
+Releases are strictly **tag-gated** (`v*.*.*` via [`.github/workflows/publish-release.yml`](.github/workflows/publish-release.yml)); pushes to `main` never publish to Maven Central automatically.
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 flowchart LR
-    feature["Feature branch push"] --> featureBuild["Build and test"]
-    featureBuild --> snapshot["Publish branch SNAPSHOT"]
-    pullRequest["Pull request"] --> prBuild["Build and test"]
-    main["Main branch push"] --> mainBuild["Build and test"]
-    mainBuild --> release["Publish release version"]
+    pr["PR / Push to main"] --> ci["Maven CI + Rust/WASM CI\n(Spotless, JaCoCo Floors, Doc/Link Verify)"]
+    tag["SemVer Tag (v*.*.*)"] --> verify["verify-release Gate\n(Full Reactor, TCK -Dtck.requireFull=true,\nFlink/Kafka TCK, VSIX + Checksums)"]
+    verify --> publish["Publish to Maven Central\n& GitHub Releases"]
 ```
 
-Feature branch versions use a branch-specific suffix, for example:
-
-```text
-1.0.0-feature-initiate-SNAPSHOT
-```
+Quality & conformance guardrails enforced in CI:
+- **TCK non-skipping ratchet:** `-Dtck.requireFull=true` + [`tools/verify_tck_ratchet.py`](tools/verify_tck_ratchet.py) locking all `3,439` pinned official OMG DMN TCK cases.
+- **Per-module JaCoCo coverage floors:** [`tools/verify_coverage_floors.py`](tools/verify_coverage_floors.py) calibrated in [`docs/assets/coverage-floors-1.4.json`](docs/assets/coverage-floors-1.4.json).
+- **Documentation & link verification:** [`tools/verify_documentation.py`](tools/verify_documentation.py) plus downstream external consumer isolation checks ([`tools/verify_external_consumer.py`](tools/verify_external_consumer.py)).
 
 <a id="contents-section-10"></a>
 ## Design principles
@@ -267,6 +265,7 @@ npm --prefix docs-site run build
 - [x] Standalone zero-JVM Rust & WebAssembly generator (`dmn-generator-rust`, `wasm32`)
 - [x] `.decision` Authoring DSL (`dmn-frontend-dsl`), `dmnc` CLI, VS Code extension (`dmn-lsp`), and bounded MCP server + Workbench
 - [x] Interpreter tracing & explainability, bounded policy replay diff, and end-to-end adoption walkthrough (`v1.5.2`)
+- [x] Apache Kafka Streams `4.x` integration (`dmn-integration-kafka-streams`: lossless JSON/Protobuf/Avro codecs, `dmn.outcome/1` DLQ, hot-reload, WASM, Linux Panama FFM Rust `cdylib`) and OMG DMN TCK upgrade to `3,439 / 3,439` across all 9 backends (`v1.6.0`) — see [CHANGELOG.md](CHANGELOG.md) and [docs/roadmap.md](docs/roadmap.md)
 
 <a id="contents-section-13"></a>
 ## License
