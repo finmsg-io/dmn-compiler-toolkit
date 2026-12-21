@@ -1,11 +1,5 @@
 # Glossary [NORMATIVE]
 
-<!-- generated-toc:start -->
-## Table of contents
-
-- [Terms and definitions](#contents-section-1)
-<!-- generated-toc:end -->
-
 Accepted design decisions are indexed in the
 [ADR guide](architecture/adr/generall-adr.md); they are not duplicated here. Module dependency
 rules are defined by [Chapter 7](architecture/chapters/07-Maven%20Modules.md) and contributor
@@ -17,7 +11,7 @@ conventions by the [style guide](dev/style.md).
 <a id="contents-section-2"></a>
 ### Purpose
 
-This glossary defines the terminology used throughout the DMN Compiler Toolkit.
+This glossary defines the terminology used throughout the DMN Compiler Toolkit across compiler internals, Java & Rust performance tuning, data & streaming backends (Apache Spark SQL, Apache Flink SQL, Microsoft KQL, Apache Kafka Streams), formal verification (Google OR-Tools CP-SAT), and developer/AI tooling (LSP server, MCP server, VS Code & Antigravity plugins).
 
 The definitions are normative for this project and may differ from informal usage in compiler literature.
 
@@ -28,11 +22,7 @@ The definitions are normative for this project and may differ from informal usag
 
 #### Abstract Syntax Tree (AST)
 
-A tree representation of a parsed FEEL expression.
-
-The AST represents the syntactic structure of an expression while removing the concrete grammar syntax.
-
-Example:
+A tree representation of a parsed FEEL expression. The AST represents the syntactic structure of an expression while removing concrete grammar syntax.
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -42,6 +32,26 @@ flowchart TD
     Mult --> B["Variable(b)"]
     Mult --> C["Variable(c)"]
 ```
+
+#### Antigravity Plugin (`editors/mcp-app/plugin-template/`)
+
+A ready-to-install Antigravity plugin bundle (`plugin.json` + `mcp_config.json`) that connects `dmn-lsp --mcp` and the embedded **DMN Workbench MCP App** (`ui://dmn/workbench.html`) into Antigravity chat, the side pane, and the full-page sidebar. See [MCP Server & Workbench Tutorial](guides/mcp-server-tutorial.md).
+
+#### Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`)
+
+Zero-dependency columnar ABI emitted by `dmn-generator-rust` (`ArrowSchema`, `ArrowArray`) enabling zero-copy batch evaluation of DMN models from Python (PyArrow / Polars), DuckDB, Apache Spark, and JDK 25 Project Panama FFM.
+
+#### Apache Flink SQL Backend (`dmn-generator-flinksql`)
+
+Pure-CTE and append-only streaming enrichment SQL generator targeting Apache Flink (`3,439 / 3,439` native OMG DMN TCK passes, `0` UDF fallback). Supports `SqlCteOptimizer`, `SqlRangeTreeOptimizer`, compact 64-bit unboxed `DECIMAL(18, s)` via `SqlNumericNarrowing`, schema DDL generation, and `FlinkSqlTargetArtifactProvider` SPI. See [Apache Flink SQL Guide](guides/flink-sql-developer-guide.md).
+
+#### Apache Kafka Streams Integration (`dmn-integration-kafka-streams`)
+
+In-process `FixedKeyProcessorSupplier` (`DmnKafkaStreamsTopology`, [ADR-0022](architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)) for Apache Kafka Streams `4.x` (`3,439 / 3,439` TCK passes). Supports pluggable execution runtimes (Generated Java, atomic hot-reload `DmnRuntime`, Chicory WebAssembly, Linux Panama FFM Rust `cdylib`), lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` headers, and DLQ/tombstone routing. See [Apache Kafka Streams Guide](guides/kafka-streams-developer-guide.md).
+
+#### Apache Spark SQL Backend (`dmn-generator-sparksql`)
+
+Pure-CTE SQL generator targeting Apache Spark `4.x` and Databricks SQL (`3,439 / 3,439` native OMG DMN TCK passes, `0` UDF fallback). Uses `SqlCteOptimizer` (CSE + Janino stage splitting) and `SqlRangeTreeOptimizer` for batch and Structured Streaming workloads, exposed via `SparkSqlTargetArtifactProvider` SPI. See [Apache Spark SQL Guide](guides/spark-sql-developer-guide.md).
 
 ---
 
@@ -54,22 +64,22 @@ A component that transforms the Runtime IR or Portable DMNIR `v1.0` into an exec
 
 Supported backends (10 TCK-verified targets + WebAssembly):
 
-* Java (`dmn-runtime` interpreter, `dmn-generator-java`, DMNIR → Java)
-* Standalone Rust (`dmn-generator-rust`, zero external crates, Arrow FFI, Panama FFM `cdylib`)
-* WebAssembly (`wasm32-unknown-unknown`, frozen `wasm_abi` v1)
-* Apache Spark SQL (`dmn-generator-sparksql`, pure CTE)
-* Apache Flink SQL (`dmn-generator-flinksql`, pure CTE & streaming enrichment)
-* Microsoft KQL (`dmn-generator-kql`, ADX / Fabric Eventhouse / Sentinel)
-* Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`, pluggable runtimes)
-* gRPC (`dmn-grpc`, generic & typed Netty HTTP/2 + GraalVM native sidecar)
-
----
+* **Java:** `dmn-runtime` interpreter, `dmn-generator-java`, portable DMNIR → Java
+* **Standalone Rust:** `dmn-generator-rust` (zero external crates, `pub mod typed`, `arrow_ffi`, Panama FFM `cdylib`)
+* **WebAssembly:** `wasm32-unknown-unknown` (`--target wasm`, frozen `wasm_abi` v1)
+* **Apache Spark SQL:** `dmn-generator-sparksql` (pure CTE)
+* **Apache Flink SQL:** `dmn-generator-flinksql` (pure CTE & streaming enrichment)
+* **Microsoft KQL:** `dmn-generator-kql` (ADX, Fabric Eventhouse, Microsoft Sentinel)
+* **Apache Kafka Streams `4.x`:** `dmn-integration-kafka-streams` (pluggable runtimes)
+* **gRPC:** `dmn-grpc` (generic & typed Netty HTTP/2 + GraalVM native sidecar)
 
 #### BKM (Business Knowledge Model)
 
-A reusable decision logic component defined by the DMN specification.
+A reusable decision logic component defined by the DMN specification. A BKM behaves like a pure parameterized function and may be invoked locally or across imported `.decision` / `.dmn` files.
 
-A BKM behaves similarly to a function.
+#### Boxed-to-Primitive Specialization (`JAVA-OPT-01/02`)
+
+Java code-generation optimizations in `dmn-generator-java` that eliminate heap `BigDecimal` and `Object` boxing on hot scalar paths, hoist immutable constants and rule arrays to `static final` fields, inline simple comparisons, and avoid reflection ([ADR-0013](architecture/adr/adr-0013-no-reflection-in-generated-code.md)) — sustaining `13.70M ops/s` (Small), `3.44M ops/s` (Medium), and `209.5k ops/s` (Big OMG Ch. 11) in JMH.
 
 ---
 
@@ -78,132 +88,102 @@ A BKM behaves similarly to a function.
 
 #### Canonical Representation
 
-The authoritative internal representation used by the compiler.
-
-For this project:
-
-```text
-Semantic Model
-```
-
-is the canonical representation of a DMN model.
-
----
+The authoritative internal representation used by the compiler. For this project, the **Semantic Model** (Protobuf `Definitions`) is the canonical representation of a DMN model.
 
 #### Code Generation
 
-The compiler stage that converts Runtime IR into executable artifacts.
-
-Example:
+The compiler stage that converts Runtime IR (or Portable DMNIR `v1.0`) into executable target source code or query artifacts (Java, Rust, WebAssembly, Spark SQL, Flink SQL, Microsoft KQL, gRPC).
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TB
-    ir["Runtime IR"] --> java["Java Source"]
+    ir["Runtime IR / DMNIR v1.0"] --> targets["Java / Rust / WASM / Spark SQL / Flink SQL / KQL"]
 ```
 
----
+#### CodeLens (`✓ Prove Table Health` / `▶ Run Test`)
+
+Inline actionable links surfaced by `dmn-lsp` above `.decision` decision tables and `test "..."` blocks in VS Code, enabling 1-click inline test execution and formal OR-Tools CP-SAT table-health verification with 1-click witness test insertion.
+
+#### ColumnDomainEncoder (Coordinate Compression)
+
+Exact domain discretization inside `dmn-verifier-ortools` that partitions infinite `BigDecimal`, string, and boolean FEEL input domains into finite elementary intervals (`(-∞, b₁)`, `b₁`, `(b₁, b₂)`, …), enabling mathematically sound and complete CP-SAT proofs over decision tables.
+
+#### Common Subexpression Elimination (`SqlCteOptimizer`)
+
+Shared `dmn-runtime-ir` SQL optimizer (`SQL-OPT-01`) that factors repeated subexpressions into intermediate CTE columns (with guards for lambdas, subqueries, tuples, and throwing ops) and partitions large CTE expressions into ~12 KB stages to stay well under Spark and Flink Janino 64 KB bytecode limits.
 
 #### Compilation
 
-The complete transformation from DMN XML into executable output.
+The complete deterministic transformation from DMN XML or `.decision` DSL into validated Semantic Model, Runtime IR, Portable DMNIR, or native target code.
 
-Example:
+#### Compiler Facade (`DmnCompiler`)
 
-```mermaid
-%%{init: {'theme':'neutral'}}%%
-flowchart TB
-    xml["DMN XML"] --> pipeline["Compiler Pipeline"]
-    pipeline --> ir["Runtime IR"]
-    ir --> java["Generated Java"]
-```
-
----
-
-#### Compiler Facade
-
-The public one-call compiler orchestration API (`DmnCompiler`) that loads model source graphs, drives parsing, semantic analysis, and lowers models into executable Runtime IR (`DmnCompiledModel`).
-
----
+The public one-call compiler orchestration API that loads single or multi-file model graphs, runs XML/DSL parsing, FEEL parsing, semantic analysis, optimization, and lowers into `DmnCompiledModel`.
 
 #### Compiler Pass
 
-An isolated transformation or analysis step within the compiler.
-
-Each pass has exactly one responsibility.
-
-Examples:
-
-* Type Resolution
-* Constant Folding
-* Runtime IR Generation
-
----
+An isolated transformation or analysis step within the compiler with a single responsibility (e.g., Type Resolution, Constant Folding, Rule Pruning, Runtime IR Lowering).
 
 #### Compiler Pipeline
 
 The ordered sequence of compiler passes executed during compilation.
 
----
-
 #### Constant Folding
 
-An optimization that evaluates constant expressions during compilation.
+An optimization that evaluates constant FEEL expressions during compilation (e.g., `10 + 20` → `30`), reducing runtime work across Java, Rust, Spark SQL, Flink SQL, and KQL backends.
 
-Example:
+#### Counterfactual Solving (`dmnc counterfactual --solver cp-sat`)
 
-```mermaid
-%%{init: {'theme':'neutral'}}%%
-flowchart LR
-    expression["10 + 20"] --> result["30"]
-```
+Searching for the minimal input modification that flips a decision's output to a desired target value while locking `--immutable` fields. Available in fast heuristic mode (`dmn-compiler`) and mathematically L0+L1 optimal multi-decision CP-SAT mode (`dmn-verifier-ortools`), with every solution self-verified on `DmnRuntime`.
+
+#### CP-SAT (Constraint Programming — Satisfiability)
+
+Google OR-Tools' hybrid constraint-programming and SAT/MIP solver (`com.google.ortools:ortools-java:9.14.6206`), powering formal decision-table health proofs, optimal counterfactuals, 100%-coverage DRG witness synthesis, and fraud threshold calibration in `dmn-verifier-ortools`.
 
 ---
 
 <a id="contents-section-6"></a>
 ### D
 
+#### `.decision` Authoring DSL
+
+Concise, Git-friendly textual DMN syntax (`dmn-frontend-dsl`, ANTLR4 `DecisionDsl.g4`) that lowers into the exact same DMN 1.6 `Definitions` Protobuf model as `dmn-frontend-xml` and supports inline `test "..." { given ... expect ... }` blocks and comment-preserving canonical formatting. See [Authoring DSL](dsl.md).
+
 #### Decision
 
-A unit of executable business logic defined by DMN.
+A unit of executable business logic defined by DMN (expression, decision table, context, or invocation).
 
----
+#### Decision Graph / DRG (Decision Requirements Graph)
 
-#### Decision Graph
-
-The directed dependency graph connecting decisions, input data, and BKMs.
-
-Also known as the Decision Requirements Graph (DRG).
-
----
+The directed dependency graph connecting decisions, input data, Business Knowledge Models (BKMs), and imported models.
 
 #### Decision Table
 
-A tabular representation of business rules consisting of:
+A tabular representation of business rules consisting of input columns, output columns, ordered rules, and a hit policy (`UNIQUE`, `FIRST`, `PRIORITY`, `ANY`, `COLLECT`, `RULE ORDER`, `OUTPUT ORDER`).
 
-* inputs
-* outputs
-* rules
-* hit policy
+#### `Decimal128` / `Coeff` (Zero-Crate Rust Tuning)
 
----
+Exact 34-digit IEEE-754 decimal arithmetic (`Coeff`) emitted inline into generated standalone Rust crates (`dmn-generator-rust`) with zero external Cargo dependencies, eliminating `BigDecimal` GC overhead and sustaining `68.99M–263.2M ops/s` in native Rust benchmarks.
 
 #### Diagnostic
 
-A structured message produced during compilation.
+A structured message produced during compilation with severity (`Error`, `Warning`, `Information`, `Hint`), compiler phase, machine code, and exact source location span.
 
-Categories include:
+#### `dmnc` (GraalVM Native CLI)
 
-* Error
-* Warning
-* Information
-* Hint
+Standalone zero-JDK executable compiled from `dmn-compiler` via GraalVM `native-image` (`-Pnative-cli`), verified across 11 subcommands (`check`, `format`, `test`, `compile`, `export`, `synthesize`, `init --target ...`, `lint`, `diff`, `counterfactual`, exit codes) on Linux, macOS, and Windows. See [GraalVM Native Guide](guides/graalvm-native-guide.md).
 
----
+#### DMNIR (`v1.0`)
 
-#### DRG (Decision Requirements Graph)
+Portable DMN Intermediate Representation (`dmn-ir-protobuf`, `dmn-ir-codec`, [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)): a stable Protobuf wire format with canonical-wire SHA-256 parity across Java, Rust, WebAssembly, and lossless DMN `1.3` / `1.5` / `1.6` XML export.
 
-The dependency graph defined by the DMN specification.
+#### DMN Workbench MCP App (`ui://dmn/workbench.html`)
+
+Embedded, CSP-safe interactive webview UI (`editors/mcp-app`, verified in Playwright Chromium E2E) served by `dmn-lsp --mcp` with an interactive DRG viewer, live evaluator + rule trace, diagnostics/tests, policy replay diff, `.dmn`/`.dmnir` converter, and live **KQL / SQL Preview** tab.
+
+#### DRG Witness Synthesis (`DmnOrToolsDrgWitnessSynthesizer`)
+
+Multi-decision CP-SAT witness generator in `dmn-verifier-ortools` that computes concrete root inputs achieving `100%` live-rule coverage across chained DRG decision tables.
 
 ---
 
@@ -212,21 +192,15 @@ The dependency graph defined by the DMN specification.
 
 #### Execution Graph
 
-The optimized runtime dependency graph stored inside Runtime IR.
-
-Unlike the DRG, it contains only executable runtime information.
-
----
+The optimized runtime dependency graph stored inside Runtime IR. Unlike the DRG, it contains only executable runtime slots and topological ordering.
 
 #### Extension Point
 
-A stable interface intended for future compiler extensions.
+A stable interface or `ServiceLoader` SPI intended for modular compiler/verifier/backend extensions without introducing circular dependencies.
 
-Examples:
+#### External Java Policy (`ExternalJavaPolicy`)
 
-* Compiler passes
-* Code generators
-* Custom functions
+Security boundary in `dmn-runtime` controlling reflective calls from DMN external Java BKMs. Defaults to `ExternalJavaPolicy.denyAll()` across runtime, gRPC sidecars, SQL/KQL backends, and GraalVM native images.
 
 ---
 
@@ -235,29 +209,53 @@ Examples:
 
 #### FEEL
 
-Friendly Enough Expression Language.
-
-The expression language defined by the OMG DMN specification.
-
----
+Friendly Enough Expression Language — the expression and unary-test language defined by the OMG DMN specification.
 
 #### FEEL AST
 
-The Abstract Syntax Tree produced from FEEL expressions.
+The immutable Abstract Syntax Tree produced by `dmn-feel-parser` from FEEL expressions.
 
-All compiler analysis operates on the AST rather than source text.
+#### `FixedKeyProcessorSupplier` (Kafka Streams)
 
----
+In-process Kafka Streams `4.x` processor API used by `dmn-integration-kafka-streams` to enrich streaming records with zero network hops and preserved partition keys.
+
+#### Flink Compact Decimal (`DECIMAL(18, s)` / `SqlNumericNarrowing`)
+
+Static range and scale inference (`SQL-OPT-02`) that safely narrows `DECIMAL(38, 10)` to 64-bit unboxed `DECIMAL(18, s)` in Apache Flink SQL (`DmnFlinkSqlGeneratorOptions.autoCompactDecimal`), storing `DecimalData` in primitive `long` registers for up to `2.05×` throughput gain.
+
+#### Fraud Threshold Calibration (`DmnFraudThresholdOptimizer`)
+
+Applied CP-SAT optimizer (`dmn_calibrate_thresholds` MCP tool) that tunes numeric DMN thresholds over labeled historical transactions to minimize false positives under a hard regulatory recall constraint, emitting a `DmnRuntime`-verified `.decision` model.
 
 #### Frontend
 
-The compiler component responsible for reading DMN XML.
+A compiler component responsible for ingesting source artifacts (`dmn-frontend-xml` for DMN `1.3`/`1.5`/`1.6` XML via VTD-XML, `dmn-frontend-dsl` for `.decision` DSL via ANTLR4).
 
-Responsibilities include:
+---
 
-* XML parsing
-* namespace handling
-* diagnostics
+<a id="contents-section-8b"></a>
+### G
+
+#### GraalVM Native Image (`-Pnative-cli`)
+
+Ahead-of-time compilation of Java bytecode into a standalone native binary (`dmnc` / `dmnc.exe`, `dmn-grpc-native`) using packaged `META-INF/native-image/` reachability metadata with `--no-fallback` and zero host JDK requirement.
+
+#### gRPC Adapter (`dmn-grpc` / `dmn-grpc-native`)
+
+Generic and typed Netty HTTP/2 gRPC decision evaluation services (`3,439 / 3,439` TCK verified) plus a zero-JDK GraalVM native sidecar (`dmn-grpc-native`).
+
+---
+
+<a id="contents-section-8c"></a>
+### H
+
+#### Hit Policy
+
+DMN decision-table aggregation rule determining how matching rules combine: single-hit (`UNIQUE`, `FIRST`, `PRIORITY`, `ANY`) and multi-hit (`COLLECT`, `COLLECT SUM|MIN|MAX|COUNT`, `RULE ORDER`, `OUTPUT ORDER`).
+
+#### Hot-Reload Runtime (Kafka Streams)
+
+Atomic model-swap capability in `dmn-integration-kafka-streams` allowing live `DmnCompiledModel` updates inside a running Kafka Streams topology without restarting consumers.
 
 ---
 
@@ -266,46 +264,70 @@ Responsibilities include:
 
 #### Immutable
 
-An object whose state cannot change after creation.
+An object whose state cannot change after creation. The Semantic Model, FEEL AST, and Runtime IR are all strictly immutable, ensuring thread-safe 16-thread concurrent evaluation.
 
-The Semantic Model, FEEL AST, and Runtime IR are immutable.
+#### `in (...)` Vectorized Hash-Set Lowering (KQL)
 
----
+Microsoft KQL optimization (`SQL-OPT-02`) that compiles multi-value FEEL disjunctions (e.g., `"US", "CA", "MX", "GB", ...`) into Kusto's vectorized `in (...)` / `!in (...)` hash-set operators instead of chained `or` comparisons.
 
 #### Intermediate Representation (IR)
 
-A representation used internally by the compiler between stages.
-
-Examples:
-
-* Semantic Model
-* Runtime IR
-
----
+A representation used internally by the compiler between stages (Semantic Model, FEEL AST, Runtime IR, Portable DMNIR `v1.0`).
 
 #### ISV (Independent Software Vendor)
 
-An organization or third-party company that develops and sells software applications (e.g., Core Banking, payment orchestration, TMS, or AML platforms) that can embed or integrate the DMN engine and compiler toolkit.
+An organization developing software platforms (e.g., Core Banking, payment orchestration, TMS, or AML/fraud platforms) that embed the DMN Compiler Toolkit.
 
 ---
 
 <a id="contents-section-10"></a>
 ### J
 
-#### Java Generator
+#### Janino Stage Partitioning (`SqlCteOptimizer`)
 
-The backend that produces Java source code from Runtime IR.
+Automatic splitting of oversized SQL CTE expressions into ~12 KB sequential stages so Apache Spark SQL and Apache Flink SQL never exceed Janino's 64 KB JVM method-size codegen limit on complex OMG Ch. 11 models.
+
+#### Java Generator (`dmn-generator-java`)
+
+Backend emitting zero-reflection, JIT-friendly Java source classes from Runtime IR (`3,439 / 3,439` TCK parity).
+
+#### Java Tuning (`JAVA-OPT-01/02`)
+
+JVM throughput optimizations in `dmn-generator-java` and `dmn-runtime`: primitive specialization, `static final` constant hoisting, zero-overhead-when-disabled rule tracing (`evaluateWithTrace`), and lock-free immutable execution plans.
+
+#### JMH (Java Microbenchmark Harness)
+
+Standard OpenJDK benchmarking harness used to track Small, Medium, and Big OMG Ch. 11 throughput regressions against `docs/assets/jmh-baseline-1.3.json`.
+
+---
+
+<a id="contents-section-10b"></a>
+### K
+
+#### Kafka Streams Outcome Contract (`dmn.outcome/1`)
+
+Structured metadata and exit-code/header schema shared by `dmnc` CLI and `dmn-integration-kafka-streams` for deterministic auditability, error classification, and DLQ routing.
+
+#### KQL (Microsoft Kusto Query Language — `dmn-generator-kql`)
+
+Zero-Azure-SDK pure KQL backend ([ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md)) targeting Azure Data Explorer (ADX), Microsoft Fabric Eventhouse, and Microsoft Sentinel. Achieves `3,439 / 3,439` (`100%`) native TCK lowering with exact 128-bit `decimal(...)`, tabular & `.create-or-alter function` output modes, balanced `iff(...)` range trees, and `KqlTargetArtifactProvider` SPI. See [Microsoft KQL Guide](guides/kql-developer-guide.md).
+
+#### Kustainer
+
+Official Microsoft Kusto Emulator Docker container (`mcr.microsoft.com/azuredataexplorer/kustainer-linux`) used in CI (`DmnKqlKustainerParityTest` and `DmnKqlKustainerBenchmarkTest`) to verify live KQL execution parity against `DmnRuntime`.
 
 ---
 
 <a id="contents-section-11"></a>
 ### L
 
+#### Live Target Preview (`dmn/previewTarget` & `dmn_preview_target`)
+
+Real-time side-by-side preview of generated **Microsoft KQL**, **Apache Spark SQL**, or **Apache Flink SQL** plus `DmnTargetPreflight` compatibility, powered by `DmnTargetArtifactProvider` SPI in VS Code (`dmn.previewTargetCode`) and the DMN Workbench MCP App (`KQL / SQL Preview` tab).
+
 #### Lowering
 
-The process of transforming a high-level representation into a lower-level representation suitable for execution.
-
-Example:
+Transforming a high-level representation into a lower-level execution-oriented representation (e.g., Semantic Model → Runtime IR → Pure-CTE SQL / KQL / Rust).
 
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
@@ -313,16 +335,26 @@ flowchart TB
     semantic["Semantic Model"] --> ir["Runtime IR"]
 ```
 
+#### LSP Server (`dmn-lsp`, LSP 3.17)
+
+Pure-Java, zero-external-LSP-framework Language Server (`dmn-lsp-*-server.jar`) communicating over stdio `Content-Length` JSON-RPC 2.0. Provides live diagnostics over unsaved buffers (`OverlayDmnModelResolver`), comment-preserving formatting, hover, cross-file go-to-definition, `signatureHelp`, `references`, safe `rename`, `codeAction` quick fixes, DRG preview (`dmn/drgGraph`), live KQL/SQL preview (`dmn/previewTarget`), and CP-SAT proofs (`dmn/proveTableHealth`). See [LSP & VS Code Guide](guides/lsp-and-vscode-guide.md).
+
 ---
 
 <a id="contents-section-12"></a>
 ### M
 
+#### MCP Server (`dmn-lsp --mcp`)
+
+Workspace-sandboxed **Model Context Protocol (`2025-03-26`)** stdio server embedded in `dmn-lsp-*-server.jar`. Exposes **15 golden-contract-locked tools** (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_diff_policy`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_workbench`), read-only by default with strict `SANDBOX_VIOLATION` path containment. See [MCP Server & Workbench Tutorial](guides/mcp-server-tutorial.md).
+
 #### Model Validator
 
-A compiler component responsible for structural validation.
+A compiler component performing structural validation before semantic analysis.
 
-It performs checks before semantic analysis.
+#### Multi-Target Scaffolding (`dmnc init --target ...`)
+
+CLI project generator (`DmnProjectScaffolder`) bootstrapping runnable starter projects, fixtures, and `dmn-build.json` profiles for `dmnir`, `kafka`, `spark`, `flink`, `kql`, `rust`, and `wasm`.
 
 ---
 
@@ -331,156 +363,140 @@ It performs checks before semantic analysis.
 
 #### Optimization
 
-A compiler transformation that improves performance without changing observable behavior.
+A semantics-preserving compiler transformation improving runtime throughput or artifact size (Constant Folding, Algebraic Simplification, Rule Pruning, CTE CSE, Balanced Range-Tree Lowering, Numeric Narrowing).
 
-Examples:
+#### OR-Tools Formal Verifier (`dmn-verifier-ortools`)
 
-* Constant Folding
-* Inlining
-* Dead Decision Elimination
+Optional 20th Maven module ([ADR-0030](architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md)) powered by Google OR-Tools CP-SAT (`ortools-java:9.14.6206`), integrated into `dmnc`, `dmn-lsp`, and `dmn-lsp --mcp` strictly via `ServiceLoader` SPIs with zero compile impact on `dmn-runtime` or `dmn-compiler`. See [Formal Verification Guide](guides/ortools-formal-verification-guide.md).
+
+#### `OverlayDmnModelResolver`
+
+In-memory `DmnModelResolver` inside `dmn-lsp` that resolves unsaved editor buffers before falling back to disk, enabling instantaneous cross-file diagnostics when editing imported `.decision` BKM libraries without saving.
 
 ---
 
 <a id="contents-section-14"></a>
 ### P
 
-#### Pass
+#### Panama FFM `cdylib` (`dmn-generator-rust --target cdylib`)
 
-See **Compiler Pass**.
+Native shared library (`.so` / `.dylib` / `.dll`) exporting 64-bit pointer-safe C-ABI functions (`dmn_ffm_alloc`, `dmn_ffm_dealloc`, `dmn_ffm_eval_json`) invoked directly from JDK 25 Foreign Function & Memory API in Kafka Streams and JVM services ([ADR-0023](architecture/adr/adr-0023-kafka-streams-pluggable-execution-runtimes.md)).
 
----
+#### Pass / Pass Manager
 
-#### Pass Manager
-
-The compiler component responsible for scheduling and executing compiler passes.
-
----
+An isolated compiler pass and the scheduler that executes passes in deterministic order.
 
 #### Pipeline
 
-The ordered sequence of compiler stages.
+The ordered sequence of compiler stages from source ingestion to target emission.
 
----
+#### Plugins (VS Code `.vsix` & Antigravity MCP Plugin)
+
+First-class editor and AI-IDE integrations backed by the single authoritative `dmn-lsp` compiler server: the **VS Code Extension** (`editors/vscode`, packaged as `dmn-decision-dsl-*.vsix`) and the **Antigravity MCP Plugin** (`editors/mcp-app/plugin-template/`, hosting `ui://dmn/workbench.html`).
+
+#### Policy Replay Diff (`dmn_diff_policy` / `dmnc diff`)
+
+FEEL-aware comparison of two policy versions (`v1` vs `v2`) over a bounded `fixture/v1` dataset, reporting output changes, trace-only rule changes, and evaluation errors separately (with `--format pr-md` Markdown PR review cards).
 
 #### Protobuf
 
-Protocol Buffers.
+Protocol Buffers — the schema language used for both the internal Semantic Model (`dmn-protobuf`) and the portable `DMNIR v1.0` wire contract (`dmn-ir-protobuf`).
 
-The schema language used for the Semantic Model.
+#### Pure-CTE SQL Lowering
+
+Compiling DMN decision graphs into standard SQL `WITH cte_N AS (...)` expressions requiring **zero** engine-specific UDFs, enabling full query-optimizer pushdown and vectorization in Apache Spark SQL and Apache Flink SQL.
 
 ---
 
 <a id="contents-section-15"></a>
 ### R
 
+#### Range-Tree Lowering (`SqlRangeTreeOptimizer`)
+
+Shared `dmn-runtime-ir` optimizer (`SQL-OPT-02`) that compiles `>= 16`-rule monotonic numeric decision tables into $O(\log N)$ balanced binary `CASE` / `iff` trees across Spark SQL, Flink SQL, and Microsoft KQL.
+
 #### Reference Resolution
 
-The compiler process that connects symbolic references with their targets.
+The compiler process connecting symbolic DMN/FEEL references (inputs, decisions, BKMs, imported aliases, record fields) to their resolved declarations.
 
-Example:
+#### Runtime (`dmn-runtime`)
 
-```mermaid
-%%{init: {'theme':'neutral'}}%%
-flowchart TB
-    decision["Decision A"] --> input["InputData X"]
-```
+The zero-XML, zero-FEEL-parsing JVM execution engine evaluating compiled Runtime IR models with optional `evaluateWithTrace(...)` rule tracing.
 
----
+#### Runtime IR (`dmn-runtime-ir`)
 
-#### Runtime
+Compact, immutable, slot-indexed execution intermediate representation consumed by `dmn-runtime` and all code generators (Java, Spark SQL, Flink SQL, KQL, DMNIR).
 
-The execution engine responsible for evaluating compiled decisions.
+#### Rust Tuning (`dmn-generator-rust`)
 
-The runtime performs:
-
-* no XML parsing
-* no FEEL parsing
-* no semantic analysis
-
----
-
-#### Runtime IR
-
-The Runtime Intermediate Representation.
-
-A compact execution-oriented representation consumed by code generators and interpreters.
-
-Characteristics:
-
-* immutable
-* optimized
-* XML independent
-* FEEL independent
+Ahead-of-time Rust performance techniques: zero external Cargo crates, inline `Coeff` `Decimal128` arithmetic, zero-allocation `pub mod typed` structs, `opt-level = "z"` / `lto = "thin"` / `panic = "abort"` for compact `.wasm` binaries (~60–73 KB), and zero-copy `arrow_ffi` columnar batches. See [Standalone Rust Guide](guides/rust-generator-guide.md).
 
 ---
 
 <a id="contents-section-16"></a>
 ### S
 
+#### Sandbox Violation (`SANDBOX_VIOLATION`)
+
+Structured MCP error returned by `dmn-lsp --mcp` whenever a tool argument attempts path traversal (`..`) or symlink escape outside the configured `--workspace` root.
+
 #### Semantic Analysis
 
-Compiler phase that verifies semantic correctness.
-
-Examples:
-
-* type checking
-* reference resolution
-* dependency analysis
-
----
+Compiler phase verifying type correctness, reference resolution, hit-policy validity, and acyclic DRG dependencies.
 
 #### Semantic Model
 
-The compiler's canonical representation of a DMN model.
+The compiler's canonical Protobuf representation of DMN semantics, decoupled from XML syntax.
 
-It contains business semantics but no XML-specific information.
+#### ServiceLoader SPI
 
----
+Standard Java `java.util.ServiceLoader` extension mechanism used throughout the toolkit to keep optional modules strictly decoupled: `DmnTargetArtifactProvider` (KQL, Spark SQL, Flink SQL), `DmnCounterfactualSolverProvider`, `DmnTableHealthVerifierProvider`, and `DmnThresholdCalibratorProvider` (OR-Tools CP-SAT).
+
+#### Shadowed / Dead Rule Proof
+
+Formal CP-SAT proof that a decision-table rule can never fire — either because its conditions are self-contradictory (`UNSATISFIABLE`) or because earlier rules in a `FIRST` / `PRIORITY` table strictly subsume its entire domain (`SHADOWED`).
 
 #### Source Location
 
-The position of an element within the original DMN source document.
-
-Typically:
-
-* file
-* line
-* column
-
-Used for diagnostics.
-
----
+Exact file, line, column, and byte/UTF-16 offset span recorded on AST/DSL nodes for compiler diagnostics and IDE navigation.
 
 #### SSI (Standard Settlement Instructions)
 
-Pre-established agreements specifying the counterparty account and routing details (e.g., BIC, depository accounts, clearing channels) used to settle financial transactions automatically and evaluate decision tables or payment routing policies.
+Pre-established agreements specifying counterparty account and routing details (e.g., BIC, depository accounts, clearing channels) used to settle financial transactions and evaluate payment routing decision tables.
 
 ---
 
 <a id="contents-section-17"></a>
 ### T
 
-#### TCK (Technology Compatibility Kit) Runner
+#### Table Health Proof (`DmnTableHealthProof`)
 
-The conformance test execution harness (`dmn-tck-runner`) that verifies DMN specification compliance against standard OMG DMN TCK test cases.
+Formal CP-SAT verification report produced by `DmnOrToolsVerifier` covering completeness (gap witnesses), overlap freedom (conflict witnesses), and dead/shadowed rules, along with solve time and runnable `.decision` witness tests.
 
----
+#### Target Preflight (`DmnTargetPreflight`)
+
+Non-blocking static compatibility check (`java`, `rust`, `wasm`, `sparksql`, `flinksql`, `kql`, `dmnir`) surfacing target-specific warnings (such as unsupported external Java BKMs) in VS Code, `dmnc build`, and `dmn_preview_target`.
+
+#### TCK (Technology Compatibility Kit) Runner (`dmn-tck-runner`)
+
+Conformance harness verifying `3,439 / 3,439` (`100.00%`) official OMG DMN TCK CL2/CL3 test cases across all **10 execution backends** (`34,390 / 34,390` outcomes) with automated CI regression ratchets (`verify_tck_ratchet.py`). See [TCK Conformance](tck-conformance.md).
 
 #### TCO (Total Cost of Ownership)
 
-The comprehensive financial metric capturing all direct and indirect expenses associated with acquiring, deploying, operating, licensing, and maintaining a software platform and compute infrastructure over its entire operational lifecycle.
+Comprehensive financial metric capturing direct and indirect costs of acquiring, deploying, operating, licensing, and maintaining decision infrastructure over its lifecycle.
+
+#### Type Inference & Type Resolution
+
+Compiler passes resolving named DMN ItemDefinitions and inferring static FEEL expression types across inputs, decisions, BKMs, records, and collections.
 
 ---
 
-#### Type Inference
+<a id="contents-section-17b"></a>
+### U
 
-Automatic determination of FEEL expression types.
+#### UTF-16 Coordinate Index (`SourceLineIndex`)
 
----
-
-#### Type Resolution
-
-The compiler process of resolving named types into internal representations.
+Line/column mapping in `dmn-lsp` translating UTF-8 source byte offsets into 0-based UTF-16 LSP coordinates so diagnostics, hovers, and go-to-definition highlights remain exact even with multi-line FEEL expressions and non-BMP Unicode characters.
 
 ---
 
@@ -489,20 +505,33 @@ The compiler process of resolving named types into internal representations.
 
 #### Validation
 
-The process of checking whether a model satisfies structural and semantic constraints.
+Multi-stage structural, syntactic, and semantic verification ensuring a DMN model is well-formed before lowering or execution.
 
-Validation occurs in multiple compiler stages.
+#### VS Code Extension (`dmn-decision-dsl`)
+
+Thin TypeScript LSP client (`editors/vscode`) packaged as `dmn-decision-dsl-*.vsix`, providing `.decision` TextMate highlighting, live diagnostics, formatting, hover, cross-file go-to-definition, Test Explorer, DRG preview, `✓ Prove Table Health` CodeLens, and side-by-side live KQL / Spark SQL / Flink SQL preview (`dmn.previewTargetCode`).
+
+---
+
+<a id="contents-section-18b"></a>
+### W
+
+#### WebAssembly Target (`wasm32-unknown-unknown` & Frozen `wasm_abi` v1)
+
+Zero-dependency `cdylib` `.wasm` target emitted by `dmn-generator-rust --target wasm` with a frozen v1 C-ABI (`dmn_abi_version() == 1`, `dmn_alloc`, `dmn_dealloc`, `dmn_schema_json`, `dmn_eval_json`) and `dmn_wasm_host.mjs` for Node.js, browsers, Cloudflare Workers, and polyglot runtimes. See [WebAssembly Guide](guides/webassembly-guide.md).
+
+#### Witness Test Synthesis
+
+Automated generation of concrete input/output `test "..." { given ... expect ... }` blocks covering decision-table rules or exposing CP-SAT gap/overlap counterexamples (`DmnScenarioSynthesizer` & `DmnOrToolsDrgWitnessSynthesizer`).
 
 ---
 
 <a id="contents-section-19"></a>
 ### X
 
-#### XML Frontend
+#### XML Frontend (`dmn-frontend-xml`)
 
-The compiler component responsible for reading and writing DMN XML.
-
-The XML Frontend is not part of the runtime.
+Zero-DOM VTD-XML parser reading DMN `1.3`, `1.5`, and `1.6` XML into the canonical Semantic Model. Completely excluded from `dmn-runtime`.
 
 ---
 
@@ -550,29 +579,23 @@ The XML Frontend is not part of the runtime.
 <a id="contents-section-21"></a>
 ### Compiler pipeline terminology
 
-The following terms describe the progression of a DMN model through the compiler.
-
 ```mermaid
 %%{init: {'theme':'neutral'}}%%
 flowchart TD
-    XML["DMN XML"] --> Front["XML Frontend"]
+    XML["DMN XML / .decision DSL"] --> Front["XML / DSL Frontend"]
     Front --> Sem["Semantic Model"]
     Sem --> AST["FEEL AST"]
     AST --> Ana["Semantic Analysis"]
-    Ana --> Opt["Optimization"]
-    Opt --> IR["Runtime IR"]
-    IR --> Gen["Code Generator"]
-    Gen --> Exec["Executable Artifact"]
+    Ana --> Opt["Optimization & OR-Tools Proofs"]
+    Opt --> IR["Runtime IR / DMNIR v1.0"]
+    IR --> Gen["Code & Query Generators"]
+    Gen --> Exec["Java / Rust / WASM / Spark / Flink / KQL / Kafka / gRPC"]
 ```
-
-Each stage has a clearly defined input and output, ensuring that responsibilities remain separated and transformations are deterministic.
 
 ---
 
 <a id="contents-section-22"></a>
 ### Naming conventions
-
-Throughout this specification, the following naming conventions are used consistently:
 
 | Term          | Meaning                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------- |
@@ -581,74 +604,13 @@ Throughout this specification, the following naming conventions are used consist
 | **Pass**      | A single compiler transformation or analysis step.                                            |
 | **Phase**     | A group of related compiler passes (e.g., Semantic Analysis, Optimization).                   |
 | **Frontend**  | Components that ingest and parse source artifacts.                                            |
-| **Backend**   | Components that generate executable artifacts from the Runtime IR.                            |
+| **Backend**   | Components that generate executable artifacts from the Runtime IR or DMNIR.                   |
 | **Runtime**   | Components responsible only for executing compiled models.                                    |
-| **Generator** | A backend that emits code or executable artifacts for a specific target language or platform. |
-
----
-
-<a id="contents-section-22b"></a>
-### Java & Rust Performance Tuning Terms
-
-| Term | Normative Definition |
-| --- | --- |
-| **Boxed-to-Primitive Specialization (`JAVA-OPT-01/02`)** | Code-generation optimizations in `dmn-generator-java` that eliminate `BigDecimal` / `Object` allocations on hot paths, hoist immutable rule tables/constants to `static final` fields, and avoid reflection ([ADR-0013](architecture/adr/adr-0013-no-reflection-in-generated-code.md)), reaching `13.70M ops/s` (Small) / `3.44M ops/s` (Medium) / `209.5k ops/s` (Big) in JMH. |
-| **Zero-Crate `Decimal128` (`Coeff` / `dmn-generator-rust`)** | Exact 34-digit IEEE-754 decimal arithmetic emitted directly into standalone Rust crates with zero external Cargo dependencies, sustaining `68.99M–263.2M ops/s` in native Rust benchmarks. |
-| **Typed Rust API (`pub mod typed`)** | Zero-allocation, strongly typed Rust struct inputs and outputs emitted alongside dynamic `evaluate(&BTreeMap)` to eliminate `BTreeMap` lookups and string hashing on latency-critical paths. |
-| **Apache Arrow C Data Interface FFI (`pub mod arrow_ffi`)** | Zero-dependency columnar ABI emitted by `dmn-generator-rust` (`ArrowSchema`, `ArrowArray`) enabling zero-copy batch evaluation from Python (PyArrow/Polars), DuckDB, Spark, and Java Panama FFM. |
-| **Panama FFM `cdylib` (`dmn-generator-rust --target cdylib`)** | Native Linux/macOS/Windows shared library exporting 64-bit pointer-safe C-ABI functions (`dmn_ffm_alloc`, `dmn_ffm_dealloc`, `dmn_ffm_eval_json`) invoked directly from JDK 25 Foreign Function & Memory API without JNI boilerplate ([ADR-0023](architecture/adr/adr-0023-kafka-streams-pluggable-execution-runtimes.md)). |
-| **Frozen `wasm_abi` v1 (`--target wasm`)** | Stable linear-memory C-ABI contract (`dmn_abi_version() == 1`, `dmn_alloc`, `dmn_dealloc`, `dmn_schema_json`, `dmn_eval_json`) + zero-dependency `dmn_wasm_host.mjs` for browser, Node.js, Cloudflare Workers, and polyglot Wasm hosts. |
-| **JMH Tiered Benchmarks (Small / Medium / Big)** | Reproducible microbenchmark tiers (`small-traffic-violation`, `medium-abigone`, `big-ch11-loan-origination`) tracked against `docs/assets/jmh-baseline-1.3.json`; see [Performance & Benchmarks](guides/performance-and-benchmarks.md). |
-
----
-
-<a id="contents-section-22c"></a>
-### Data, Streaming & Analytics Backends (Spark SQL, Flink SQL, KQL, Kafka Streams)
-
-| Term | Normative Definition |
-| --- | --- |
-| **Apache Spark SQL Pure-CTE Backend (`dmn-generator-sparksql`)** | Lowers Runtime IR into topologically ordered `WITH cte_N AS (...)` SQL queries with zero UDFs required (`3,439 / 3,439` native OMG TCK passes on Spark `4.2.0`), wired via `SparkSqlTargetArtifactProvider` SPI. |
-| **Apache Flink SQL Pure-CTE & Streaming Backend (`dmn-generator-flinksql`)** | Lowers Runtime IR into stateless pure-CTE Flink SQL and append-only streaming enrichment jobs (`INSERT INTO ... SELECT ...`) with `3,439 / 3,439` native TCK passes, schema DDL generation, and `FlinkSqlTargetArtifactProvider` SPI. |
-| **`SqlCteOptimizer` (CSE & Janino Stage Splitting)** | Shared `dmn-runtime-ir` optimizer (`SQL-OPT-01`) that extracts common subexpressions and partitions large CTE expressions into ~12 KB stages to stay well under Spark/Flink Janino 64 KB bytecode limits. |
-| **`SqlRangeTreeOptimizer` (Balanced Range-Tree Lowering)** | Shared `dmn-runtime-ir` optimizer (`SQL-OPT-02`) that transforms `>= 16`-rule monotonic numeric decision tables into $O(\log N)$ balanced binary `CASE`/`iff` trees across Spark SQL, Flink SQL, and Microsoft KQL. |
-| **`SqlNumericNarrowing` (`DECIMAL(18, s)` Compact Mode)** | Static range/scale inference (`SQL-OPT-02`) that safely narrows `DECIMAL(38, 10)` to 64-bit unboxed `DECIMAL(18, s)` in Flink SQL (`autoCompactDecimal`), eliminating heap `BigDecimal` allocation for up to `2.05×` throughput gain. |
-| **Microsoft KQL Backend (`dmn-generator-kql`)** | Zero-Azure-SDK pure KQL generator ([ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md)) targeting Azure Data Explorer (ADX), Microsoft Fabric Eventhouse, and Microsoft Sentinel (`3,439 / 3,439` native TCK passes, exact 128-bit `decimal(...)`, vectorized `in (...)` hash-sets, tabular & `.create-or-alter function` modes, live Docker Kustainer parity, and `KqlTargetArtifactProvider` SPI). |
-| **Apache Kafka Streams `4.x` Integration (`dmn-integration-kafka-streams`)** | In-process `FixedKeyProcessorSupplier` (`DmnKafkaStreamsTopology`, [ADR-0022](architecture/adr/adr-0022-kafka-streams-integration-and-outcome-contract.md)) supporting pluggable runtimes (Generated Java, atomic hot-reload `DmnRuntime`, Chicory WASM, Panama FFM Rust `cdylib`), lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` headers, and tombstone/DLQ policies (`3,439 / 3,439` TCK). |
-
----
-
-<a id="contents-section-22d"></a>
-### Formal Verification & Optimization (Google OR-Tools CP-SAT)
-
-| Term | Normative Definition |
-| --- | --- |
-| **OR-Tools CP-SAT Formal Verifier (`dmn-verifier-ortools`)** | Optional 20th Maven module ([ADR-0030](architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md)) using Google OR-Tools CP-SAT (`ortools-java:9.14.6206`) with zero compile dependency on `dmn-runtime` or `dmn-compiler`; integrates via `ServiceLoader` SPIs. |
-| **Coordinate Compression (`ColumnDomainEncoder`)** | Exact partition of infinite numeric/string/boolean FEEL domains into finite elementary cells (`(-∞, b₁)`, `b₁`, `(b₁, b₂)`, …) so CP-SAT proofs over `BigDecimal` ranges are mathematically sound and complete. |
-| **Table Health Proof (`DmnTableHealthProof`)** | Formal CP-SAT proof of decision-table **completeness** (gap freedom), **overlap freedom** (`UNIQUE` / `ANY` conflict detection), and **dead/shadowed rules**, returning concrete counterexample witnesses and runnable `.decision` `test` blocks. |
-| **L0+L1 Optimal Counterfactual (`DmnOrToolsCounterfactualSolver`)** | Multi-decision DRG counterfactual search (`dmnc counterfactual --solver cp-sat`) that finds the mathematically minimal input change (fewest changed fields, then closest boundary) while locking `--immutable` fields and self-verifying against `DmnRuntime`. |
-| **DRG Witness Synthesis (`DmnOrToolsDrgWitnessSynthesizer`)** | Multi-decision CP-SAT witness generator that computes root inputs achieving `100%` live-rule coverage across chained DRG decision tables. |
-| **Fraud Threshold Calibration (`DmnFraudThresholdOptimizer`)** | Applied CP-SAT optimizer (`dmn_calibrate_thresholds` MCP tool) that calibrates numeric DMN thresholds against labeled transactions to minimize false positives under a hard regulatory recall constraint, emitting a `DmnRuntime`-verified `.decision` model. |
-
----
-
-<a id="contents-section-22e"></a>
-### Authoring, LSP Server, MCP Server & Plugins
-
-| Term | Normative Definition |
-| --- | --- |
-| **`.decision` Authoring DSL** | Concise, Git-friendly textual DMN syntax (`dmn-frontend-dsl`, ANTLR4 `DecisionDsl.g4`) that lowers into the exact same DMN 1.6 `Definitions` protobuf model as `dmn-frontend-xml` and supports inline `test "..."` blocks. |
-| **DMNIR (`v1.0`)** | Authoritative portable structured Protobuf intermediate representation (`dmn-ir-protobuf`, `dmn-ir-codec`, [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)) with canonical-wire SHA-256 digests shared across Java, Rust, WebAssembly, and DMN XML export. |
-| **`dmnc` (GraalVM Native CLI)** | Ahead-of-time zero-JDK executable built via GraalVM `native-image` (`-Pnative-cli`), verified across 11 subcommands (`check`, `format`, `test`, `compile`, `export`, `synthesize`, `init --target ...`, `lint`, `diff`, `counterfactual`, exit codes) on Linux, macOS, and Windows. |
-| **LSP Server (`dmn-lsp`)** | Pure-Java Language Server Protocol `3.17` stdio server (`dmn-lsp-*-server.jar`) backed by `OverlayDmnModelResolver` (live unsaved buffers & cross-file imports), UTF-16 `SourceLineIndex`, `$/cancelRequest`, DRG preview (`dmn/drgGraph`), live KQL/Spark/Flink preview (`dmn/previewTarget`), and CP-SAT proofs (`dmn/proveTableHealth`). |
-| **MCP Server (`dmn-lsp --mcp`)** | Bounded, workspace-sandboxed Model Context Protocol stdio server exposing **15 golden-contract-locked tools** (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_diff_policy`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_workbench`) with read-only default and `SANDBOX_VIOLATION` path protection. |
-| **DMN Workbench MCP App (`ui://dmn/workbench.html`)** | Embedded, CSP-safe interactive webview UI (`editors/mcp-app`, verified via Playwright Chromium E2E) providing an interactive DRG viewer, live evaluator + rule trace, diagnostics/tests, policy replay diff, `.dmn`/`.dmnir` converter, and live **KQL / SQL Preview** tab inside Antigravity and MCP-App hosts. |
-| **VS Code Extension (`dmn-decision-dsl` `.vsix`)** | Thin TypeScript LSP client (`editors/vscode`) providing `.decision` TextMate highlighting, live diagnostics, formatting, hover, cross-file go-to-definition, Test Explorer, `✓ Prove Table Health` CodeLens with 1-click witness insertion, and side-by-side KQL / Spark SQL / Flink SQL live preview (`dmn.previewTargetCode`). |
-| **Antigravity Plugin (`editors/mcp-app/plugin-template/`)** | Ready-to-install Antigravity plugin manifest (`plugin.json` + `mcp_config.json`) wiring `dmn-lsp --mcp` and `ui://dmn/workbench.html` into Antigravity's chat, side pane, and full-page sidebar. |
-| **Decision Scenario Synthesizer (`DmnScenarioSynthesizer`)** | Compiler analysis tool (`dmnc synthesize` and `dmn_synthesize_scenarios`) that derives minimal concrete input witnesses covering decision-table rules and emits runnable `.decision` `test "..."` blocks. |
+| **Generator** | A backend that emits code or query artifacts for a specific target language or platform.      |
 
 ---
 
 <a id="contents-section-23"></a>
 ### Summary
 
-The glossary establishes a common vocabulary for contributors, reviewers, and users of the DMN Compiler Toolkit. By using these definitions consistently across the architecture specification, source code, API documentation, and ADRs, the project minimizes ambiguity and makes collaboration easier as the codebase and community grow.
+The glossary establishes a common normative vocabulary across compiler internals, performance tuning, SQL/KQL/streaming backends, formal OR-Tools verification, and IDE/MCP tooling so contributors, reviewers, and users share exact definitions across the specification, code, and ADRs.
