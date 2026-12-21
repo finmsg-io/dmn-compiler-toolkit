@@ -267,6 +267,7 @@ export default defineConfig({
           label: 'Authoring, CLI & AI Tools',
           items: [
             { label: 'Authoring DSL (.decision)', slug: 'dsl' },
+            { label: 'Test Data Generation & Behavior Provocation', slug: 'guides/test-data-generation-guide' },
             { label: 'Formal Verification & Counterfactual Solving Guide (OR-Tools CP-SAT)', slug: 'guides/ortools-formal-verification-guide' },
             { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
             { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
