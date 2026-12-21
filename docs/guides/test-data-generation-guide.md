@@ -131,7 +131,35 @@ dmnc sanitize raw-prod-payload.json \
 
 ---
 
-## 6. Using Generated Data in CI Regression Gates
+## 6. Performance Load Generator (`dmnc loadgen` for Kafka, Spark, Flink, KQL & gRPC)
+
+For throughput and latency benchmarking across distributed engines, `dmnc loadgen` inspects your compiled DMN model's input types **and** decision-table rule boundaries to stream deterministic, seeded load datasets in the exact format each integration expects—preventing biased benchmarks where 100% of rows hit only Rule #1:
+
+```bash
+# Apache Kafka (key:json lines ready for kcat / kafka-console-producer)
+dmnc loadgen model/policy-v1.decision --target kafka --rows 100000 --seed 42 --distribution skewed --out build/kafka-load.jsonl
+
+# Apache Spark SQL / Databricks (JSONL ready for spark.read.json)
+dmnc loadgen model/policy-v1.decision --target spark --rows 100000 --seed 42 --distribution boundary --out build/spark-load.jsonl
+
+# Apache Flink SQL (JSONL ready for Flink filesystem / Kafka json connector)
+dmnc loadgen model/policy-v1.decision --target flink --rows 100000 --seed 42 --distribution boundary --out build/flink-load.jsonl
+
+# Microsoft KQL / ADX / Fabric / Kustainer (typed schema header + CSV rows)
+dmnc loadgen model/policy-v1.decision --target kql --rows 100000 --seed 42 --distribution boundary --out build/kql-load.csv
+
+# gRPC Sidecar (DmnEvaluationService/Evaluate protobuf-JSON envelopes for ghz / grpcurl)
+dmnc loadgen model/policy-v1.decision --target grpc --rows 10000 --seed 42 --distribution uniform --out build/grpc-load.jsonl
+```
+
+Supported `--distribution` profiles:
+- **`boundary` (default):** Samples exact decision-table boundary values (`b - 1`, `b`, `b + 1`) and rule string literals so every branch is exercised.
+- **`uniform`:** Spreads numeric values uniformly across the inferred domain.
+- **`skewed`:** 80/20 hot-path traffic profile mirroring production skew.
+
+---
+
+## 7. Using Generated Data in CI Regression Gates
 
 Once generated, run your inline tests and `fixture/v1` suites automatically on every commit:
 

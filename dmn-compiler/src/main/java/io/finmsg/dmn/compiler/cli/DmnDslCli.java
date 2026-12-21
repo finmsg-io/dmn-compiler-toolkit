@@ -13,6 +13,7 @@ import io.finmsg.dmn.compiler.fixture.DmnEvidenceReport;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
+import io.finmsg.dmn.compiler.fixture.DmnLoadGenerator;
 import io.finmsg.dmn.compiler.fixture.DmnModelLinter;
 import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
 import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
@@ -179,6 +180,7 @@ public final class DmnDslCli {
 				case "counterfactual" -> runCounterfactual(cleanArgs, json, importPath);
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
+				case "loadgen" -> runLoadGen(cleanArgs, json, importPath);
 				default -> {
 					if (json) {
 						out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_USAGE
@@ -1365,6 +1367,79 @@ public final class DmnDslCli {
 		} else {
 			out.println("Initialized DMN project (" + res.target() + ") in " + res.rootDir() + " ("
 					+ res.createdFiles().size() + " file(s))");
+		}
+		return EXIT_OK;
+	}
+
+	private int runLoadGen(String[] args, boolean json, Path importPath) throws Exception {
+		Path file = null;
+		String target = "jsonl";
+		String distribution = "boundary";
+		long rows = 1000L;
+		long seed = 42L;
+		Path outFile = null;
+		for (int i = 1; i < args.length; i++) {
+			String a = args[i];
+			if (a.equals("--target") && i + 1 < args.length) {
+				target = args[++i];
+			} else if (a.startsWith("--target=")) {
+				target = a.substring("--target=".length());
+			} else if (a.equals("--distribution") && i + 1 < args.length) {
+				distribution = args[++i];
+			} else if (a.startsWith("--distribution=")) {
+				distribution = a.substring("--distribution=".length());
+			} else if (a.equals("--rows") && i + 1 < args.length) {
+				rows = Long.parseLong(args[++i]);
+			} else if (a.startsWith("--rows=")) {
+				rows = Long.parseLong(a.substring("--rows=".length()));
+			} else if (a.equals("--seed") && i + 1 < args.length) {
+				seed = Long.parseLong(args[++i]);
+			} else if (a.startsWith("--seed=")) {
+				seed = Long.parseLong(a.substring("--seed=".length()));
+			} else if (a.equals("--out") && i + 1 < args.length) {
+				outFile = Path.of(args[++i]);
+			} else if (a.startsWith("--out=")) {
+				outFile = Path.of(a.substring("--out=".length()));
+			} else if (file == null && !a.startsWith("-")) {
+				file = Path.of(a).toAbsolutePath().normalize();
+			} else {
+				return usageError("loadgen", json,
+						"Usage: dmnc loadgen <file> --target kafka|spark|flink|kql|grpc|jsonl --out <file> [--rows N] [--seed S] [--distribution boundary|uniform|skewed]");
+			}
+		}
+		if (file == null || outFile == null) {
+			return usageError("loadgen", json,
+					"Usage: dmnc loadgen <file> --target kafka|spark|flink|kql|grpc|jsonl --out <file> [--rows N] [--seed S] [--distribution boundary|uniform|skewed]");
+		}
+		DmnCompilationResult compiled = new DmnCompiler().compile(readSource(file), resolverFor(file, importPath),
+				DmnCompilerOptions.optimized());
+		if (!compiled.isSuccess()) {
+			String nextStep = "dmnc check " + file + " --format json";
+			if (json) {
+				out.println(formatCompilerDiagnosticsJson("loadgen", file, compiled.diagnostics(), nextStep));
+			} else {
+				compiled.diagnostics().forEach(d -> err.println(formatDiagnosticText(d)));
+			}
+			return EXIT_COMPILE_ERROR;
+		}
+		DmnLoadGenerator.LoadGenResult res;
+		try {
+			res = DmnLoadGenerator.generate(compiled.compiledModel().orElseThrow(), target, distribution, rows, seed,
+					outFile);
+		} catch (IllegalArgumentException ex) {
+			return usageError("loadgen", json, ex.getMessage());
+		}
+		if (json) {
+			out.println("{\"command\":\"loadgen\",\"ok\":true,\"exitCode\":0,\"target\":" + jsonStr(res.target())
+					+ ",\"distribution\":" + jsonStr(res.distribution()) + ",\"rows\":" + res.rows() + ",\"bytes\":"
+					+ res.bytes() + ",\"seed\":" + res.seed() + ",\"output\":" + jsonStr(res.outputPath().toString())
+					+ ",\"elapsedMs\":" + res.elapsedMs() + ",\"rowsPerSec\":" + res.rowsPerSec()
+					+ ",\"sampleCommand\":" + jsonStr(res.sampleCommand()) + "}");
+		} else {
+			out.println("Generated " + res.rows() + " " + res.target() + " load records (" + res.distribution()
+					+ ", seed=" + res.seed() + ") -> " + res.outputPath() + " (" + res.bytes() + " bytes, "
+					+ res.rowsPerSec() + " rows/s)");
+			out.println("Run with: " + res.sampleCommand());
 		}
 		return EXIT_OK;
 	}
