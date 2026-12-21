@@ -31,7 +31,7 @@ public final class DmnOrToolsVerifier {
 
 	private static volatile boolean nativeLoaded = false;
 
-	private static void ensureNativeLoaded() {
+	static void ensureNativeLoaded() {
 		if (!nativeLoaded) {
 			synchronized (DmnOrToolsVerifier.class) {
 				if (!nativeLoaded) {

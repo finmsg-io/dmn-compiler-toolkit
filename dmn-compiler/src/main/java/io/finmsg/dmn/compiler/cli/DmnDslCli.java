@@ -1502,6 +1502,7 @@ public final class DmnDslCli {
 		String inputSpec = null;
 		Set<String> immutable = new LinkedHashSet<>();
 		int budget = DmnCounterfactualSearcher.DEFAULT_BUDGET;
+		String solver = "heuristic";
 		for (int i = 1; i < args.length; i++) {
 			String a = args[i];
 			if (a.equals("--decision") && i + 1 < args.length) {
@@ -1530,16 +1531,20 @@ public final class DmnDslCli {
 				}
 			} else if (a.equals("--budget") && i + 1 < args.length) {
 				budget = Integer.parseInt(args[++i]);
+			} else if (a.equals("--solver") && i + 1 < args.length) {
+				solver = args[++i];
+			} else if (a.startsWith("--solver=")) {
+				solver = a.substring("--solver=".length());
 			} else if (file == null && !a.startsWith("-")) {
 				file = Path.of(a).toAbsolutePath().normalize();
 			} else {
 				return usageError("counterfactual", json,
-						"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>]");
+						"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>] [--solver heuristic|cp-sat]");
 			}
 		}
 		if (file == null || decision == null || targetJson == null) {
 			return usageError("counterfactual", json,
-					"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>]");
+					"Usage: dmnc counterfactual <file> --decision <name> --target <json-value> --input <json|@file> [--immutable <f1,f2>] [--budget <n>] [--solver heuristic|cp-sat]");
 		}
 		String rawIn = "{}";
 		if (inputSpec != null) {
@@ -1555,17 +1560,17 @@ public final class DmnDslCli {
 		Object desired = DmnValueCodec.decode(SimpleJsonParser.parse(targetJson), "$.target");
 
 		DmnCounterfactualSearcher.CounterfactualResult res = DmnCounterfactualSearcher.search(readSource(file),
-				resolverFor(file, importPath), baseInputs, decision, desired, immutable, budget);
+				resolverFor(file, importPath), baseInputs, decision, desired, immutable, budget, solver);
 		boolean ok = res.status() == DmnCounterfactualSearcher.Status.COUNTERFACTUAL_FOUND
 				|| res.status() == DmnCounterfactualSearcher.Status.ALREADY_SATISFIED;
 		int code = ok ? EXIT_OK : EXIT_FAILURE;
 		if (json) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"command\":\"counterfactual\",\"ok\":").append(ok).append(",\"exitCode\":").append(code)
-					.append(",\"status\":").append(jsonStr(res.status().name())).append(",\"decision\":")
-					.append(jsonStr(res.targetDecision())).append(",\"evaluatedCandidates\":")
-					.append(res.evaluatedCandidates()).append(",\"explanation\":").append(jsonStr(res.explanation()))
-					.append(",\"changedFields\":[");
+					.append(",\"solver\":").append(jsonStr(solver)).append(",\"status\":")
+					.append(jsonStr(res.status().name())).append(",\"decision\":").append(jsonStr(res.targetDecision()))
+					.append(",\"evaluatedCandidates\":").append(res.evaluatedCandidates()).append(",\"explanation\":")
+					.append(jsonStr(res.explanation())).append(",\"changedFields\":[");
 			for (int i = 0; i < res.changedFields().size(); i++) {
 				if (i > 0) {
 					sb.append(',');
