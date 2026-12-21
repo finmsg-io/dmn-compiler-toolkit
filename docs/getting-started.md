@@ -56,7 +56,7 @@ The `dmn-compiler` module provides a high-level facade for loading and compiling
 import io.finmsg.dmn.compiler.*;
 import io.finmsg.dmn.runtime.DmnInterpreter;
 import io.finmsg.dmn.generator.java.DmnJavaGenerator;
-import java.path.Path;
+import java.nio.file.Path;
 import java.util.Map;
 
 // Configure compiler and model resolver
@@ -108,19 +108,30 @@ Definitions parsedModel = new DmnFeelParser().parse(semanticModel);
 It throws `DmnFeelParseException` after collecting all syntax errors.
 
 <a id="contents-section-5"></a>
-## Run documentation locally
+## Scaffold a new target project with `dmnc init`
+
+Bootstrap a ready-to-run starter project for any target backend (`dmnir`, `kafka`, `spark`, `flink`, `kql`, `rust`, `wasm`):
+
+```bash
+dmnc init my-fraud-policy --name FraudPolicy --target kql
+dmnc check my-fraud-policy/model/policy-v1.decision --strict
+dmnc test my-fraud-policy/model/policy-v1.decision
+```
+
+## Run documentation locally & export PDF
 
 ```bash
 npm --prefix docs-site ci
 npm --prefix docs-site run dev
 ```
 
-Open `http://localhost:4321/dmn-compiler-toolkit/`.
+Open `http://localhost:4321/dmn-compiler-toolkit/`. Use the top-bar **Print PDF** button on any page or open `/dmn-compiler-toolkit/print-all/` to print/save the complete documentation handbook as a PDF.
 
-To verify documentation links and build the static Astro Starlight site:
+To verify documentation links, repo hygiene, and build the static Astro Starlight site:
 
 ```bash
 python tools/verify_documentation.py
+python tools/verify_repo_hygiene.py
 npm --prefix docs-site run build
 ```
 

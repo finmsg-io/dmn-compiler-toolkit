@@ -34,7 +34,8 @@ flowchart TD
     Lowerer --> Optimizer["Static Optimizer Pass"]
     Optimizer --> DMNIR["Portable DMNIR v1.0 (.dmnir)"]
     Optimizer --> Interp["Java Interpreter (dmn-runtime)"]
-    Optimizer --> JavaGen["Java / Spark SQL / Flink SQL / Kafka Streams / gRPC"]
+    Optimizer --> JavaGen["Java / Spark SQL / Flink SQL / Microsoft KQL / Kafka Streams / gRPC"]
+    Optimizer --> OrTools["Optional Formal Verifier (OR-Tools CP-SAT)"]
     DMNIR --> RustGen["Standalone Rust & WebAssembly (wasm32)"]
     DMNIR --> DmnExport["DMN 1.3/1.5/1.6 XML Export"]
 ```
@@ -45,9 +46,10 @@ flowchart TD
 
 We aim to keep claims grounded in reproducible test evidence rather than marketing estimates. For exact scope boundaries and maturity levels, see [Capability Maturity](capabilities.md), [Modules](modules.md), and [TCK Conformance](tck-conformance.md).
 
-- **Official OMG DMN TCK Conformance (`3,439 / 3,439`):** Verified on pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` across all **9 execution backends** (`30,951 / 30,951` outcomes): Java interpreter, direct generated Java, portable DMNIR Java, standalone Rust (`evaluate(&BTreeMap)`), Spark SQL (`0` fallback), Flink SQL (`0` fallback), Apache Kafka Streams `4.x`, generic gRPC, and typed gRPC.
+- **Official OMG DMN TCK Conformance (`3,439 / 3,439`):** Verified on pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` across all **10 execution backends** (`34,390 / 34,390` outcomes): Java interpreter, direct generated Java, portable DMNIR Java, standalone Rust (`evaluate(&BTreeMap)`), Spark SQL (`0` fallback), Flink SQL (`0` fallback), Microsoft KQL (`0` fallback), Apache Kafka Streams `4.x`, generic gRPC, and typed gRPC.
+- **Formal Verification & Optimization (Optional `dmn-verifier-ortools`):** Exact Google OR-Tools CP-SAT completeness/overlap/dead-rule proofs with concrete counterexamples, L0+L1 optimal multi-decision counterfactuals (`dmnc counterfactual --solver cp-sat`), 100%-coverage DRG witness synthesis, and dynamic fraud threshold calibration — with zero impact on `dmn-runtime`.
 - **Portable Intermediate Representation (`DMNIR v1.0`):** Stable Protobuf wire format with canonical-wire SHA-256 parity between Java and Rust, plus lossless DMN 1.3 / 1.5 / 1.6 XML export.
 - **Measured Performance:** Verified JMH and native benchmark suites across Small, Medium, and OMG Ch. 11 Loan Origination tiers — see [Performance & Benchmarks](guides/performance-and-benchmarks.md) for host details, methodology, and scope limits.
-- **Authoring & Integration Tooling:** Human-friendly `.decision` DSL with inline tests and scenario synthesis, `dmnc` CLI (JVM and GraalVM native), `dmn-lsp` VS Code extension, and a workspace-sandboxed MCP server with an interactive DMN Workbench.
+- **Authoring, Preview & AI Tooling:** Human-friendly `.decision` DSL with inline tests and scenario synthesis, `dmnc` CLI (JVM and GraalVM native, including `dmnc init --target kafka|spark|flink|kql|rust|wasm`), `dmn-lsp` VS Code extension with live KQL / Spark SQL / Flink SQL preview and `✓ Prove Table Health` CodeLens, and a workspace-sandboxed 15-tool MCP server with an interactive DMN Workbench.
 
 For normative design details, see the [Architecture Specification](architecture/architecture-spec.md), [Toolkit Assets & Evidence](architecture/toolkit-assets-and-differentiators.md), [ADR Index](architecture/adr/generall-adr.md), [Glossary](glossary.md), and [Roadmap](roadmap.md).

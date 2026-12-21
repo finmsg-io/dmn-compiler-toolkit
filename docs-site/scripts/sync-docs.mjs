@@ -383,6 +383,8 @@ function main() {
         `  <LinkCard title="Performance Benchmark Results" description="Verified cross-provider JMH, standalone Rust (68.99M–263.2M ops/s), Arrow FFI, Spark SQL, Flink SQL, and Kafka Streams benchmarks." href="${BASE_PATH}/guides/performance-and-benchmarks/" />`,
         `  <LinkCard title="WebAssembly Playground" description="Execute zero-dependency .wasm DMN models live in your browser with interactive inputs, benchmarks, and artifact downloads." href="${BASE_PATH}/playground/" />`,
         `  <LinkCard title="Compatibility Matrix" description="Exact backend capabilities, execution semantics, and parity boundaries across JVM, Rust, WASM, Spark, Flink, Microsoft KQL, Kafka Streams, and gRPC." href="${BASE_PATH}/architecture/backend-parity-matrix/" />`,
+        `  <LinkCard title="Formal Verification (OR-Tools CP-SAT)" description="Exact decision-table completeness/overlap/dead-rule proofs, L0+L1 optimal counterfactuals, 100%-coverage DRG witnesses, and dynamic fraud threshold calibration." href="${BASE_PATH}/guides/ortools-formal-verification-guide/" />`,
+        `  <LinkCard title="Complete Printable Documentation (PDF)" description="Print or export the entire DMN Compiler Toolkit documentation handbook (7 sections, 100+ chapters) with cover page, TOC, and section filters." href="${BASE_PATH}/print-all/" />`,
         '</CardGrid>',
         '',
         '## Choose Your Path',

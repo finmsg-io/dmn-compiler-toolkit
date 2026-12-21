@@ -244,3 +244,33 @@ var res = optimizer.calibrate(
 
 // res.calibratedDsl() is a ready-to-compile .decision model verified on DmnRuntime
 ```
+
+---
+
+## 5. Dynamic Invocation via Antigravity & MCP
+
+Both formal table-health proofs and dynamic fraud-threshold calibration are exposed as zero-coupling `ServiceLoader` MCP tools on `dmn-lsp --mcp`:
+
+- **`dmn_prove_table_health`**: pass `path` (or inline `source`) and optional `decision` to get formal CP-SAT completeness/overlap/dead-rule proofs plus ready-to-insert `.decision` witness tests.
+- **`dmn_calibrate_thresholds`**: pass labeled transaction `samples` (`[{amount, velocity24h, riskScore, actualFraud}]`), optional `baseline`, and `maxAllowedFalseNegatives` to compute globally optimal fraud thresholds and a compiled, `DmnRuntime`-verified `.decision` policy dynamically from chat.
+
+To enable OR-Tools on your Antigravity MCP server, launch `DmnLspServerMain` with `dmn-verifier-ortools` and `ortools-java` on `-cp`:
+
+```json
+{
+  "mcpServers": {
+    "dmn": {
+      "command": "java",
+      "args": [
+        "-cp",
+        "dmn-lsp-1.7.0-server.jar:dmn-verifier-ortools-1.7.0.jar:ortools-java-9.14.6206.jar",
+        "io.finmsg.dmn.lsp.DmnLspServerMain",
+        "--mcp",
+        "--workspace",
+        "/path/to/your/workspace"
+      ]
+    }
+  }
+}
+```
+
