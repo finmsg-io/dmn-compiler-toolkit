@@ -284,13 +284,12 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Architects & Reference',
+          label: 'Architecture',
           items: [
             { label: 'Enterprise Architect Guide', slug: 'guides/architect-guide' },
             { label: 'Architecture Overview', slug: 'architecture' },
             { label: 'Architecture Specification', slug: 'architecture/architecture-spec' },
             { label: 'Toolkit Assets & Evidence', slug: 'architecture/toolkit-assets-and-differentiators' },
-            { label: 'Glossary', slug: 'glossary' },
             {
               label: 'Architecture Decisions (ADRs)',
               collapsed: true,
@@ -300,6 +299,36 @@ export default defineConfig({
               label: 'Architecture Chapters',
               collapsed: true,
               autogenerate: { directory: 'architecture/chapters' },
+            },
+          ],
+        },
+        {
+          label: 'References',
+          items: [
+            { label: 'Glossary', slug: 'glossary' },
+            {
+              label: 'OMG DMN Official Specification',
+              link: 'https://www.omg.org/dmn/',
+              attrs: { target: '_blank', rel: 'noopener noreferrer' },
+            },
+            {
+              label: 'OMG DMN TCK Official Site & Results',
+              link: 'https://dmn-tck.github.io/tck/',
+              attrs: { target: '_blank', rel: 'noopener noreferrer' },
+            },
+            {
+              label: 'OMG DMN TCK Repository (GitHub)',
+              link: 'https://github.com/dmn-tck/tck',
+              attrs: { target: '_blank', rel: 'noopener noreferrer' },
+            },
+            {
+              label: 'Toolkit TCK Conformance Results (10 Backends)',
+              link: '/dmn-compiler-toolkit/tck-conformance/',
+            },
+            {
+              label: 'Interactive TCK Test Dashboard',
+              link: '/dmn-compiler-toolkit/tck-dashboard.html',
+              attrs: { target: '_blank', rel: 'noopener noreferrer' },
             },
           ],
         },
