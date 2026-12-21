@@ -54,7 +54,6 @@ flowchart TB
     subgraph Internal["Contributor & Governance"]
         I1["dev/ — Delivery method & style"]
         I2["documentation-structure.md — Ownership rules"]
-        I3["todos/ — Module TODO catalogs (repo-only)"]
     end
 ```
 
@@ -71,7 +70,7 @@ sort correctly and existing references remain stable.
 | What is implemented now? | Code, tests, then `index.md`/`modules.md` summaries |
 | What is the delivery sequence? | `development-plan.md` |
 | Which broad capabilities remain? | `roadmap.md` |
-| What remains inside one module? | `todos/<module>.md` |
+| What remains inside one release? | `prompts/details/release-<ver>-work-package.md` |
 | Why was an architectural choice made? | `architecture/adr/adr-NNNN-title.md` |
 | What does a project term mean? | `glossary.md` |
 

@@ -77,7 +77,7 @@ The process is deliberately not “specify the entire product first.” Future m
 | [Architecture specification](../architecture/architecture-spec.md) | Enduring requirements, boundaries, and intended system structure |
 | [ADRs](../architecture/adr/generall-adr.md) | Significant decisions, alternatives, rationale, and consequences |
 | [Roadmap](../roadmap.md) | Milestone sequencing, acceptance criteria, state, and evidence |
-| [Module TODOs](../todos/index.md) | Current module-local gaps, not completion history |
+| [Roadmap](../roadmap.md) | Current planned capabilities and release work packages |
 | Release work package (`prompts/details/release-1.x-work-package.md`) | Active ordered slice ledger, acceptance criteria, and verified commit evidence for the current release |
 | Tests, ratchets and benchmarks | Executable behavioral, coverage, compatibility, and performance evidence |
 | Assessments | Dated snapshots; not active work queues |

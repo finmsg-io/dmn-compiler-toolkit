@@ -36,8 +36,6 @@ The **DMN Compiler Toolkit** demonstrates high single-core and columnar throughp
 | **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`)** | **`406,713 rec/s`** (`2.46 µs/rec`) Binary Protobuf + Compiled Java / **`109,829 rec/s`** (`9.11 µs/rec`) Binary Protobuf + `DmnRuntime` (`1` thread); **`6,401–9,446 rec/s`** end-to-end `TopologyTestDriver` + Lossless JSON + `dmn.outcome/1` envelope & 5 UTF-8 headers | Zero-hop in-process evaluation (`63.5×` faster with binary Protobuf vs. `TopologyTestDriver` + JSON text framing, proving `>98%` of harness latency is mock-broker + JSON ser/de); **3,439 / 3,439 (100.00%)** TCK verified |
 | **Microsoft KQL (`dmn-generator-kql`)** | **`548.5 µs/compile`** (`1,823 compiles/s`) for 32-rule balanced binary range-tree `iff(...)` + 8-way vectorized `in (...)` hash-set lowering; live `100k`-row Kustainer benchmark (`DmnKqlKustainerBenchmarkTest`) in Linux CI | Zero Azure SDK compile dependencies; **3,439 / 3,439 (100.00%)** native TCK lowering (`0` fallback) for ADX, Microsoft Fabric Eventhouse, and Microsoft Sentinel |
 
-> **Downloadable Executive PDF Report:** [dmn-compiler-toolkit-performance-executive-report.pdf](../reports/dmn-compiler-toolkit-performance-executive-report.pdf)
-
 ---
 
 ## 1. Why Generated Java (`dmn-generator-java`) Is a Major JVM Asset
