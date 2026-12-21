@@ -4,9 +4,18 @@
       "type": "io.finmsg.dmn.compiler.cli.DmnDslCli",
       "allDeclaredConstructors": true,
       "allDeclaredMethods": true
+    },
+    {
+      "type": "io.finmsg.dmn.compiler.fixture.DmnProjectScaffolder",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
     }
   ],
-  "resources": [],
+  "resources": [
+    {
+      "glob": "META-INF/services/io.finmsg.dmn.*"
+    }
+  ],
   "bundles": [],
   "jni": []
 }

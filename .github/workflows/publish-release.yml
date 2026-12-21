@@ -133,8 +133,114 @@ jobs:
           git diff --check
           git diff --exit-code
 
-  publish-release:
+  build-native-cli:
     needs: verify-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            binary: dmnc
+            archive: dmnc-linux-x86_64.tar.gz
+          - os: macos-latest
+            target: macos-arm64
+            binary: dmnc
+            archive: dmnc-macos-arm64.tar.gz
+          - os: windows-latest
+            target: windows-x86_64
+            binary: dmnc.exe
+            archive: dmnc-windows-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout verified release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up GraalVM CE JDK 25 (native-image)
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: "graalvm-community"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: "maven"
+
+      - name: Build shaded dmn-compiler CLI JAR
+        run: mvn --batch-mode -T 1C -pl dmn-compiler -am -DskipTests package
+
+      - name: Collect reachability metadata via native-image-agent
+        shell: bash
+        run: |
+          CLI_JAR=$(ls dmn-compiler/target/dmn-compiler-*-cli.jar | head -n 1)
+          AGENT_DIR="dmn-compiler/target/native-agent-config"
+          TMP_OUT="dmn-compiler/target/native-agent-tmp"
+          mkdir -p "$AGENT_DIR" "$TMP_OUT/xml"
+          EX="examples/data-quality-adoption/payment-quality-check.decision"
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" check "$EX" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" format "$EX" > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" test "$EX" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" synthesize "examples/pattern-catalog/tiered-fee-schedule.decision" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" compile "$EX" --out "$TMP_OUT/out.dmnir" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" export "$EX" --out "$TMP_OUT/xml" --dmn-version 1.6 --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" init "$TMP_OUT/scaffold" --name ReleaseApp --target kql --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" lint "$TMP_OUT/scaffold/model/policy-v1.decision" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" diff "$TMP_OUT/scaffold/model/policy-v1.decision" "$TMP_OUT/scaffold/model/policy-v2.decision" --dataset "$TMP_OUT/scaffold/fixtures/cases.fixture.json" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" counterfactual "$TMP_OUT/scaffold/model/policy-v1.decision" --decision ApprovalAction --target '"AUTO_APPROVE"' --input '{"Amount":15000,"CustomerTier":"STANDARD"}' --immutable CustomerTier --format json > /dev/null
+
+      - name: Compile standalone native dmnc executable
+        shell: bash
+        run: |
+          CLI_JAR=$(ls dmn-compiler/target/dmn-compiler-*-cli.jar | head -n 1)
+          AGENT_DIR="dmn-compiler/target/native-agent-config"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            NATIVE_IMAGE="native-image.cmd"
+          else
+            NATIVE_IMAGE="native-image"
+          fi
+          "$NATIVE_IMAGE" \
+            --no-fallback \
+            -march=compatibility \
+            -O2 \
+            --initialize-at-build-time=org.slf4j \
+            -H:+ReportExceptionStackTraces \
+            -H:ConfigurationFileDirectories="$AGENT_DIR" \
+            -jar "$CLI_JAR" \
+            -o "dmn-compiler/target/dmnc"
+
+      - name: Verify 11-command zero-JDK parity and package archive with SHA-256
+        shell: bash
+        run: |
+          if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi
+          "$PY" tools/verify_dmnc_parity.py \
+            --dmnc "dmn-compiler/target/${{ matrix.binary }}" \
+            --zero-jdk \
+            --report "dmn-compiler/target/dmnc-parity-${{ matrix.target }}.json" \
+            --checksums "dmn-compiler/target/dmnc-${{ matrix.target }}.checksums.txt"
+          mkdir -p dist-native
+          cp "dmn-compiler/target/${{ matrix.binary }}" dist-native/
+          cp "dmn-compiler/target/dmnc-${{ matrix.target }}.checksums.txt" dist-native/
+          if [[ "${{ matrix.archive }}" == *.zip ]]; then
+            7z a "dist-native/${{ matrix.archive }}" "dist-native/${{ matrix.binary }}" "dist-native/dmnc-${{ matrix.target }}.checksums.txt"
+          else
+            tar -czf "dist-native/${{ matrix.archive }}" -C dist-native "${{ matrix.binary }}" "dmnc-${{ matrix.target }}.checksums.txt"
+          fi
+
+      - name: Upload 3-OS native dmnc release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dmnc-${{ matrix.target }}
+          path: |
+            dist-native/${{ matrix.archive }}
+            dist-native/dmnc-${{ matrix.target }}.checksums.txt
+          if-no-files-found: error
+
+  publish-release:
+    needs: [verify-release, build-native-cli]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -243,6 +349,13 @@ jobs:
         shell: bash
         run: bash scripts/install-vscode-plugin.sh --skip-maven-build --skip-install
 
+      - name: Download 3-OS native dmnc release artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: release-dmnc-*
+          path: native-release-assets
+          merge-multiple: true
+
       - name: Create or update GitHub Release
         shell: bash
         env:
@@ -256,7 +369,10 @@ jobs:
           for candidate in \
             "dmn-compiler/target/dmn-compiler-${VERSION}-cli.jar" \
             "dmn-lsp/target/dmn-lsp-${VERSION}-server.jar" \
-            "editors/vscode/dmn-decision-dsl-${VERSION}.vsix"; do
+            "editors/vscode/dmn-decision-dsl-${VERSION}.vsix" \
+            native-release-assets/dmnc-*.tar.gz \
+            native-release-assets/dmnc-*.zip \
+            native-release-assets/dmnc-*.checksums.txt; do
             if [ -f "$candidate" ]; then
               ASSETS+=("$candidate")
             fi
