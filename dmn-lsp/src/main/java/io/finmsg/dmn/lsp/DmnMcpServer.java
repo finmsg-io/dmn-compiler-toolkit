@@ -72,6 +72,7 @@ public final class DmnMcpServer {
 	public static final String TOOL_WORKBENCH = "dmn_workbench";
 	public static final String TOOL_PROVE_TABLE_HEALTH = "dmn_prove_table_health";
 	public static final String TOOL_CALIBRATE_THRESHOLDS = "dmn_calibrate_thresholds";
+	public static final String TOOL_PREVIEW_TARGET = "dmn_preview_target";
 
 	public static final String WORKBENCH_UI_URI = "ui://dmn/workbench.html";
 	public static final String MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -178,6 +179,7 @@ public final class DmnMcpServer {
 				case TOOL_WORKBENCH -> runWorkbench(args);
 				case TOOL_PROVE_TABLE_HEALTH -> runProveTableHealth(args);
 				case TOOL_CALIBRATE_THRESHOLDS -> runCalibrateThresholds(args);
+				case TOOL_PREVIEW_TARGET -> runPreviewTarget(args);
 				default -> {
 					sendError(id, -32602, "Unknown MCP tool: " + toolName);
 					yield null;
@@ -918,6 +920,18 @@ public final class DmnMcpServer {
 				"No threshold calibrator provider on classpath. Add io.finmsg.dmn:dmn-verifier-ortools to enable dynamic CP-SAT calibration.");
 	}
 
+	private Map<String, Object> runPreviewTarget(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		String target = stringArg(args, "target");
+		String mode = stringArg(args, "mode");
+		String inputTable = stringArg(args, "inputTable");
+		DmnCompilationResult comp = compiler.compile(input.source(), input.resolver(), DmnCompilerOptions.optimized());
+		if (!comp.isSuccess()) {
+			return Map.of("ok", false, "error", "Model failed to compile: " + comp.diagnostics());
+		}
+		return DmnTargetPreviewHelper.preview(comp.compiledModel().orElseThrow(), target, mode, inputTable);
+	}
+
 	private void handleResourcesRead(Object id, Map<String, Object> params) throws IOException {
 		String uri = params == null ? null : stringArg(params, "uri");
 		if (WORKBENCH_UI_URI.equals(uri)) {
@@ -1116,6 +1130,14 @@ public final class DmnMcpServer {
 								"falseNegativeWeight",
 								prop("integer", "Objective weight per false negative (default 5)"),
 								"maxAllowedFalseNegatives", prop("integer", "Hard cap on missed frauds (default 0)")),
+						true, true),
+				toolSchema(TOOL_PREVIEW_TARGET,
+						"Compile and preview live Microsoft KQL, Apache Spark SQL, or Apache Flink SQL output + target preflight compatibility for a .decision or .dmn model.",
+						Map.of("path", prop("string", "Workspace-relative path to a .decision or .dmn model"), "source",
+								prop("string", "Optional inline .decision or .dmn source text"), "target",
+								prop("string", "Target backend: kql (default), sparksql, or flinksql"), "mode",
+								prop("string", "Optional target mode (KQL: tabular|function; Flink: cte|compact|ddl)"),
+								"inputTable", prop("string", "Optional input table/stream name")),
 						true, true),
 				workbenchToolSchema());
 	}

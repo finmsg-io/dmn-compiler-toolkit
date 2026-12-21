@@ -51,6 +51,7 @@ function showTab(name) {
     ["tabCheck", "panelCheck", "check"],
     ["tabDiff", "panelDiff", "diff"],
     ["tabConvert", "panelConvert", "convert"],
+    ["tabPreview", "panelPreview", "preview"],
   ]) {
     $(tabId).classList.toggle("active", key === name);
     $(panelId).hidden = key !== name;
@@ -782,6 +783,10 @@ $("tabEval").addEventListener("click", () => showTab("eval"));
 $("tabCheck").addEventListener("click", () => showTab("check"));
 $("tabDiff").addEventListener("click", () => showTab("diff"));
 $("tabConvert").addEventListener("click", () => showTab("convert"));
+$("tabPreview").addEventListener("click", () => {
+  showTab("preview");
+  runPreviewTarget();
+});
 
 $("btnToggleCode").addEventListener("click", () => {
   const wrap = $("decisionCodeWrap");
@@ -854,6 +859,47 @@ $("btnSaveConverted").addEventListener("click", () => runConvert(true));
 $("btnCompileIr").addEventListener("click", runCompileIr);
 $("btnExportXml").addEventListener("click", runExportXml);
 $("btnCopyConvert").addEventListener("click", () => copyText($("convertOut").textContent, $("btnCopyConvert")));
+$("btnRunPreview").addEventListener("click", runPreviewTarget);
+$("previewTarget").addEventListener("change", runPreviewTarget);
+$("previewMode").addEventListener("change", runPreviewTarget);
+$("btnCopyPreview").addEventListener("click", () => copyText($("previewOut").textContent, $("btnCopyPreview")));
+
+async function runPreviewTarget() {
+  if (!currentPath) return;
+  const target = $("previewTarget").value || "kql";
+  const mode = $("previewMode").value || "tabular";
+  setStatus(`Previewing ${target}...`);
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_preview_target",
+      arguments: { path: currentPath, target, mode },
+    });
+    const data = parseToolPayload(res);
+    const pill = $("previewPreflightPill");
+    if (data?.preflight) {
+      const compatible = Boolean(data.preflight.compatible);
+      pill.textContent = compatible
+        ? `Preflight OK (${target})`
+        : `Preflight: ${data.preflight.warningCount ?? 0} warning(s)`;
+      pill.className = `pill ${compatible ? "ok" : "warn"}`;
+    } else {
+      pill.textContent = "Preflight N/A";
+      pill.className = "pill";
+    }
+    if (data?.ok && data?.code) {
+      $("previewMeta").textContent = `${target.toUpperCase()} (${data.bytes ?? data.code.length} bytes, ${data.extension || ""})`;
+      $("previewOut").textContent = data.code;
+      setStatus(`Previewed ${target}`, "ok");
+    } else {
+      $("previewMeta").textContent = data?.cliCommand ? `CLI fallback: ${data.cliCommand}` : "Target preview unavailable";
+      $("previewOut").textContent = data?.error || JSON.stringify(data, null, 2);
+      setStatus("Preview info", "warn");
+    }
+  } catch (err) {
+    $("previewOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("Preview error", "err");
+  }
+}
 
 $("btnAttach").addEventListener("click", async () => {
   const payload = {

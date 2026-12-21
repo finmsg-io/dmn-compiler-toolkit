@@ -1327,31 +1327,44 @@ public final class DmnDslCli {
 	private int runInit(String[] args, boolean json) throws Exception {
 		Path targetDir = null;
 		String name = "DecisionPolicy";
+		String target = "dmnir";
 		for (int i = 1; i < args.length; i++) {
 			String a = args[i];
 			if (a.equals("--name") && i + 1 < args.length) {
 				name = args[++i];
 			} else if (a.startsWith("--name=")) {
 				name = a.substring("--name=".length());
+			} else if (a.equals("--target") && i + 1 < args.length) {
+				target = args[++i];
+			} else if (a.startsWith("--target=")) {
+				target = a.substring("--target=".length());
 			} else if (targetDir == null && !a.startsWith("-")) {
 				targetDir = Path.of(a);
 			} else {
-				return usageError("init", json, "Usage: dmnc init <dir> [--name <project>]");
+				return usageError("init", json,
+						"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|rust|wasm]");
 			}
 		}
 		if (targetDir == null) {
-			return usageError("init", json, "Usage: dmnc init <dir> [--name <project>]");
+			return usageError("init", json,
+					"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|rust|wasm]");
 		}
-		DmnProjectScaffolder.InitResult res = DmnProjectScaffolder.init(targetDir, name);
+		DmnProjectScaffolder.InitResult res;
+		try {
+			res = DmnProjectScaffolder.init(targetDir, name, target);
+		} catch (IllegalArgumentException ex) {
+			return usageError("init", json, ex.getMessage());
+		}
 		if (json) {
 			StringBuilder sb = new StringBuilder();
-			sb.append("{\"command\":\"init\",\"ok\":true,\"exitCode\":0,\"rootDir\":")
-					.append(jsonStr(res.rootDir().toString())).append(",\"createdFiles\":");
+			sb.append("{\"command\":\"init\",\"ok\":true,\"exitCode\":0,\"target\":").append(jsonStr(res.target()))
+					.append(",\"rootDir\":").append(jsonStr(res.rootDir().toString())).append(",\"createdFiles\":");
 			appendJsonValue(sb, res.createdFiles());
 			sb.append('}');
 			out.println(sb);
 		} else {
-			out.println("Initialized DMN project in " + res.rootDir() + " (" + res.createdFiles().size() + " file(s))");
+			out.println("Initialized DMN project (" + res.target() + ") in " + res.rootDir() + " ("
+					+ res.createdFiles().size() + " file(s))");
 		}
 		return EXIT_OK;
 	}

@@ -1675,6 +1675,23 @@ public final class DmnLspWorkspace {
 		return out;
 	}
 
+	public Map<String, Object> previewTarget(String uri, String target, String mode, String inputTable,
+			BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		return DmnTargetPreviewHelper.preview(compiled.compiledModel().orElseThrow(), target, mode, inputTable);
+	}
+
 	private DmnModelResolver resolverFor(String uri) {
 		Map<DmnSourceId, DmnSource> overlays = new LinkedHashMap<>();
 		for (DocumentState state : documents.values()) {

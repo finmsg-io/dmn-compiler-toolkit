@@ -126,6 +126,7 @@ public final class DmnLspServer {
 			case "dmn/counterfactual" -> handleCounterfactual(id, params);
 			case "dmn/traceReplay" -> handleTraceReplay(id, params);
 			case "dmn/proveTableHealth" -> handleProveTableHealth(id, params);
+			case "dmn/previewTarget" -> handlePreviewTarget(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -601,6 +602,18 @@ public final class DmnLspServer {
 		}
 		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
 		sendResult(id, workspace.traceReplay(uri, inputs, () -> isCancelled(id)));
+	}
+
+	private void handlePreviewTarget(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String target = params != null && params.get("target") instanceof String s ? s : "kql";
+		String mode = params != null && params.get("mode") instanceof String s ? s : null;
+		String inputTable = params != null && params.get("inputTable") instanceof String s ? s : null;
+		sendResult(id, workspace.previewTarget(uri, target, mode, inputTable, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")

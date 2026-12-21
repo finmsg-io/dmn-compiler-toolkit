@@ -13,7 +13,13 @@ import java.util.*;
  */
 public final class DmnProjectScaffolder {
 
-	public record InitResult(Path rootDir, List<String> createdFiles) {
+	public static final Set<String> SUPPORTED_INIT_TARGETS = Set.of("dmnir", "kafka", "spark", "flink", "kql", "rust",
+			"wasm");
+
+	public record InitResult(Path rootDir, String target, List<String> createdFiles) {
+		public InitResult(Path rootDir, List<String> createdFiles) {
+			this(rootDir, "dmnir", createdFiles);
+		}
 	}
 
 	public record DoctorCheck(String name, boolean ok, String detail) {
@@ -26,7 +32,30 @@ public final class DmnProjectScaffolder {
 	}
 
 	public static InitResult init(Path targetDir, String projectName) throws IOException {
+		return init(targetDir, projectName, "dmnir");
+	}
+
+	public static String normalizeInitTarget(String rawTarget) {
+		if (rawTarget == null || rawTarget.isBlank()) {
+			return "dmnir";
+		}
+		String lower = rawTarget.trim().toLowerCase(Locale.ROOT);
+		return switch (lower) {
+			case "sparksql", "spark-sql" -> "spark";
+			case "flinksql", "flink-sql" -> "flink";
+			case "kafka-streams", "kafkastreams" -> "kafka";
+			case "wasm32", "webassembly" -> "wasm";
+			default -> lower;
+		};
+	}
+
+	public static InitResult init(Path targetDir, String projectName, String rawTarget) throws IOException {
 		Objects.requireNonNull(targetDir, "targetDir");
+		String target = normalizeInitTarget(rawTarget);
+		if (!SUPPORTED_INIT_TARGETS.contains(target)) {
+			throw new IllegalArgumentException("Unsupported --target '" + rawTarget
+					+ "'. Supported targets: dmnir, kafka, spark, flink, kql, rust, wasm");
+		}
 		String safeName = (projectName == null || projectName.isBlank()) ? "DecisionPolicy" : projectName.trim();
 		Files.createDirectories(targetDir.resolve("model"));
 		Files.createDirectories(targetDir.resolve("fixtures"));
@@ -78,20 +107,56 @@ public final class DmnProjectScaffolder {
 				}
 				""".formatted(safeName);
 
+		String profileTarget = switch (target) {
+			case "spark" -> "sparksql";
+			case "flink" -> "flinksql";
+			case "kafka" -> "java";
+			default -> target;
+		};
+		String profileOut = switch (target) {
+			case "kql" -> "build/policy-v1.kql";
+			case "spark", "flink" -> "build/policy-v1.sql";
+			default -> "build/policy-v1.dmnir";
+		};
+
 		String buildProfile = """
 				{
 				  "schemaVersion": "build-profile/v1",
 				  "toolkitVersion": "%s",
 				  "source": "model/policy-v1.decision",
-				  "target": "dmnir",
-				  "out": "build/policy-v1.dmnir",
+				  "target": "%s",
+				  "out": "%s",
 				  "preflight": true,
 				  "strict": true
 				}
-				""".formatted(DmnDslCli.CLI_VERSION);
+				""".formatted(DmnDslCli.CLI_VERSION, profileTarget, profileOut);
+
+		String targetNextStep = switch (target) {
+			case "kafka" -> """
+					# Kafka Streams 4.x starter topology: kafka/DecisionEnrichmentTopology.java
+					dmnc compile model/policy-v1.decision --out build/policy-v1.dmnir""";
+			case "spark" -> """
+					# Apache Spark SQL pure-CTE starter: spark/run-spark-sql.py
+					dmnc compile model/policy-v1.decision --target sparksql --out build/policy-v1.sql""";
+			case "flink" -> """
+					# Apache Flink SQL pure-CTE starter: flink/run-flink-sql.sql
+					dmnc compile model/policy-v1.decision --target flinksql --out build/policy-v1.sql""";
+			case "kql" -> """
+					# Microsoft KQL (ADX / Fabric / Sentinel) starter: kql/deploy-kql-function.kql
+					dmnc compile model/policy-v1.decision --target kql --mode function --out build/policy-v1.kql""";
+			case "rust" -> """
+					# Standalone zero-crate Rust starter: rust/Cargo.toml + rust/src/main.rs
+					dmnc compile model/policy-v1.decision --out build/policy-v1.dmnir
+					dmn-rust-codegen build/policy-v1.dmnir --out rust/src/decision.rs""";
+			case "wasm" -> """
+					# WebAssembly (wasm32) starter: web/run-wasm.mjs
+					dmnc compile model/policy-v1.decision --out build/policy-v1.dmnir
+					dmn-rust-codegen build/policy-v1.dmnir --target wasm32 --out web/policy.wasm""";
+			default -> "dmnc build --profile dmn-build.json";
+		};
 
 		String readme = """
-				# %s (FinMsg DMN Toolkit %s)
+				# %s (FinMsg DMN Toolkit %s — target: %s)
 
 				```bash
 				dmnc doctor .
@@ -99,8 +164,9 @@ public final class DmnProjectScaffolder {
 				dmnc test model/policy-v1.decision
 				dmnc diff model/policy-v1.decision model/policy-v2.decision --dataset fixtures/cases.fixture.json
 				dmnc build --profile dmn-build.json
+				%s
 				```
-				""".formatted(safeName, DmnDslCli.CLI_VERSION);
+				""".formatted(safeName, DmnDslCli.CLI_VERSION, target, targetNextStep);
 
 		List<String> created = new ArrayList<>();
 		writeIfAbsent(targetDir, "model/policy-v1.decision", v1, created);
@@ -108,7 +174,113 @@ public final class DmnProjectScaffolder {
 		writeIfAbsent(targetDir, "fixtures/cases.fixture.json", fixture, created);
 		writeIfAbsent(targetDir, "dmn-build.json", buildProfile, created);
 		writeIfAbsent(targetDir, "README.md", readme, created);
-		return new InitResult(targetDir.toAbsolutePath().normalize(), List.copyOf(created));
+		scaffoldTargetFiles(targetDir, safeName, target, created);
+		return new InitResult(targetDir.toAbsolutePath().normalize(), target, List.copyOf(created));
+	}
+
+	private static void scaffoldTargetFiles(Path targetDir, String safeName, String target, List<String> created)
+			throws IOException {
+		switch (target) {
+			case "kafka" -> {
+				Files.createDirectories(targetDir.resolve("kafka"));
+				writeIfAbsent(targetDir, "kafka/DecisionEnrichmentTopology.java",
+						"""
+								import io.finmsg.dmn.integration.kafkastreams.DmnKafkaStreams;
+								import org.apache.kafka.streams.StreamsBuilder;
+
+								/**
+								 * Starter Apache Kafka Streams 4.x topology for %s.
+								 * Add io.finmsg.dmn:dmn-integration-kafka-streams:%s to your pom.xml.
+								 */
+								public final class DecisionEnrichmentTopology {
+									public static void wire(StreamsBuilder builder, io.finmsg.dmn.compiler.DmnCompiledModel model) {
+										// Enrich incoming JSON/Protobuf events with zero external broker calls:
+										// DmnKafkaStreams.enrich(builder.stream("input-events"), model).to("decision-outcomes");
+									}
+								}
+								"""
+								.formatted(safeName, DmnDslCli.CLI_VERSION),
+						created);
+			}
+			case "spark" -> {
+				Files.createDirectories(targetDir.resolve("spark"));
+				writeIfAbsent(targetDir, "spark/run-spark-sql.py", """
+						\"\"\"Starter PySpark runner for %s compiled with FinMsg DMN Toolkit %s.\"\"\"
+						from pathlib import Path
+						from pyspark.sql import SparkSession
+
+						spark = SparkSession.builder.appName("%s").getOrCreate()
+						rows = [(5000.0, "STANDARD"), (15000.0, "STANDARD"), (60000.0, "VIP")]
+						spark.createDataFrame(rows, ["Amount", "CustomerTier"]).createOrReplaceTempView("input_table")
+
+						sql_text = Path("build/policy-v1.sql").read_text(encoding="utf-8")
+						spark.sql(sql_text).show(truncate=False)
+						""".formatted(safeName, DmnDslCli.CLI_VERSION, safeName), created);
+			}
+			case "flink" -> {
+				Files.createDirectories(targetDir.resolve("flink"));
+				writeIfAbsent(targetDir, "flink/run-flink-sql.sql", """
+						-- Starter Apache Flink SQL session script for %s (FinMsg DMN Toolkit %s)
+						CREATE TEMPORARY TABLE input_stream (
+						  Amount DECIMAL(18, 2),
+						  CustomerTier STRING
+						) WITH ('connector' = 'datagen', 'number-of-rows' = '10');
+
+						-- Run the compiled pure-CTE query from build/policy-v1.sql against input_stream.
+						""".formatted(safeName, DmnDslCli.CLI_VERSION), created);
+			}
+			case "kql" -> {
+				Files.createDirectories(targetDir.resolve("kql"));
+				writeIfAbsent(targetDir, "kql/deploy-kql-function.kql",
+						"""
+								// Starter Microsoft KQL (ADX / Fabric Eventhouse / Sentinel) script for %s
+								// 1) Compile: dmnc compile model/policy-v1.decision --target kql --mode function --out build/policy-v1.kql
+								// 2) Deploy build/policy-v1.kql via .create-or-alter function, then invoke:
+								datatable(Amount: decimal, CustomerTier: string) [
+								    decimal(5000),  "STANDARD",
+								    decimal(15000), "STANDARD",
+								    decimal(60000), "VIP"
+								]
+								// | invoke %s()
+								"""
+								.formatted(safeName, safeName),
+						created);
+			}
+			case "rust" -> {
+				Files.createDirectories(targetDir.resolve("rust/src"));
+				writeIfAbsent(targetDir, "rust/Cargo.toml", """
+						[package]
+						name = "%s"
+						version = "0.1.0"
+						edition = "2024"
+
+						[dependencies]
+						# Zero runtime crate dependencies required for generated DMN Rust code!
+						""".formatted(safeName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "-")), created);
+				writeIfAbsent(targetDir, "rust/src/main.rs",
+						"""
+								// Generate src/decision.rs via: dmn-rust-codegen build/policy-v1.dmnir --out rust/src/decision.rs
+								fn main() {
+								    println!("DMN Rust starter ready for %s");
+								}
+								"""
+								.formatted(safeName),
+						created);
+			}
+			case "wasm" -> {
+				Files.createDirectories(targetDir.resolve("web"));
+				writeIfAbsent(targetDir, "web/run-wasm.mjs", """
+						// Starter WebAssembly (wasm32) host runner for %s (wasm_abi v1)
+						import fs from 'node:fs/promises';
+
+						const wasmBytes = await fs.readFile(new URL('./policy.wasm', import.meta.url));
+						console.log(`Loaded ${wasmBytes.byteLength} bytes of DMN WASM for %s`);
+						""".formatted(safeName, safeName), created);
+			}
+			default -> {
+				// Default dmnir target uses the standard starter files only.
+			}
+		}
 	}
 
 	public static DoctorReport doctor(Path workspaceDir) {
