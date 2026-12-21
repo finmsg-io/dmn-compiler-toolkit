@@ -62,6 +62,7 @@
         <module>dmn-generator-sparksql</module>
         <module>dmn-generator-flinksql</module>
         <module>dmn-generator-kql</module>
+        <module>dmn-verifier-ortools</module>
         <module>dmn-grpc</module>
         <module>dmn-integration-kafka-streams</module>
         <module>dmn-lsp</module>
@@ -79,6 +80,7 @@
         <kafka.version>4.1.0</kafka.version>
         <avro.version>1.12.1</avro.version>
         <chicory.version>1.7.5</chicory.version>
+        <ortools.version>9.14.6206</ortools.version>
         <testcontainers.version>2.0.3</testcontainers.version>
         <vtdxml.version>2.13.4</vtdxml.version>
         <junit.version>5.13.4</junit.version>
@@ -117,6 +119,12 @@
                 <groupId>com.google.protobuf</groupId>
                 <artifactId>protobuf-java</artifactId>
                 <version>${protobuf.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.google.ortools</groupId>
+                <artifactId>ortools-java</artifactId>
+                <version>${ortools.version}</version>
             </dependency>
 
             <dependency>

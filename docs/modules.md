@@ -18,6 +18,7 @@
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-generator-flinksql](#dmn-generator-flinksql)
 - [dmn-generator-kql](#dmn-generator-kql)
+- [dmn-verifier-ortools](#dmn-verifier-ortools)
 - [dmn-grpc](#contents-section-11)
 - [dmn-integration-kafka-streams](#dmn-integration-kafka-streams)
 - [dmn-lsp](#dmn-lsp)
@@ -208,6 +209,12 @@ Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR
 ## `dmn-generator-kql`
 
 Provides pure Microsoft Kusto Query Language (KQL) code generation directly from Runtime IR (`DmnKqlGenerator`) for Azure Data Explorer (ADX), Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel with zero Azure SDK dependencies (`dmn-runtime-ir` only). Emits tabular enrichment queries (`AllDecisions.kql`) and deployable `.create-or-alter function` DDL (`CreateFunction.kql`) with exact 128-bit `decimal` literals, FEEL three-valued null logic, all decision-table hit policies, and `dmnc compile --target kql` integration via `ServiceLoader`. See [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md).
+
+
+<a id="dmn-verifier-ortools"></a>
+## `dmn-verifier-ortools`
+
+Optional formal verification module powered by Google OR-Tools CP-SAT (`DmnOrToolsVerifier`) with zero dependency impact on `dmn-runtime` or any code generator. Uses exact coordinate-compression domain decomposition over `RuntimeDecisionTable` to mathematically prove completeness (gap freedom), disjointness (`UNIQUE` / `ANY` overlap freedom), and rule reachability (dead/shadowed rule detection), returning concrete counterexample witnesses verifiable against `DmnRuntime`. See [ADR-0030](architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md).
 
 
 <a id="contents-section-11"></a>
