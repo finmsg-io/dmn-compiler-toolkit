@@ -85,6 +85,7 @@ jobs:
           sparse-checkout: |
             examples/wasm-browser-playground
             tools/wasm-browser-e2e
+            dmn-lsp/src/main/resources/io/finmsg/dmn/lsp/workbench.html
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
