@@ -10,9 +10,7 @@ def needs_heavy(paths):
     for path in paths:
         if path in {".github/workflows/ci.yml", "tools/ci_impact.py"}:
             return True
-        if path.startswith(("docs/", "prompts/", "tools/", ".github/")):
-            continue
-        if path in {"mkdocs.yml", "requirements-docs.txt"}:
+        if path.startswith(("docs/", "docs-site/", "prompts/", "tools/", ".github/")):
             continue
         if "/" not in path and path.endswith(".md"):
             continue

@@ -16,7 +16,7 @@ class DocumentationLinksTest(unittest.TestCase):
 
     def check(self, text):
         self.page.write_text(text, encoding="utf-8")
-        return check_links(self.root, [self.page], ["toc", "fenced_code", "attr_list"], {})
+        return check_links(self.root, [self.page])
 
     def test_inline_reference_image_encoded_path_and_fragment(self):
         (self.root / "Other Page.md").write_text("# Some heading\n<a id='explicit'></a>", encoding="utf-8")
@@ -55,18 +55,18 @@ class DocumentationLinksTest(unittest.TestCase):
         self.assertEqual([], self.check("# Here\n[here](#here)\n[guide](guide/#guide)"))
 
     def test_nested_navigation_inventory(self):
-        self.assertEqual(["index.md", "nested.md"], list(navigation_paths(
-            [{"Home": "index.md"}, {"Guides": [{"Nested": "nested.md"}]}])))
+        docs = self.root / "docs"
+        (docs / "guides").mkdir(parents=True)
+        (docs / "index.md").write_text("# Home", encoding="utf-8")
+        (docs / "guides/nested.md").write_text("# Nested", encoding="utf-8")
+        cfg = "sidebar: [\n  { label: 'Home', slug: 'index' },\n  { label: 'Guides', autogenerate: { directory: 'guides' } }\n]"
+        self.assertEqual(["index.md", "guides/nested.md"], navigation_paths(cfg, docs))
 
     def test_historical_body_is_exempt_but_its_navigation_target_must_exist(self):
-        docs = self.root / "docs"
+        docs = self.project(extra_items="{ label: 'History', slug: 'dev/history/snapshot' },")
         (docs / "dev/history").mkdir(parents=True)
-        (docs / "index.md").write_text("# Home", encoding="utf-8")
         historical = docs / "dev/history/snapshot.md"
         historical.write_text("[quoted historical path](file:///C:/old/example.md)", encoding="utf-8")
-        self.page.write_text("# README", encoding="utf-8")
-        (self.root / "mkdocs.yml").write_text(
-            "site_name: Test\nnav:\n  - Home: index.md\n  - History: dev/history/snapshot.md\n", encoding="utf-8")
         errors, count = documentation_link_errors(self.root)
         self.assertEqual([], errors)
         self.assertEqual(2, count)
@@ -78,13 +78,20 @@ class DocumentationLinksTest(unittest.TestCase):
         errors = self.check("# Guide\n\n[bad](file:///C:/old/example.md)")
         self.assertIn("README.md:3:", errors[0])
 
-    def project(self, extra_config=""):
+    def project(self, extra_items=""):
         docs = self.root / "docs"
         docs.mkdir(exist_ok=True)
         (docs / "index.md").write_text("# Home", encoding="utf-8")
         self.page.write_text("# README", encoding="utf-8")
-        (self.root / "mkdocs.yml").write_text(
-            "site_name: Test\nnav:\n  - Home: index.md\n" + extra_config, encoding="utf-8")
+        cfg_dir = self.root / "docs-site"
+        cfg_dir.mkdir(exist_ok=True)
+        (cfg_dir / "astro.config.mjs").write_text(
+            "export default { sidebar: [\n"
+            "  { label: 'Home', slug: 'index' },\n"
+            f"  {extra_items}\n"
+            "] };\n",
+            encoding="utf-8",
+        )
         return docs
 
     def test_new_orphan_fails(self):
@@ -113,12 +120,12 @@ class DocumentationLinksTest(unittest.TestCase):
         self.assertEqual(2, len([e for e in errors if "orphan/unclassified" in e]))
 
     def test_explicit_history_proposals_and_excluded_notes_are_valid(self):
-        docs = self.project("exclude_docs: |\n  notes/**\n")
+        docs = self.project()
         for name in ("dev/history/snapshot.md", "improvements/proposal.md", "notes/private.md"):
             path = docs / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("[historical example](file:///C:/example.md)", encoding="utf-8")
-        self.assertEqual([], documentation_link_errors(self.root)[0])
+        self.assertEqual([], documentation_link_errors(self.root, excluded_prefixes=("notes/",))[0])
 
     def test_historical_link_cannot_hide_current_orphan(self):
         docs = self.project()
@@ -129,21 +136,21 @@ class DocumentationLinksTest(unittest.TestCase):
         self.assertTrue(any("orphan/unclassified" in error for error in errors))
 
     def test_excluded_page_cannot_be_published_through_navigation_or_links(self):
-        docs = self.project("  - Hidden: notes/private.md\nexclude_docs: |\n  notes/**\n")
+        docs = self.project(extra_items="{ label: 'Hidden', slug: 'notes/private' },")
         (docs / "notes").mkdir()
         (docs / "notes/private.md").write_text("# Private", encoding="utf-8")
         (docs / "index.md").write_text("[Hidden](notes/private.md)", encoding="utf-8")
-        errors, _ = documentation_link_errors(self.root)
+        errors, _ = documentation_link_errors(self.root, excluded_prefixes=("notes/",))
         self.assertTrue(any("navigation target" in e and "excluded" in e for e in errors))
         self.assertTrue(any("link to excluded page" in e for e in errors))
 
     def test_navigation_fragments_are_checked(self):
         self.project()
-        config = self.root / "mkdocs.yml"
+        config = self.root / "docs-site/astro.config.mjs"
         text = config.read_text(encoding="utf-8")
-        config.write_text(text.replace("index.md", "index.md#home"), encoding="utf-8")
+        config.write_text(text.replace("'index'", "'index#home'"), encoding="utf-8")
         self.assertEqual([], documentation_link_errors(self.root)[0])
-        config.write_text(text.replace("index.md", "index.md#absent"), encoding="utf-8")
+        config.write_text(text.replace("'index'", "'index#absent'"), encoding="utf-8")
         self.assertTrue(any("navigation fragment" in e for e in documentation_link_errors(self.root)[0]))
 
 

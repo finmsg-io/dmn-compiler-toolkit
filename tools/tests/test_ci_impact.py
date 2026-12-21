@@ -10,7 +10,7 @@ import ci_impact
 
 class CiImpactTest(unittest.TestCase):
     def test_lightweight_changes(self):
-        self.assertFalse(ci_impact.needs_heavy(["README.md", "docs/guide.md", "prompts/actual-task.md", "tools/central_status.py", ".github/workflows/deploy-docs.yml", "requirements-docs.txt", "mkdocs.yml"]))
+        self.assertFalse(ci_impact.needs_heavy(["README.md", "docs/guide.md", "docs-site/astro.config.mjs", "prompts/actual-task.md", "tools/central_status.py", ".github/workflows/deploy-docs.yml"]))
 
     def test_product_and_build_changes_require_full_verification(self):
         for path in [".github/workflows/ci.yml", "tools/ci_impact.py", "pom.xml", "dmn-runtime/pom.xml", "dmn-runtime/src/main/java/Eval.java", "dmn-runtime/src/test/java/EvalTest.java", "dmn-protobuf/src/main/proto/model.proto", ".mvn/maven.config", "unknown/new-file"]:

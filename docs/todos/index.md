@@ -92,6 +92,7 @@ records the cause, retained diagnostics and final typed rerun.
 | `dmn-lsp` | Pure-Java LSP 3.17 server (`dmn-lsp-*-server.jar`) + bounded VS Code extension (`editors/vscode`) | [Module scope](dmn-lsp.md); `R13-05` & `R13-07` delivered |
 | `dmn-generator-java` | AOT Java source generation | [Module scope](dmn-generator-java.md); HARD-03 verified |
 | `dmn-generator-sparksql` | Generator, hybrid bridge and native executable-TCK milestone | [Current scope and extensions](dmn-generator-sparksql.md) |
+| `dmn-generator-flinksql` | Pure Flink SQL CTE and Table API UDF generator | [Module scope](dmn-generator-flinksql.md) |
 | `dmn-grpc` | Contract, adapter generation and integration tests | [Module scope](dmn-grpc.md); deployment responsibility investigation above |
 | `dmn-smoke-test` | Local external-consumer verification | [Published-package verification](dmn-smoke-test.md) (`R13-06` / `P17.4`) |
 
