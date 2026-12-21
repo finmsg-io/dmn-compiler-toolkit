@@ -6,8 +6,8 @@ The DMN Compiler Toolkit provides security patches and updates for the following
 
 | Version | Supported | Notes |
 | --- | --- | --- |
-| 1.2.x | :white_check_mark: | Current active release line |
-| 1.0.x – 1.1.x | :x: | Superseded by 1.2.x; upgrade to the active release line |
+| 1.7.x | :white_check_mark: | Current active release line |
+| 1.0.x – 1.6.x | :x: | Superseded by 1.7.x; upgrade to the active release line |
 | < 1.0.0 / *-SNAPSHOT | :x: | Development builds; not supported for production security patches |
 
 ## Reporting a Vulnerability
@@ -30,5 +30,5 @@ We take the security and integrity of the DMN Compiler Toolkit seriously. If you
 ## Security Model and Trust Boundaries
 
 - **DMN Compilation Boundary**: The compiler is designed for **trusted and controlled model pipelines**. If ingesting untrusted or user-supplied DMN XML / `.decision` DSL / FEEL expressions, host applications should enforce memory limits and execution timeouts. Portable `.dmnir` artifact ingestion uses bounded wire scanning and graph validation (`dmn-ir-codec`).
-- **Runtime Execution**: External Java calls are denied by default across interpreter, generated Java, Spark, and gRPC unless explicitly permitted by host policy. Generated Java classes and the IR interpreter execute without dynamic bytecode injection from model XML.
+- **Runtime Execution**: External Java calls are denied by default across the interpreter, generated Java, Spark SQL, Flink SQL, Kafka Streams, Microsoft KQL, Rust/WebAssembly, and gRPC backends unless explicitly permitted by host policy. Generated Java classes and the IR interpreter execute without reflection or dynamic bytecode injection from model XML.
 - **Supply Chain**: Releases are published with immutable SemVer tags, checksums, and dependency scans (mvn -Psecurity-scan).

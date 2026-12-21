@@ -98,7 +98,6 @@ def main() -> int:
 
     living_pages = [
         ROOT / "README.md",
-        ROOT / "TCK_SPARKSQL_STATUS.md",
         ROOT / "docs" / "index.md",
         ROOT / "docs" / "modules.md",
         ROOT / "docs" / "tck-conformance.md",
