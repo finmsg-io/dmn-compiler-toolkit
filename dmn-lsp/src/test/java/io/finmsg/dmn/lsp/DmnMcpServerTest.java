@@ -98,10 +98,10 @@ class DmnMcpServerTest {
 		Map<String, Object> initRes = (Map<String, Object>) byId.get(1L).get("result");
 		assertEquals(DmnMcpServer.PROTOCOL_VERSION, initRes.get("protocolVersion"));
 
-		// id=2: tools/list has all 12 tools with annotations
+		// id=2: tools/list has all 14 tools with annotations
 		List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<String, Object>) byId.get(2L).get("result"))
 				.get("tools");
-		assertEquals(12, tools.size());
+		assertEquals(14, tools.size());
 		Map<String, Object> firstTool = tools.getFirst();
 		Map<String, Object> annotations = (Map<String, Object>) firstTool.get("annotations");
 		assertNotNull(annotations);

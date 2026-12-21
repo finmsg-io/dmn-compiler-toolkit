@@ -218,3 +218,29 @@ for (var w : report.witnesses()) {
 2. Click **`✓ Prove Table Health`** directly above any `decision ... table { ... }` block (or run **DMN: Prove Table Health (CP-SAT)** from the Command Palette).
 3. Review the proof summary (completeness, gap count, overlap count, dead rules, solve time).
 4. If gaps or overlaps are found, click **"Insert Witness Tests"** to append executable `test "..." { given ... expect ... }` blocks directly to the `.decision` file, then click **`▶ Run Test`** to verify your fix.
+
+---
+
+## 4. Applied Showcase: Fraud Detection Threshold Calibration (`DmnFraudThresholdOptimizer`)
+
+Beyond proving existing tables healthy, OR-Tools CP-SAT can **optimize numeric DMN thresholds directly against labeled historical fraud transactions** to minimize false positives while enforcing a hard regulatory fraud-recall floor.
+
+In `FraudThresholdOptimizationShowcaseTest` (200 labeled transactions: 160 legitimate including corporate payments up to \$8,500, plus 40 fraud rings across amount, velocity, and risk-score patterns), CP-SAT (`DmnFraudThresholdOptimizer.calibrate(...)`) proved global optimality in **847 ms**:
+
+| Policy | Thresholds (`Amount`, `Velocity24h`, `RiskScore`) | False Positives (FPR) | False Negatives (Recall) | Precision | `DmnRuntime` Parity |
+| --- | --- | ---: | ---: | ---: | --- |
+| **Legacy (hand-tuned)** | `>= 3500`, `>= 6`, `>= 55` | **86** (`53.75%`) | `0` (`100.00%`) | `31.75%` | — |
+| **CP-SAT Optimal** | `>= 8458`, `>= 8`, `>= 68` | **0** (`0.00%`) | `0` (`100.00%`) | **`100.00%`** | **`200 / 200`** (`isHealthy() == true`) |
+
+```java
+DmnFraudThresholdOptimizer optimizer = new DmnFraudThresholdOptimizer();
+var res = optimizer.calibrate(
+        corpus,
+        new DmnFraudThresholdOptimizer.Thresholds(3_500, 6, 55),
+        1,   // false-positive weight
+        5,   // false-negative weight
+        2,   // hard cap: at most 2 missed frauds (>= 95% recall)
+        DmnVerifierOptions.defaults());
+
+// res.calibratedDsl() is a ready-to-compile .decision model verified on DmnRuntime
+```

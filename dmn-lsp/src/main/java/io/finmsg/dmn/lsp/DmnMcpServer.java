@@ -7,6 +7,8 @@ import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
+import io.finmsg.dmn.compiler.fixture.DmnTableHealthVerifierProvider;
+import io.finmsg.dmn.compiler.fixture.DmnThresholdCalibratorProvider;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
 import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
@@ -68,6 +70,8 @@ public final class DmnMcpServer {
 	public static final String TOOL_CONVERT_TO_DECISION = "dmn_convert_to_decision";
 	public static final String TOOL_LIST_MODELS = "dmn_list_models";
 	public static final String TOOL_WORKBENCH = "dmn_workbench";
+	public static final String TOOL_PROVE_TABLE_HEALTH = "dmn_prove_table_health";
+	public static final String TOOL_CALIBRATE_THRESHOLDS = "dmn_calibrate_thresholds";
 
 	public static final String WORKBENCH_UI_URI = "ui://dmn/workbench.html";
 	public static final String MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -172,6 +176,8 @@ public final class DmnMcpServer {
 				case TOOL_CONVERT_TO_DECISION -> runConvertToDecision(args);
 				case TOOL_LIST_MODELS -> runListModels();
 				case TOOL_WORKBENCH -> runWorkbench(args);
+				case TOOL_PROVE_TABLE_HEALTH -> runProveTableHealth(args);
+				case TOOL_CALIBRATE_THRESHOLDS -> runCalibrateThresholds(args);
 				default -> {
 					sendError(id, -32602, "Unknown MCP tool: " + toolName);
 					yield null;
@@ -887,6 +893,31 @@ public final class DmnMcpServer {
 		}
 	}
 
+	private Map<String, Object> runProveTableHealth(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		String decision = stringArg(args, "decision");
+		DmnCompilationResult comp = compiler.compile(input.source(), input.resolver(), DmnCompilerOptions.optimized());
+		if (!comp.isSuccess()) {
+			return Map.of("ok", false, "error", "Model failed to compile: " + comp.diagnostics());
+		}
+		DmnCompiledModel compiled = comp.compiledModel().orElseThrow();
+		for (DmnTableHealthVerifierProvider provider : java.util.ServiceLoader
+				.load(DmnTableHealthVerifierProvider.class)) {
+			return provider.proveTableHealth(compiled, decision);
+		}
+		return Map.of("ok", false, "available", false, "error",
+				"No formal table-health verifier provider on classpath. Add io.finmsg.dmn:dmn-verifier-ortools to enable CP-SAT proofs.");
+	}
+
+	private Map<String, Object> runCalibrateThresholds(Map<String, Object> args) {
+		for (DmnThresholdCalibratorProvider provider : java.util.ServiceLoader
+				.load(DmnThresholdCalibratorProvider.class)) {
+			return provider.calibrate(args);
+		}
+		return Map.of("ok", false, "available", false, "error",
+				"No threshold calibrator provider on classpath. Add io.finmsg.dmn:dmn-verifier-ortools to enable dynamic CP-SAT calibration.");
+	}
+
 	private void handleResourcesRead(Object id, Map<String, Object> params) throws IOException {
 		String uri = params == null ? null : stringArg(params, "uri");
 		if (WORKBENCH_UI_URI.equals(uri)) {
@@ -1065,6 +1096,26 @@ public final class DmnMcpServer {
 						false, true),
 				toolSchema(TOOL_LIST_MODELS,
 						"List .decision and .dmn models in the workspace (skipping build/cache directories).", Map.of(),
+						true, true),
+				toolSchema(TOOL_PROVE_TABLE_HEALTH,
+						"Formally prove decision-table completeness, overlap freedom, and dead/shadowed rules via OR-Tools CP-SAT, returning concrete counterexample witnesses and ready-to-insert .decision tests.",
+						Map.of("path", prop("string", "Workspace-relative path to a .decision or .dmn model"), "source",
+								prop("string", "Optional inline .decision or .dmn source text"), "decision",
+								prop("string", "Optional decision name to verify (defaults to all tables)")),
+						true, true),
+				toolSchema(TOOL_CALIBRATE_THRESHOLDS,
+						"Dynamically calibrate DMN fraud-detection numeric thresholds via OR-Tools CP-SAT over labeled transactions to minimize false positives under a hard recall constraint.",
+						Map.of("samples",
+								Map.of("type", "array", "description",
+										"Labeled transactions: [{amount, velocity24h, riskScore, actualFraud}]"),
+								"baseline",
+								Map.of("type", "object", "description",
+										"Optional baseline thresholds {amountThreshold, velocityThreshold, riskScoreThreshold}"),
+								"falsePositiveWeight",
+								prop("integer", "Objective weight per false positive (default 1)"),
+								"falseNegativeWeight",
+								prop("integer", "Objective weight per false negative (default 5)"),
+								"maxAllowedFalseNegatives", prop("integer", "Hard cap on missed frauds (default 0)")),
 						true, true),
 				workbenchToolSchema());
 	}
