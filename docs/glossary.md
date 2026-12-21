@@ -173,6 +173,10 @@ A structured message produced during compilation with severity (`Error`, `Warnin
 
 Standalone zero-JDK executable compiled from `dmn-compiler` via GraalVM `native-image` (`-Pnative-cli`), verified across 11 subcommands (`check`, `format`, `test`, `compile`, `export`, `synthesize`, `init --target ...`, `lint`, `diff`, `counterfactual`, exit codes) on Linux, macOS, and Windows. See [GraalVM Native Guide](guides/graalvm-native-guide.md).
 
+#### DSL (Domain-Specific Language)
+
+A focused textual language tailored to a specific problem domain. In the DMN Compiler Toolkit, the **`.decision` Authoring DSL** (`dmn-frontend-dsl`) provides a concise, Git-diffable alternative to DMN XML with full 1:1 semantic parity, inline `test "..."` blocks, and comment-preserving formatting. See [Authoring DSL](dsl.md).
+
 #### DMNIR (`v1.0`)
 
 Portable DMN Intermediate Representation (`dmn-ir-protobuf`, `dmn-ir-codec`, [ADR-0026](architecture/adr/adr-0026-structured-portable-dmnir.md), [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)): a stable Protobuf wire format with canonical-wire SHA-256 parity across Java, Rust, WebAssembly, and lossless DMN `1.3` / `1.5` / `1.6` XML export.
@@ -214,6 +218,10 @@ Friendly Enough Expression Language — the expression and unary-test language d
 #### FEEL AST
 
 The immutable Abstract Syntax Tree produced by `dmn-feel-parser` from FEEL expressions.
+
+#### FFI (Foreign Function Interface)
+
+A cross-language binary calling boundary allowing one runtime to invoke compiled functions in another language without serialization overhead or network hops. The toolkit uses FFI in two places: **Apache Arrow C Data Interface (`pub mod arrow_ffi`)** for zero-copy columnar batches from Python/DuckDB/Spark, and **JDK 25 Project Panama FFM (`--target cdylib`)** to call standalone Rust `.so`/`.dylib`/`.dll` decision libraries directly from Java and Kafka Streams.
 
 #### `FixedKeyProcessorSupplier` (Kafka Streams)
 
@@ -553,7 +561,9 @@ Zero-DOM VTD-XML parser reading DMN `1.3`, `1.5`, and `1.6` XML into the canonic
 | DMN      | Decision Model and Notation                                        |
 | DMNIR    | Portable DMN Intermediate Representation (`v1.0`)                  |
 | DRG      | Decision Requirements Graph                                        |
+| DSL      | Domain-Specific Language (`.decision` Authoring DSL)               |
 | FEEL     | Friendly Enough Expression Language                                |
+| FFI      | Foreign Function Interface (Arrow C Data Interface & Panama FFM)   |
 | FFM      | Foreign Function & Memory API (JDK 25 Project Panama)              |
 | FPR      | False Positive Rate                                                |
 | IR       | Intermediate Representation                                        |
