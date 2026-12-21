@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'DMN Compiler Toolkit',
-      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams & gRPC.',
+      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Microsoft KQL, Kafka Streams & gRPC.',
       logo: {
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
@@ -32,6 +32,14 @@ export default defineConfig({
         },
       },
       head: [
+        {
+          tag: 'meta',
+          attrs: { property: 'og:image', content: 'https://finmsg-io.github.io/dmn-compiler-toolkit/finmsg-logo.png' },
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'twitter:card', content: 'summary_large_image' },
+        },
         {
           tag: 'script',
           attrs: { type: 'module' },

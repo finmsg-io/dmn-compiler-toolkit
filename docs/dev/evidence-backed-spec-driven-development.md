@@ -1,11 +1,11 @@
 # Evidence-Backed Specification-Driven Development
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-21
 
 This guide describes how the repository actually practices evidence-backed specification-driven development. Dated historical checkpoints are preserved in [historical checkpoints](history/development-method-checkpoints-through-2026-10-26.md); current TCK figures and provenance live in the [conformance record](../tck-conformance.md).
 
-> **How we live this today (Release `1.4.0` / `1.5.0`):**
-> The core loop — *specify a bounded slice, implement vertically, prove with executable tests/gates, update canonical docs* — is actively practiced on every release. To eliminate documentation sprawl, we retired standalone per-day `docs/dev/slices/*.md` files in favor of **per-release work packages** (`prompts/details/release-1.x-work-package.md`), **ADRs** (`ADR-0001`..`ADR-0028`), and **automated CI ratchets** (`verify_tck_ratchet.py`, `verify_coverage_floors.py`, `verify_api_and_wire_compat.py`, `verify_documentation.py`, `mkdocs build --strict`, `feel-fuzz.yml`, and `native-cli.yml`).
+> **How we live this today (Release `1.7.0`):**
+> The core loop — *specify a bounded slice, implement vertically, prove with executable tests/gates, update canonical docs* — is actively practiced on every release. To eliminate documentation sprawl, we maintain a single navigation manifest (`docs-site/astro.config.mjs`), **per-release active work packages** (`prompts/details/release-1.x-work-package.md`), **ADRs** (`ADR-0001`..`ADR-0029`), and **automated CI ratchets** (`verify_tck_ratchet.py`, `verify_coverage_floors.py`, `verify_api_and_wire_compat.py`, `verify_documentation.py`, `verify_repo_hygiene.py`, Astro Starlight builds, `tck-upstream-watch.yml`, `feel-fuzz.yml`, and `native-cli.yml`).
 >
 > **Hardened release-signoff discipline (lessons from `v1.4.0`):**
 > 1. Never create a release tag before all release workflows (including 3-OS `native-cli.yml` and `rust-ci.yml`) are green on the **exact** release commit.
@@ -25,6 +25,7 @@ This guide describes how the repository actually practices evidence-backed speci
 - [Example: P1.3 transitive import loading](#contents-section-8)
 - [Reusable slice template](#contents-section-12)
 - [Process guardrails](#contents-section-13)
+- [Continuous improvement principles](#contents-section-14)
 <!-- generated-toc:end -->
 
 <a id="contents-section-1"></a>
@@ -76,8 +77,7 @@ The process is deliberately not “specify the entire product first.” Future m
 | --- | --- |
 | [Architecture specification](../architecture/architecture-spec.md) | Enduring requirements, boundaries, and intended system structure |
 | [ADRs](../architecture/adr/generall-adr.md) | Significant decisions, alternatives, rationale, and consequences |
-| [Roadmap](../roadmap.md) | Milestone sequencing, acceptance criteria, state, and evidence |
-| [Roadmap](../roadmap.md) | Current planned capabilities and release work packages |
+| [Roadmap](../roadmap.md) | Milestone sequencing, planned capabilities, acceptance criteria, and evidence |
 | Release work package (`prompts/details/release-1.x-work-package.md`) | Active ordered slice ledger, acceptance criteria, and verified commit evidence for the current release |
 | Tests, ratchets and benchmarks | Executable behavioral, coverage, compatibility, and performance evidence |
 | Assessments | Dated snapshots; not active work queues |
@@ -317,3 +317,16 @@ Latest verification update (2026-10-04 handover):
 - Automate recurring integrity checks instead of repeating manual documentation audits.
 - Revisit the process when it adds delay without finding defects or when escaped defects reveal a
   missing gate.
+
+<a id="contents-section-14"></a>
+## Continuous improvement principles
+
+Every improvement pillar is materialized as an automated gate, scheduled monitor, or release-cut action rather than a manual reminder:
+
+| Principle | Action applied |
+| --- | --- |
+| **Zero-drift repo hygiene** | Enforce `tools/verify_repo_hygiene.py` in CI to block accidental binaries/leftovers and stale versions (`SECURITY.md`, `docs-site/package.json` vs. root `pom.xml`); prune completed scratchpads at every release cut. |
+| **Living, executable docs & reports** | Keep one navigation manifest (`docs-site/astro.config.mjs`), build Astro Starlight + check all local links/anchors on every PR, back tutorials/showcases with CI smoke tests, and generate live reports (`tck-dashboard.html`) during Pages deployment instead of committing HTML into Git. |
+| **Upstream TCK awareness** | Run `.github/workflows/tck-upstream-watch.yml` weekly to compare the pinned OMG DMN TCK submodule against upstream and open/update a tracking issue automatically when upstream advances. |
+| **Shift-left & fast feedback** | Catch structural/syntax invariants (e.g., balanced delimiters in generated SQL/KQL) in sub-second non-Docker unit tests, request structured JSON diagnostics from test containers, fast-path docs/tooling PRs via `tools/ci_impact.py`, and parallelize independent backend jobs where practical. |
+| **Crisp internet presence** | Keep README/Starlight badges, site metadata, OpenGraph cards, and Playground links aligned with every delivered backend and live CI workflow status. |

@@ -79,6 +79,9 @@ jobs:
       - name: Verify canonical documentation facts
         run: python tools/verify_documentation.py
 
+      - name: Verify repository hygiene and version alignment
+        run: python tools/verify_repo_hygiene.py
+
       - name: Set up Node.js for documentation and VS Code VSIX validation
         uses: actions/setup-node@v7
         with:

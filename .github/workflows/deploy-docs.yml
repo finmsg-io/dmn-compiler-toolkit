@@ -56,6 +56,9 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: npm --prefix docs-site run build
 
+      - name: Generate live TCK conformance dashboard
+        run: python tools/generate_tck_dashboard.py --output docs-site/dist/tck-dashboard.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

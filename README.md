@@ -1,6 +1,8 @@
 # DMN Compiler Toolkit
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
+[![Maven CI](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/ci.yml)
+[![Rust & WASM CI](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/rust-ci.yml/badge.svg)](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/rust-ci.yml)
 [![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(10%20Backends)-16a34a)](docs/tck-conformance.md)
 [![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
 [![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
@@ -8,6 +10,7 @@
 [![Apache Kafka Streams](https://img.shields.io/badge/Apache%20Kafka%20Streams%204.x-100%25%20TCK-231f20?logo=apachekafka&logoColor=white)](docs/guides/kafka-streams-developer-guide.md)
 [![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](docs/guides/flink-sql-developer-guide.md)
 [![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/sparksql-architecture.md)
+[![Microsoft KQL](https://img.shields.io/badge/Microsoft%20KQL-100%25%20Native-0078d4?logo=microsoftazure&logoColor=white)](docs/guides/kql-developer-guide.md)
 [![gRPC](https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white)](docs/architecture/backend-parity-matrix.md)
 [![Docs](https://img.shields.io/badge/Docs-Astro_Starlight-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
 [![Live WASM Playground](https://img.shields.io/badge/Playground-WASM_Live-teal.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
