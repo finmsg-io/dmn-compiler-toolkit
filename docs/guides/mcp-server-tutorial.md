@@ -116,12 +116,28 @@ Once connected, your AI agent (and the DMN Workbench MCP App) has access to:
 | `dmn_prove_table_health` | Formally proves decision-table completeness, overlap freedom, and dead/shadowed rules via optional OR-Tools CP-SAT (`dmn-verifier-ortools`), returning witnesses & `.decision` tests | `.decision`, `.dmn` |
 | `dmn_calibrate_thresholds` | Dynamically calibrates DMN fraud-detection thresholds via OR-Tools CP-SAT over labeled transactions to minimize false positives under a hard recall constraint | Labeled samples |
 
-### Example Prompts to Try With Your AI Agent
+### Example Prompts to Try With Your AI Agent (Antigravity / Claude / Cursor / Codex)
 
-- *"List the DMN models in this workspace and open the DMN Workbench on `examples/benchmark-models/big-ch11-loan-origination.dmn`."*
-- *"Evaluate `examples/benchmark-models/small-traffic-violation.dmn` with `Speed = 85` and `SpeedLimit = 50`."*
-- *"Convert `examples/benchmark-models/small-traffic-violation.dmn` into `.decision` DSL and synthesize boundary test scenarios."*
-- *"Check `examples/pattern-catalog/tiered-fee-schedule.decision` for diagnostics and run its inline tests."*
+- **Open the visual DMN Workbench:** *"List the DMN models in this workspace and open the DMN Workbench on `examples/benchmark-models/big-ch11-loan-origination.dmn`."* (`dmn_list_models` + `dmn_workbench`)
+- **Evaluate with rule-hit trace:** *"Evaluate `examples/benchmark-models/small-traffic-violation.dmn` with `Speed = 85` and `SpeedLimit = 50` and show which rules fired."* (`dmn_evaluate` with `"trace": true`)
+- **Convert & synthesize tests:** *"Convert `examples/benchmark-models/small-traffic-violation.dmn` into `.decision` DSL and synthesize boundary test scenarios."* (`dmn_convert_to_decision` + `dmn_synthesize_scenarios`)
+- **Export DMN 1.6 XML:** *"Check `examples/pattern-catalog/tiered-fee-schedule.decision`, run its inline tests, and export DMN 1.6 XML."* (`dmn_check` + `dmn_test` + `dmn_export_dmn_xml`)
+- **Live KQL / Spark SQL / Flink SQL preview:** *"Preview `examples/pattern-catalog/tiered-fee-schedule.decision` as Microsoft KQL (function mode) and check target preflight."* (`dmn_preview_target`)
+- **Formal CP-SAT table proof & fraud calibration:** *"Prove table health on `model/policy-v1.decision`"* (`dmn_prove_table_health`) or *"Calibrate fraud thresholds over these labeled transactions with at most 0 missed frauds"* (`dmn_calibrate_thresholds`).
+
+### Using the Interactive DMN Workbench Inside Antigravity
+
+Once `dmn-workbench` is installed under `~/.gemini/config/plugins/dmn-workbench/`, you can open the **DMN Workbench** from chat (*"Open the DMN Workbench"*), the side pane **`+` menu → DMN Workbench**, or full-page from the sidebar:
+
+1. **Top Bar & DRG Viewer:** Pick any `.decision` or `.dmn` model from the dropdown, zoom/fit the interactive SVG Decision Requirements Graph, click any node to inspect dependencies and highlight its `.decision` source, or toggle the copyable Mermaid diagram.
+2. **Evaluate Tab:** Click **Load Example** to seed inputs from the schema, click **Evaluate + Trace** to view outputs alongside matched vs. selected rule IDs and hit policies.
+3. **Diagnostics & Tests Tab:** Run `dmn_check`, execute inline `dmn_test` blocks, canonically format `.decision` files (`dmn_format`), or synthesize new boundary tests (`dmn_synthesize_scenarios`).
+4. **Policy Diff Tab:** Pick a baseline (`v1`) and candidate (`v2`) model plus a `fixture/v1` path or inline cases array to inspect exact output and rule-selection deltas.
+5. **Convert & Export Tab:** Convert `.dmn` / `.dmnir` → `.decision`, compile `DMNIR v1.0` (with canonical SHA-256), or export DMN `1.6` / `1.5` / `1.3` XML.
+6. **KQL / SQL Preview Tab:** Switch between **Microsoft KQL**, **Apache Spark SQL**, and **Apache Flink SQL** (with mode selector and preflight badge) and copy the compiled output.
+7. **Attach to Chat:** Click **Attach to chat** to push your current model, DRG summary, evaluation trace, or policy diff directly into the active Antigravity conversation context.
+
+*(To enable live OR-Tools CP-SAT proofs/calibration or KQL/Spark/Flink code preview inside Antigravity, launch `io.finmsg.dmn.lsp.DmnLspServerMain` with `-cp` including `dmn-lsp-1.7.0-server.jar`, `dmn-verifier-ortools-1.7.0.jar`, `ortools-java-9.14.6206.jar`, and/or `dmn-generator-kql-1.7.0.jar`.)*
 
 ---
 
