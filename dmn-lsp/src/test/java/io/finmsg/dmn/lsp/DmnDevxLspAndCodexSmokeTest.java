@@ -152,9 +152,9 @@ class DmnDevxLspAndCodexSmokeTest {
 		Map<String, Object> initRes = (Map<String, Object>) JsonCodec.parseObject(lines[0]).get("result");
 		assertEquals("2025-03-26", initRes.get("protocolVersion"));
 
-		// 2. tools/list discovers all 15 tools
+		// 2. tools/list discovers all 17 tools
 		List<?> tools = (List<?>) ((Map<String, Object>) JsonCodec.parseObject(lines[1]).get("result")).get("tools");
-		assertEquals(15, tools.size());
+		assertEquals(17, tools.size());
 
 		// 3. dmn_check passes
 		Map<String, Object> checkRes = (Map<String, Object>) ((Map<String, Object>) JsonCodec.parseObject(lines[2])
