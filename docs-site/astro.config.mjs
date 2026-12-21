@@ -249,6 +249,7 @@ export default defineConfig({
           label: 'Authoring, CLI & AI Tools',
           items: [
             { label: 'Authoring DSL (.decision)', slug: 'dsl' },
+            { label: 'Formal Verification (OR-Tools CP-SAT)', slug: 'guides/ortools-formal-verification-guide' },
             { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
             { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
             { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },

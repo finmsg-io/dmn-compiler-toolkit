@@ -736,6 +736,43 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       await tryDecision.show(doc);
     }),
+    vscode.commands.registerCommand("dmn.proveTableHealth", async (argUri?: string, decisionName?: string) => {
+      const editor = vscode.window.activeTextEditor;
+      const doc = editor?.document;
+      const uri = typeof argUri === "string" && argUri.length > 0 ? argUri : doc?.uri.toString();
+      if (!uri) {
+        vscode.window.showWarningMessage("Open a .decision file to prove decision-table health.");
+        return;
+      }
+      const params: Record<string, unknown> = { textDocument: { uri } };
+      if (typeof decisionName === "string" && decisionName.length > 0) {
+        params.decision = decisionName;
+      }
+      const res = await client?.request("dmn/proveTableHealth", params);
+      if (!res?.ok) {
+        vscode.window.showWarningMessage(String(res?.error || "Table health proof unavailable."));
+        return;
+      }
+      const tables: any[] = res.tables || [];
+      const summaryLines = tables.map((t) => {
+        const gaps = (t.gapWitnesses || []).length;
+        const overlaps = (t.overlapWitnesses || []).length;
+        const dead = (t.deadRules || []).length;
+        const badge = t.healthy ? "HEALTHY" : "ISSUES FOUND";
+        return `${t.decision} (${t.hitPolicy}): ${badge} — complete=${t.completenessStatus}, gaps=${gaps}, overlaps=${overlaps}, deadRules=${dead} (${t.solveTimeMs}ms)`;
+      });
+      const summary = summaryLines.join(" | ") || "No decision tables found.";
+      const rendered: string = typeof res.renderedWitnessTests === "string" ? res.renderedWitnessTests : "";
+      if (rendered.length > 0 && editor && doc && doc.uri.toString() === uri) {
+        const choice = await vscode.window.showInformationMessage(summary, "Insert Witness Tests");
+        if (choice === "Insert Witness Tests") {
+          const endPos = doc.lineAt(doc.lineCount - 1).range.end;
+          await editor.edit((eb) => eb.insert(endPos, "\n" + rendered + "\n"));
+        }
+      } else {
+        vscode.window.showInformationMessage(summary);
+      }
+    }),
     vscode.commands.registerCommand("dmn.explainOverlaps", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "decision") {

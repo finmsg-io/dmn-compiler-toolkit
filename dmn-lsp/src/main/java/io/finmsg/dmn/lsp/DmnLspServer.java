@@ -17,6 +17,7 @@ public final class DmnLspServer {
 	public static final String CMD_EXPORT_DMN_XML = "dmn.exportDmnXml";
 	public static final String CMD_CONVERT_TO_DECISION = "dmn.convertToDecision";
 	public static final String CMD_GET_DRG_GRAPH = "dmn.getDrgGraph";
+	public static final String CMD_PROVE_TABLE_HEALTH = "dmn.proveTableHealth";
 
 	private final InputStream in;
 	private final OutputStream out;
@@ -124,6 +125,7 @@ public final class DmnLspServer {
 			case "dmn/explainOverlaps" -> handleExplainOverlaps(id, params);
 			case "dmn/counterfactual" -> handleCounterfactual(id, params);
 			case "dmn/traceReplay" -> handleTraceReplay(id, params);
+			case "dmn/proveTableHealth" -> handleProveTableHealth(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -511,6 +513,15 @@ public final class DmnLspServer {
 				uri == null
 						? Map.of("ok", false, "error", "Missing document URI")
 						: workspace.explainOverlaps(uri, () -> isCancelled(id)));
+	}
+
+	private void handleProveTableHealth(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.proveTableHealth(uri, decision, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")

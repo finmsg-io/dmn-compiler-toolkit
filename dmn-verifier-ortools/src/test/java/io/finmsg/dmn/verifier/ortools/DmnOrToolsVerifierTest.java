@@ -247,4 +247,35 @@ class DmnOrToolsVerifierTest {
 		assertThat(proof.unsupportedReasons()).isNotEmpty();
 		assertThat(proof.isHealthy()).isFalse();
 	}
+
+	@Test
+	void tableHealthSpiProviderRendersWitnessTestsForLspCodeLens() {
+		String dsl = """
+				model "GapAndOverlap"
+				namespace "urn:finmsg:verifier:spi"
+
+				input Score: number
+
+				decision Risk: string
+				  requires Score
+				  table UNIQUE {
+				    when Score: number => Risk: string
+				    | <= 200 => "LOW"
+				    | [200..400] => "MED"
+				  }
+				""";
+		DmnCompiledModel compiled = compileDsl(dsl);
+		var providers = java.util.ServiceLoader
+				.load(io.finmsg.dmn.compiler.fixture.DmnTableHealthVerifierProvider.class).stream()
+				.map(java.util.ServiceLoader.Provider::get).toList();
+		assertThat(providers).isNotEmpty();
+
+		Map<String, Object> res = providers.get(0).proveTableHealth(compiled, "Risk");
+		assertThat(res.get("ok")).isEqualTo(true);
+		assertThat(res.get("provider")).isEqualTo("cp-sat");
+		assertThat(res.get("allHealthy")).isEqualTo(false);
+		String rendered = String.valueOf(res.get("renderedWitnessTests"));
+		assertThat(rendered).contains("test \"Risk gap_witness_1\"");
+		assertThat(rendered).contains("test \"Risk overlap_rules_[1, 2]\"");
+	}
 }

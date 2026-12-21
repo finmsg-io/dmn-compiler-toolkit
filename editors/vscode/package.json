@@ -74,6 +74,10 @@
         "title": "DMN: Explain Hit-Policy Overlaps"
       },
       {
+        "command": "dmn.proveTableHealth",
+        "title": "DMN: Prove Table Health (CP-SAT)"
+      },
+      {
         "command": "dmn.searchDecisionSymbols",
         "title": "DMN: Search Decisions, Inputs & Tests"
       },
