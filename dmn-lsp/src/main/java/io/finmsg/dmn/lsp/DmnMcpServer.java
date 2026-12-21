@@ -6,6 +6,7 @@ import io.finmsg.dmn.compiler.cli.DmnScenarioSynthesizer;
 import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarDmnExporter;
 import io.finmsg.dmn.compiler.dmnir.DmnIrScalarProducer;
+import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher;
 import io.finmsg.dmn.compiler.fixture.DmnFixture;
 import io.finmsg.dmn.compiler.fixture.DmnTableHealthVerifierProvider;
 import io.finmsg.dmn.compiler.fixture.DmnThresholdCalibratorProvider;
@@ -13,6 +14,7 @@ import io.finmsg.dmn.compiler.fixture.DmnFixtureException;
 import io.finmsg.dmn.compiler.fixture.DmnFixtureLoader;
 import io.finmsg.dmn.compiler.fixture.DmnOutcomeStatus;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
+import io.finmsg.dmn.compiler.importer.DmnKqlImporter;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
 import io.finmsg.dmn.frontend.dsl.DmnDslEmitter;
@@ -73,6 +75,8 @@ public final class DmnMcpServer {
 	public static final String TOOL_PROVE_TABLE_HEALTH = "dmn_prove_table_health";
 	public static final String TOOL_CALIBRATE_THRESHOLDS = "dmn_calibrate_thresholds";
 	public static final String TOOL_PREVIEW_TARGET = "dmn_preview_target";
+	public static final String TOOL_COUNTERFACTUAL = "dmn_counterfactual";
+	public static final String TOOL_IMPORT_KQL = "dmn_import_kql";
 
 	public static final String WORKBENCH_UI_URI = "ui://dmn/workbench.html";
 	public static final String MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -180,6 +184,8 @@ public final class DmnMcpServer {
 				case TOOL_PROVE_TABLE_HEALTH -> runProveTableHealth(args);
 				case TOOL_CALIBRATE_THRESHOLDS -> runCalibrateThresholds(args);
 				case TOOL_PREVIEW_TARGET -> runPreviewTarget(args);
+				case TOOL_COUNTERFACTUAL -> runCounterfactual(args);
+				case TOOL_IMPORT_KQL -> runImportKql(args);
 				default -> {
 					sendError(id, -32602, "Unknown MCP tool: " + toolName);
 					yield null;
@@ -932,6 +938,124 @@ public final class DmnMcpServer {
 		return DmnTargetPreviewHelper.preview(comp.compiledModel().orElseThrow(), target, mode, inputTable);
 	}
 
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> runCounterfactual(Map<String, Object> args) throws IOException {
+		LoadedInput input = loadInput(args);
+		String decision = stringArg(args, "decision");
+		if (decision == null || decision.isBlank()) {
+			throw new IllegalArgumentException("dmn_counterfactual requires 'decision'");
+		}
+		if (!args.containsKey("desiredOutput")) {
+			throw new IllegalArgumentException("dmn_counterfactual requires 'desiredOutput'");
+		}
+		Object desired = DmnValueCodec.decode(args.get("desiredOutput"), "desiredOutput");
+		Map<String, Object> baseInputs = new LinkedHashMap<>();
+		if (args.get("inputs") instanceof Map<?, ?> rawInputs) {
+			for (var e : rawInputs.entrySet()) {
+				String key = String.valueOf(e.getKey());
+				baseInputs.put(key, DmnValueCodec.decode(e.getValue(), "inputs." + key));
+			}
+		}
+		Set<String> immutable = new LinkedHashSet<>();
+		if (args.get("immutable") instanceof List<?> rawImm) {
+			for (Object o : rawImm) {
+				if (o != null) {
+					immutable.add(String.valueOf(o));
+				}
+			}
+		}
+		int budget = DmnCounterfactualSearcher.DEFAULT_BUDGET;
+		if (args.get("budget") instanceof Number n) {
+			budget = n.intValue();
+		}
+		String solver = stringArg(args, "solver");
+		if (solver == null || solver.isBlank()) {
+			boolean hasCpSat = java.util.ServiceLoader
+					.load(io.finmsg.dmn.compiler.fixture.DmnCounterfactualSolverProvider.class).findFirst().isPresent();
+			solver = hasCpSat ? "cp-sat" : "heuristic";
+		}
+		DmnCounterfactualSearcher.CounterfactualResult res = DmnCounterfactualSearcher.search(input.source(),
+				input.resolver(), baseInputs, decision, desired, immutable, budget, solver);
+		boolean ok = res.status() == DmnCounterfactualSearcher.Status.COUNTERFACTUAL_FOUND
+				|| res.status() == DmnCounterfactualSearcher.Status.ALREADY_SATISFIED;
+		List<Map<String, Object>> changes = new ArrayList<>();
+		for (var ch : res.changedFields()) {
+			Map<String, Object> cm = new LinkedHashMap<>();
+			cm.put("field", ch.field());
+			cm.put("from", DmnValueCodec.toExactJsonObject(ch.fromValue()));
+			cm.put("to", DmnValueCodec.toExactJsonObject(ch.toValue()));
+			changes.add(cm);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", ok);
+		out.put("status", res.status().name());
+		out.put("solver", solver);
+		out.put("targetDecision", res.targetDecision());
+		out.put("baselineOutput", DmnValueCodec.toExactJsonObject(res.baselineOutput()));
+		out.put("desiredOutput", DmnValueCodec.toExactJsonObject(res.desiredOutput()));
+		out.put("changedFields", changes);
+		out.put("counterfactualInputs",
+				res.counterfactualInputs() == null
+						? null
+						: DmnValueCodec.toExactJsonObject(res.counterfactualInputs()));
+		out.put("evaluatedCandidates", res.evaluatedCandidates());
+		out.put("explanation", res.explanation());
+		return out;
+	}
+
+	private Map<String, Object> runImportKql(Map<String, Object> args) throws IOException {
+		String kql = stringArg(args, "kql");
+		String pathStr = stringArg(args, "path");
+		String modelName = stringArg(args, "modelName");
+		String outPathStr = stringArg(args, "outPath");
+		if ((kql == null || kql.isBlank()) && pathStr != null && !pathStr.isBlank()) {
+			Path file = resolveSandboxedPath(pathStr);
+			if (!Files.isRegularFile(file)) {
+				throw new IllegalArgumentException("KQL file not found in workspace: " + pathStr);
+			}
+			kql = Files.readString(file, StandardCharsets.UTF_8);
+			if (modelName == null || modelName.isBlank()) {
+				String fn = file.getFileName().toString();
+				int dot = fn.lastIndexOf('.');
+				modelName = dot > 0 ? fn.substring(0, dot) : fn;
+			}
+		}
+		if (kql == null || kql.isBlank()) {
+			throw new IllegalArgumentException("dmn_import_kql requires 'kql' (inline KQL text) or 'path'");
+		}
+		DmnKqlImporter.ImportResult res = DmnKqlImporter.importKql(kql, modelName);
+		List<Map<String, Object>> diags = new ArrayList<>();
+		for (var d : res.diagnostics()) {
+			Map<String, Object> dm = new LinkedHashMap<>();
+			dm.put("severity", d.severity());
+			dm.put("code", d.code());
+			dm.put("line", d.line());
+			dm.put("message", d.message());
+			diags.add(dm);
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("ok", res.ok());
+		out.put("modelName", res.modelName());
+		out.put("inputs", res.inputs());
+		out.put("decisions", res.decisions());
+		out.put("upstreamFeaturePrepKql", res.upstreamFeaturePrepKql());
+		out.put("diagnostics", diags);
+		out.put("dsl", res.dsl());
+		if (res.ok() && outPathStr != null && !outPathStr.isBlank()) {
+			requireWriteEnabled(TOOL_IMPORT_KQL);
+			Path target = resolveSandboxedPath(outPathStr);
+			if (target.getParent() != null) {
+				Files.createDirectories(target.getParent());
+			}
+			Files.writeString(target, res.dsl(), StandardCharsets.UTF_8);
+			out.put("written", true);
+			out.put("outputPath", workspaceRoot.relativize(target).toString().replace('\\', '/'));
+		} else {
+			out.put("written", false);
+		}
+		return out;
+	}
+
 	private void handleResourcesRead(Object id, Map<String, Object> params) throws IOException {
 		String uri = params == null ? null : stringArg(params, "uri");
 		if (WORKBENCH_UI_URI.equals(uri)) {
@@ -1139,6 +1263,30 @@ public final class DmnMcpServer {
 								prop("string", "Optional target mode (KQL: tabular|function; Flink: cte|compact|ddl)"),
 								"inputTable", prop("string", "Optional input table/stream name")),
 						true, true),
+				toolSchema(TOOL_COUNTERFACTUAL,
+						"Find minimal, runtime-confirmed counterfactual input changes ('Why not this other outcome?') via OR-Tools CP-SAT (when available) or bounded heuristic search while respecting immutable fields.",
+						Map.of("path", prop("string", "Workspace-relative path to a .decision or .dmn model"), "source",
+								prop("string", "Optional inline .decision or .dmn source text"), "decision",
+								prop("string", "Target decision name to explain"), "inputs",
+								prop("object", "Baseline input map (JSON object)"), "desiredOutput",
+								Map.of("description",
+										"Desired target decision output (string, number, boolean, object, or null)"),
+								"immutable",
+								prop("array", "Optional list of input field names that must remain unchanged"),
+								"solver",
+								prop("string",
+										"Solver backend: cp-sat (default when dmn-verifier-ortools is present) or heuristic"),
+								"budget",
+								prop("integer", "Optional maximum candidate evaluation budget (default 256)")),
+						true, true),
+				toolSchema(TOOL_IMPORT_KQL,
+						"Lift stateless Microsoft KQL decision logic (case, iff, extend, where, in, between) into canonical .decision DSL while isolating stateful operators (summarize, join) into upstreamFeaturePrepKql.",
+						Map.of("kql", prop("string", "Inline KQL query text to lift"), "path",
+								prop("string", "Optional workspace-relative path to a .kql file"), "modelName",
+								prop("string", "Optional target DMN model name"), "outPath",
+								prop("string",
+										"Optional workspace-relative .decision output path (requires --allow-write)")),
+						false, true),
 				workbenchToolSchema());
 	}
 

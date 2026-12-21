@@ -21,7 +21,7 @@ class DmnMcpGoldenContractTest {
 	private static final List<String> EXPECTED_TOOL_NAMES = List.of("dmn_check", "dmn_format", "dmn_test",
 			"dmn_evaluate", "dmn_diff_policy", "dmn_drg_graph", "dmn_compile_dmnir", "dmn_export_dmn_xml",
 			"dmn_synthesize_scenarios", "dmn_convert_to_decision", "dmn_list_models", "dmn_prove_table_health",
-			"dmn_calibrate_thresholds", "dmn_preview_target", "dmn_workbench");
+			"dmn_calibrate_thresholds", "dmn_preview_target", "dmn_counterfactual", "dmn_import_kql", "dmn_workbench");
 
 	private static final Map<String, Set<String>> EXPECTED_SCHEMA_PROPS = Map.ofEntries(
 			Map.entry("dmn_check", Set.of("path", "source")), Map.entry("dmn_format", Set.of("path", "source")),
@@ -39,6 +39,9 @@ class DmnMcpGoldenContractTest {
 					Set.of("samples", "baseline", "falsePositiveWeight", "falseNegativeWeight",
 							"maxAllowedFalseNegatives")),
 			Map.entry("dmn_preview_target", Set.of("path", "source", "target", "mode", "inputTable")),
+			Map.entry("dmn_counterfactual",
+					Set.of("path", "source", "decision", "inputs", "desiredOutput", "immutable", "solver", "budget")),
+			Map.entry("dmn_import_kql", Set.of("kql", "path", "modelName", "outPath")),
 			Map.entry("dmn_workbench", Set.of("path")));
 
 	@Test
@@ -66,6 +69,10 @@ class DmnMcpGoldenContractTest {
 						Map.of("name", DmnMcpServer.TOOL_PREVIEW_TARGET, "arguments",
 								Map.of("path", "policy.decision", "target", "kql"))),
 				Map.of("jsonrpc", "2.0", "id", 7, "method", "tools/call", "params",
+						Map.of("name", DmnMcpServer.TOOL_COUNTERFACTUAL, "arguments",
+								Map.of("path", "policy.decision", "decision", "Approved", "inputs",
+										Map.of("Amount", 2500), "desiredOutput", true, "solver", "heuristic"))),
+				Map.of("jsonrpc", "2.0", "id", 8, "method", "tools/call", "params",
 						Map.of("name", DmnMcpServer.TOOL_CHECK, "arguments", Map.of("path", "../escape.decision"))));
 
 		StringBuilder input = new StringBuilder();
@@ -138,8 +145,16 @@ class DmnMcpGoldenContractTest {
 		assertEquals("kql", previewBody.get("target"));
 		assertNotNull(previewBody.get("preflight"));
 
-		// 6. Sandbox escape rejection envelope
-		Map<String, Object> escapeRes = (Map<String, Object>) JsonCodec.parseObject(lines[6]).get("result");
+		// 6. tools/call structured envelope (dmn_counterfactual)
+		Map<String, Object> cfRes = (Map<String, Object>) JsonCodec.parseObject(lines[6]).get("result");
+		assertEquals(Boolean.FALSE, cfRes.get("isError"));
+		Map<String, Object> cfBody = (Map<String, Object>) cfRes.get("structuredContent");
+		assertEquals(Boolean.TRUE, cfBody.get("ok"));
+		assertEquals("COUNTERFACTUAL_FOUND", cfBody.get("status"));
+		assertEquals("Approved", cfBody.get("targetDecision"));
+
+		// 7. Sandbox escape rejection envelope
+		Map<String, Object> escapeRes = (Map<String, Object>) JsonCodec.parseObject(lines[7]).get("result");
 		assertEquals(Boolean.TRUE, escapeRes.get("isError"));
 		Map<String, Object> escapeBody = (Map<String, Object>) escapeRes.get("structuredContent");
 		assertEquals("SANDBOX_VIOLATION", escapeBody.get("code"));

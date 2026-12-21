@@ -21,6 +21,7 @@ import io.finmsg.dmn.compiler.fixture.DmnPrReviewCard;
 import io.finmsg.dmn.compiler.fixture.DmnProjectScaffolder;
 import io.finmsg.dmn.compiler.fixture.DmnReplayBundle;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
+import io.finmsg.dmn.compiler.importer.DmnKqlImporter;
 import io.finmsg.dmn.dmnir.codec.DmnIrArtifactReader;
 import io.finmsg.dmn.frontend.dsl.DmnDslDiagnostic;
 import io.finmsg.dmn.frontend.dsl.DmnDslParseException;
@@ -181,6 +182,7 @@ public final class DmnDslCli {
 				case "compile" -> runCompile(cleanArgs, json, importPath);
 				case "export" -> runExport(cleanArgs, json, importPath);
 				case "loadgen" -> runLoadGen(cleanArgs, json, importPath);
+				case "import" -> runImport(cleanArgs, json);
 				default -> {
 					if (json) {
 						out.println("{\"command\":" + jsonStr(cmd) + ",\"ok\":false,\"exitCode\":" + EXIT_USAGE
@@ -1676,6 +1678,90 @@ public final class DmnDslCli {
 			out.println("[" + res.status() + "] " + res.explanation());
 		}
 		return code;
+	}
+
+	private int runImport(String[] args, boolean json) throws Exception {
+		if (args.length < 2) {
+			return usageError("import", json,
+					"Usage: dmnc import <file.kql> --from kql [--model <Name>] [--out <file.decision>]");
+		}
+		Path file = Path.of(args[1]).toAbsolutePath().normalize();
+		if (!Files.isRegularFile(file)) {
+			return usageError("import", json, "File not found: " + file);
+		}
+		String from = "kql";
+		String modelName = null;
+		Path outPath = null;
+		for (int i = 2; i < args.length; i++) {
+			String a = args[i];
+			if ("--from".equals(a) && i + 1 < args.length) {
+				from = args[++i];
+			} else if (a.startsWith("--from=")) {
+				from = a.substring("--from=".length());
+			} else if ("--model".equals(a) && i + 1 < args.length) {
+				modelName = args[++i];
+			} else if (a.startsWith("--model=")) {
+				modelName = a.substring("--model=".length());
+			} else if ("--out".equals(a) && i + 1 < args.length) {
+				outPath = Path.of(args[++i]).toAbsolutePath().normalize();
+			} else if (a.startsWith("--out=")) {
+				outPath = Path.of(a.substring("--out=".length())).toAbsolutePath().normalize();
+			} else {
+				return usageError("import", json, "Unknown option: " + a);
+			}
+		}
+		if (!"kql".equalsIgnoreCase(from)) {
+			return usageError("import", json, "Unsupported --from source '" + from + "' (supported: kql)");
+		}
+		if (modelName == null || modelName.isBlank()) {
+			String fn = file.getFileName().toString();
+			int dot = fn.lastIndexOf('.');
+			modelName = dot > 0 ? fn.substring(0, dot) : fn;
+		}
+		String kql = Files.readString(file, StandardCharsets.UTF_8);
+		DmnKqlImporter.ImportResult res = DmnKqlImporter.importKql(kql, modelName);
+		if (!res.ok()) {
+			if (json) {
+				out.println("{\"command\":\"import\",\"ok\":false,\"exitCode\":" + EXIT_COMPILE_ERROR
+						+ ",\"from\":\"kql\",\"error\":"
+						+ jsonStr(
+								res.diagnostics().isEmpty() ? "Import failed" : res.diagnostics().getFirst().message())
+						+ "}");
+			} else {
+				err.println("KQL import failed: "
+						+ (res.diagnostics().isEmpty() ? "unknown error" : res.diagnostics().getFirst().message()));
+			}
+			return EXIT_COMPILE_ERROR;
+		}
+		if (outPath != null) {
+			if (outPath.getParent() != null) {
+				Files.createDirectories(outPath.getParent());
+			}
+			Files.writeString(outPath, res.dsl(), StandardCharsets.UTF_8);
+		}
+		if (json) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("{\"command\":\"import\",\"ok\":true,\"exitCode\":0,\"from\":\"kql\",\"modelName\":")
+					.append(jsonStr(res.modelName())).append(",\"decisions\":");
+			appendJsonValue(sb, res.decisions());
+			sb.append(",\"inputs\":");
+			appendJsonValue(sb, res.inputs());
+			sb.append(",\"upstreamFeaturePrepKql\":").append(jsonStr(res.upstreamFeaturePrepKql()));
+			sb.append(",\"diagnosticCount\":").append(res.diagnostics().size());
+			if (outPath != null) {
+				sb.append(",\"outputPath\":").append(jsonStr(outPath.toString()));
+			}
+			sb.append(",\"dsl\":").append(jsonStr(res.dsl())).append('}');
+			out.println(sb);
+		} else {
+			if (outPath != null) {
+				out.println("Imported KQL -> " + outPath + " (" + res.decisions().size() + " decision(s), "
+						+ res.diagnostics().size() + " diagnostic(s))");
+			} else {
+				out.print(res.dsl());
+			}
+		}
+		return EXIT_OK;
 	}
 
 	private static void appendJsonValue(StringBuilder sb, Object value) {

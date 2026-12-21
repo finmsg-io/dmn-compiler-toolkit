@@ -41,6 +41,7 @@ public final class DmnLoadGenerator {
 		return switch (lower) {
 			case "sparksql", "spark-sql" -> "spark";
 			case "flinksql", "flink-sql" -> "flink";
+			case "duckdb", "duckdb-sql" -> "jsonl";
 			case "kafka-streams", "kafkastreams" -> "kafka";
 			case "adx", "kustainer" -> "kql";
 			default -> lower;

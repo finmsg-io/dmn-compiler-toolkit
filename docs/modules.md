@@ -18,6 +18,7 @@
 - [dmn-generator-sparksql](#contents-section-10)
 - [dmn-generator-flinksql](#dmn-generator-flinksql)
 - [dmn-generator-kql](#dmn-generator-kql)
+- [dmn-generator-duckdb](#dmn-generator-duckdb)
 - [dmn-verifier-ortools](#dmn-verifier-ortools)
 - [dmn-grpc](#contents-section-11)
 - [dmn-integration-kafka-streams](#dmn-integration-kafka-streams)
@@ -209,6 +210,12 @@ Provides pure-CTE Apache Flink SQL (`2.3.1`) generation directly from Runtime IR
 ## `dmn-generator-kql`
 
 Provides pure Microsoft Kusto Query Language (KQL) code generation directly from Runtime IR (`DmnKqlGenerator`) for Azure Data Explorer (ADX), Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel with zero Azure SDK dependencies (`dmn-runtime-ir` only). Emits tabular enrichment queries (`AllDecisions.kql`) and deployable `.create-or-alter function` DDL (`CreateFunction.kql`) with exact 128-bit `decimal` literals, FEEL three-valued null logic, all decision-table hit policies, and `dmnc compile --target kql` integration via `ServiceLoader`. See [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md).
+
+
+<a id="dmn-generator-duckdb"></a>
+## `dmn-generator-duckdb`
+
+Provides pure native **DuckDB SQL** code generation directly from Runtime IR (`DmnDuckDbGenerator`) for embedded local batch evaluation, Parquet/JSONL policy replay (`read_json_auto(...)`), and version diffs with zero UDFs and zero compile-time DuckDB dependencies (`dmn-runtime-ir` + `dmn-runtime` only; `duckdb_jdbc` is test-scoped). Emits topologically chained CTE queries (`AllDecisions.sql`) and `CREATE OR REPLACE VIEW` DDL (`DecisionsView.sql`) with balanced $O(\log N)$ `SqlRangeTreeOptimizer` binary search trees, native `IN (...)` probes, and `dmnc compile --target duckdb` integration via `ServiceLoader`.
 
 
 <a id="dmn-verifier-ortools"></a>

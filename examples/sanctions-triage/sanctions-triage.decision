@@ -1,0 +1,92 @@
+model SanctionsTriagePolicy
+namespace "urn:finmsg:banking:iso20022:sanctions-triage:v1"
+
+// ISO 20022 pacs.008 Real-Time Payment Sanctions Screening & Compliance Triage (IDEA-019)
+
+input NameMatchScore: number
+input CorridorCountry: string
+input SettlementAmountUsd: number
+input IsPoliticallyExposed: boolean
+input WatchlistRegime: string
+
+decision CorridorRiskTier: string
+  requires CorridorCountry
+  table first {
+    when CorridorCountry: string => result: string default "STANDARD"
+    | "KP", "IR", "SY", "CU" | => "EMBARGOED"
+    | "RU", "BY", "VE", "MM", "AF" | => "HIGH_RISK"
+    | "US", "DE", "CH", "GB", "FR", "NL", "SG", "JP" | => "LOW_RISK"
+  }
+
+decision MatchSeverity: string
+  requires NameMatchScore, WatchlistRegime
+  table first {
+    when NameMatchScore: number | WatchlistRegime: string => result: string default "NONE"
+    | >= 95 | "OFAC_SDN", "EU_CFSP", "UN_SC", "UK_OFSI" | => "EXACT_HIT"
+    | [85..95) | "OFAC_SDN", "EU_CFSP", "UN_SC", "UK_OFSI" | => "STRONG_HIT"
+    | [70..85) | "OFAC_SDN", "EU_CFSP", "UN_SC", "UK_OFSI" | => "WEAK_HIT"
+  }
+
+decision ComplianceAction: string
+  requires CorridorRiskTier, MatchSeverity, SettlementAmountUsd, IsPoliticallyExposed
+  table first {
+    when CorridorRiskTier: string | MatchSeverity: string | SettlementAmountUsd: number | IsPoliticallyExposed: boolean => result: string default "L1_ANALYST_HOLD"
+    | "EMBARGOED" | - | - | - | => "BLOCK_IMMEDIATE"
+    | - | "EXACT_HIT" | - | - | => "BLOCK_IMMEDIATE"
+    | "HIGH_RISK" | "STRONG_HIT" | - | - | => "L2_COMPLIANCE_ESCALATE"
+    | - | "STRONG_HIT" | > 50000 | - | => "L2_COMPLIANCE_ESCALATE"
+    | - | "WEAK_HIT" | > 100000 | true | => "L2_COMPLIANCE_ESCALATE"
+    | "LOW_RISK" | "NONE" | <= 250000 | false | => "STP_RELEASE"
+    | "STANDARD" | "NONE" | <= 50000 | false | => "STP_RELEASE"
+  }
+
+test "Embargoed corridor blocks immediately" {
+  given NameMatchScore = 10
+  given CorridorCountry = "KP"
+  given SettlementAmountUsd = 500
+  given IsPoliticallyExposed = false
+  given WatchlistRegime = "NONE"
+  expect CorridorRiskTier = "EMBARGOED"
+  expect ComplianceAction = "BLOCK_IMMEDIATE"
+}
+
+test "Exact OFAC SDN hit blocks immediately even on low-risk corridor" {
+  given NameMatchScore = 98
+  given CorridorCountry = "US"
+  given SettlementAmountUsd = 1200
+  given IsPoliticallyExposed = false
+  given WatchlistRegime = "OFAC_SDN"
+  expect MatchSeverity = "EXACT_HIT"
+  expect ComplianceAction = "BLOCK_IMMEDIATE"
+}
+
+test "Strong EU hit over 50k escalates to L2 compliance" {
+  given NameMatchScore = 90
+  given CorridorCountry = "DE"
+  given SettlementAmountUsd = 75000
+  given IsPoliticallyExposed = false
+  given WatchlistRegime = "EU_CFSP"
+  expect MatchSeverity = "STRONG_HIT"
+  expect ComplianceAction = "L2_COMPLIANCE_ESCALATE"
+}
+
+test "Clean low-risk SEPA/SWIFT payment releases straight-through (STP)" {
+  given NameMatchScore = 12
+  given CorridorCountry = "CH"
+  given SettlementAmountUsd = 18500
+  given IsPoliticallyExposed = false
+  given WatchlistRegime = "NONE"
+  expect CorridorRiskTier = "LOW_RISK"
+  expect MatchSeverity = "NONE"
+  expect ComplianceAction = "STP_RELEASE"
+}
+
+test "Weak hit on non-PEP low-value transfer goes to L1 analyst hold" {
+  given NameMatchScore = 76
+  given CorridorCountry = "DE"
+  given SettlementAmountUsd = 4000
+  given IsPoliticallyExposed = false
+  given WatchlistRegime = "UK_OFSI"
+  expect MatchSeverity = "WEAK_HIT"
+  expect ComplianceAction = "L1_ANALYST_HOLD"
+}
