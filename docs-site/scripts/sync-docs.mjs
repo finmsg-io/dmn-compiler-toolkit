@@ -9,6 +9,7 @@ const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const SOURCE_DOCS = path.join(REPO_ROOT, 'docs');
 const TARGET_DOCS = path.join(SITE_ROOT, 'src', 'content', 'docs');
 const TARGET_ASSETS = path.join(SITE_ROOT, 'src', 'assets');
+const TARGET_GENERATED = path.join(SITE_ROOT, 'src', 'generated');
 const TARGET_PUBLIC = path.join(SITE_ROOT, 'public');
 const BASE_PATH = '/dmn-compiler-toolkit';
 
@@ -147,13 +148,125 @@ function rewriteLinks(content, sourceRelPosix, fileMap) {
   return out.join('\n');
 }
 
+function extractSidebarConfig() {
+  const cfgPath = path.join(SITE_ROOT, 'astro.config.mjs');
+  const text = fs.readFileSync(cfgPath, 'utf8');
+  const startIdx = text.indexOf('sidebar:');
+  if (startIdx < 0) return [];
+  const arrayStart = text.indexOf('[', startIdx);
+  if (arrayStart < 0) return [];
+  let depth = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inTemplate = false;
+  let escaped = false;
+  let arrayEnd = -1;
+  for (let i = arrayStart; i < text.length; i++) {
+    const ch = text[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (!inDouble && !inTemplate && ch === "'") {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (!inSingle && !inTemplate && ch === '"') {
+      inDouble = !inDouble;
+      continue;
+    }
+    if (!inSingle && !inDouble && ch === '`') {
+      inTemplate = !inTemplate;
+      continue;
+    }
+    if (inSingle || inDouble || inTemplate) continue;
+    if (ch === '[') depth++;
+    else if (ch === ']') {
+      depth--;
+      if (depth === 0) {
+        arrayEnd = i;
+        break;
+      }
+    }
+  }
+  if (arrayEnd < 0) return [];
+  const literal = text.slice(arrayStart, arrayEnd + 1);
+  // Safe evaluation of our own static sidebar array literal in astro.config.mjs
+  return new Function(`return (${literal});`)();
+}
+
+function buildPrintManifest(slugTitles) {
+  const pkgPath = path.join(SITE_ROOT, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const sidebar = extractSidebarConfig();
+  const allSlugs = Array.from(slugTitles.keys()).sort((a, b) => a.localeCompare(b));
+  const seen = new Set();
+  const excludedSlugs = new Set(['playground']);
+
+  function collectItems(entries, out) {
+    for (const entry of entries || []) {
+      if (entry.slug) {
+        const slug = String(entry.slug).replace(/^\/+|\/+$/g, '');
+        if (!excludedSlugs.has(slug) && !seen.has(slug) && slugTitles.has(slug)) {
+          seen.add(slug);
+          out.push({
+            slug,
+            label: entry.label || slugTitles.get(slug),
+            title: slugTitles.get(slug),
+          });
+        }
+      } else if (entry.autogenerate && entry.autogenerate.directory) {
+        const prefix = `${String(entry.autogenerate.directory).replace(/^\/+|\/+$/g, '')}/`;
+        for (const slug of allSlugs) {
+          if (slug.startsWith(prefix) && !excludedSlugs.has(slug) && !seen.has(slug)) {
+            seen.add(slug);
+            out.push({
+              slug,
+              label: slugTitles.get(slug),
+              title: slugTitles.get(slug),
+              subgroup: entry.label || '',
+            });
+          }
+        }
+      } else if (Array.isArray(entry.items)) {
+        collectItems(entry.items, out);
+      }
+    }
+  }
+
+  const sections = [];
+  for (const group of sidebar) {
+    const items = [];
+    collectItems(group.items || [group], items);
+    if (items.length > 0) {
+      sections.push({
+        id: toSlugSegment(group.label || `section-${sections.length + 1}`),
+        label: group.label || 'Documentation',
+        items,
+      });
+    }
+  }
+
+  return {
+    version: pkg.version || '1.7.0',
+    generatedDate: new Date().toISOString().slice(0, 10),
+    sections,
+  };
+}
+
 function main() {
   fs.rmSync(TARGET_DOCS, { recursive: true, force: true });
   fs.rmSync(TARGET_ASSETS, { recursive: true, force: true });
+  fs.rmSync(TARGET_GENERATED, { recursive: true, force: true });
   fs.rmSync(TARGET_PUBLIC, { recursive: true, force: true });
 
   fs.mkdirSync(TARGET_DOCS, { recursive: true });
   fs.mkdirSync(TARGET_ASSETS, { recursive: true });
+  fs.mkdirSync(TARGET_GENERATED, { recursive: true });
   fs.mkdirSync(TARGET_PUBLIC, { recursive: true });
 
   // Logo for Starlight config
@@ -168,6 +281,7 @@ function main() {
 
   const files = walkMarkdown(SOURCE_DOCS);
   const fileMap = new Map();
+  const slugTitles = new Map();
   for (const f of files) {
     fileMap.set(f.rel, toTargetRelPath(f.rel));
   }
@@ -187,6 +301,8 @@ function main() {
     }
 
     const title = extractTitle(raw, f.rel);
+    const slugKey = targetRel.replace(/\.(md|mdx)$/, '');
+    slugTitles.set(slugKey, title);
     let body = stripLeadingH1(raw);
     body = stripGeneratedToc(body);
     body = rewriteLinks(body, f.rel, fileMap);
@@ -303,7 +419,16 @@ function main() {
     fs.writeFileSync(outFull, `${frontmatter}\n\n${outBody}`, 'utf8');
   }
 
-  console.log(`Synced ${files.length} Markdown docs and static assets to docs-site/`);
+  const manifest = buildPrintManifest(slugTitles);
+  fs.writeFileSync(
+    path.join(TARGET_GENERATED, 'print-manifest.json'),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  );
+  const totalChapters = manifest.sections.reduce((acc, sec) => acc + sec.items.length, 0);
+  console.log(
+    `Synced ${files.length} Markdown docs, print manifest (${manifest.sections.length} sections, ${totalChapters} chapters), and static assets to docs-site/`
+  );
 }
 
 main();

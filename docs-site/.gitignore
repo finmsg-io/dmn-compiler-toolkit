@@ -3,4 +3,5 @@ dist/
 .astro/
 src/content/docs/
 src/assets/
+src/generated/
 public/

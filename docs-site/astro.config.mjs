@@ -26,6 +26,9 @@ export default defineConfig({
         baseUrl: 'https://github.com/finmsg-io/dmn-compiler-toolkit/edit/main/docs/',
       },
       customCss: ['./src/styles/custom.css'],
+      components: {
+        SocialIcons: './src/components/HeaderPrintActions.astro',
+      },
       expressiveCode: {
         shiki: {
           langs: [decisionGrammar],
@@ -152,8 +155,8 @@ export default defineConfig({
               return overlay;
             }
 
-            async function renderAllMermaid(mermaid, containers) {
-              const isDark = document.documentElement.dataset.theme === 'dark';
+            async function renderAllMermaid(mermaid, containers, forceLight = false) {
+              const isDark = !forceLight && document.documentElement.dataset.theme === 'dark';
               mermaid.initialize({
                 startOnLoad: false,
                 theme: isDark ? 'dark' : 'neutral',
@@ -196,10 +199,25 @@ export default defineConfig({
               }
               if (!wrappers.length) return;
               await renderAllMermaid(mermaid, wrappers);
+              window.__dmnMermaidState = { mermaid, wrappers };
               new MutationObserver(() => {
                 renderAllMermaid(mermaid, wrappers);
               }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             }
+
+            window.dmnPrintPage = async function () {
+              const state = window.__dmnMermaidState;
+              const wasDark = document.documentElement.dataset.theme === 'dark';
+              if (state && wasDark && state.wrappers.length) {
+                await renderAllMermaid(state.mermaid, state.wrappers, true);
+                const restore = () => {
+                  renderAllMermaid(state.mermaid, state.wrappers, false);
+                  window.removeEventListener('afterprint', restore);
+                };
+                window.addEventListener('afterprint', restore);
+              }
+              window.print();
+            };
 
             if (document.readyState === 'loading') {
               document.addEventListener('DOMContentLoaded', initMermaid);

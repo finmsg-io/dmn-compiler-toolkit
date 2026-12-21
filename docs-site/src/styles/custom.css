@@ -279,3 +279,141 @@
 :root[data-theme='dark'] #dmn-wasm-playground .dmn-pg-drop code {
   background: rgba(148, 163, 184, 0.16);
 }
+
+/* Header Print / Export PDF action pills */
+.dmn-header-print-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-end: 0.35rem;
+}
+
+.dmn-header-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.dmn-header-print-btn:hover {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-accent);
+}
+
+@media (max-width: 64rem) {
+  .dmn-header-print-btn span {
+    display: none;
+  }
+}
+
+/* Crisp Print / Save-as-PDF layout for every Starlight page */
+@page {
+  size: A4;
+  margin: 16mm 14mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --sl-color-bg: #ffffff;
+    --sl-color-bg-nav: #f8fafc;
+    --sl-color-bg-sidebar: #ffffff;
+    --sl-color-text: #0f172a;
+    --sl-color-white: #0f172a;
+    --sl-color-gray-1: #0f172a;
+    --sl-color-gray-2: #334155;
+    --sl-color-gray-3: #475569;
+    --sl-color-hairline-light: #cbd5e1;
+    --sl-color-accent: #0284c7;
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide Starlight navigation chrome and interactive overlays */
+  header.header,
+  nav.sidebar,
+  .sidebar-pane,
+  .right-sidebar-container,
+  starlight-toc,
+  mobile-starlight-toc,
+  .pagination-links,
+  footer .meta,
+  .edit-link,
+  .sl-banner,
+  .dmn-header-print-actions,
+  .mermaid-zoom-trigger,
+  .mermaid-lightbox,
+  .expressive-code .copy {
+    display: none !important;
+  }
+
+  .main-frame,
+  .main-pane,
+  .content-panel,
+  .sl-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    border: none !important;
+  }
+
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  pre,
+  blockquote,
+  table,
+  tr,
+  img,
+  .mermaid-diagram,
+  .expressive-code {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .expressive-code .frame {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .expressive-code pre,
+  .sl-markdown-content pre {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow: visible !important;
+  }
+
+  .mermaid-diagram {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.75rem !important;
+  }
+
+  a {
+    color: #0f172a !important;
+    text-decoration: none;
+  }
+}
