@@ -904,7 +904,7 @@ final class KqlExpressionEmitter {
 			List<String> inLiterals = tryExtractConstantEqualitySet(tests.tests());
 			if (inLiterals != null) {
 				String op = tests.negated() ? " !in (" : " in (";
-				return "(" + targetExpr + op + String.join(", ", inLiterals) + ")";
+				return "(" + targetExpr + op + String.join(", ", inLiterals) + "))";
 			}
 		}
 		List<String> disjuncts = new ArrayList<>();

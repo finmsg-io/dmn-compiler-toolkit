@@ -93,9 +93,10 @@ class DmnKqlKustainerBenchmarkTest {
 		// Verify SQL-OPT-02 balanced binary range-tree lowering (iff(isnull(...)) on
 		// 32-rule table)
 		assertThat(kql).contains("iff(isnull(");
-		// Verify KQL vectorized hash-set `in (...)` lowering
-		assertThat(kql).contains(" in (\"US\", \"CA\", \"MX\", \"GB\", \"DE\", \"FR\", \"NL\", \"CH\")");
-		assertThat(kql).contains(" in (\"JP\", \"SG\", \"AU\", \"NZ\")");
+		// Verify KQL vectorized hash-set `in (...)` lowering with balanced parentheses
+		assertThat(kql).contains(" in (\"US\", \"CA\", \"MX\", \"GB\", \"DE\", \"FR\", \"NL\", \"CH\"))");
+		assertThat(kql).contains(" in (\"JP\", \"SG\", \"AU\", \"NZ\"))");
+		assertThat(kql.chars().filter(c -> c == '(').count()).isEqualTo(kql.chars().filter(c -> c == ')').count());
 
 		double usPerGen = (elapsedNs / 1e3) / iters;
 		System.out.printf(Locale.ROOT, "=== SQL-OPT-03 KQL Codegen & Optimization Check ===%n"
