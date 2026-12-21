@@ -29,7 +29,7 @@ rustup target add wasm32-unknown-unknown
 
 ```bash
 # Using the runnable CLI JAR (or native dmnc binary)
-java -jar dmn-compiler/target/dmn-compiler-1.5.2-cli.jar compile \
+java -jar dmn-compiler/target/dmn-compiler-1.7.0-cli.jar compile \
   examples/pattern-catalog/tiered-fee-schedule.decision \
   --out build/tiered-fee-schedule.dmnir
 ```
@@ -132,13 +132,14 @@ export default {
 };
 ```
 
-### 3.4 Raw Linear-Memory ABI (Polyglot Hosts: Wasmtime, Go, Python, .NET)
+### 3.4 Frozen `wasm_abi` v1 Linear-Memory Contract (Polyglot Hosts: Wasmtime, Go, Python, .NET)
 
-Any WebAssembly runtime can call the exported C-ABI functions directly without JavaScript:
+The `wasm_abi` v1 C-ABI contract is **frozen as of `v1.7.0`** (breaking changes require incrementing `dmn_abi_version()` to `2`). Any WebAssembly runtime can call the exported C-ABI functions directly without JavaScript:
 
 | Export | Signature | Contract |
 | --- | --- | --- |
 | `memory` | Linear memory | Shared UTF-8 byte buffer between host and guest |
+| `dmn_abi_version` | `() -> u32` | Returns `1` for the frozen `wasm_abi` v1 contract |
 | `dmn_alloc` | `(len: usize) -> *mut u8` | Allocates `len` bytes in guest linear memory |
 | `dmn_dealloc` | `(ptr: *mut u8, len: usize)` | Frees a buffer previously allocated by `dmn_alloc` or returned by `dmn_eval_json` / `dmn_schema_json` |
 | `dmn_schema_json` | `() -> u64` | Returns packed `(out_ptr << 32) \| out_len` pointing to a newly allocated UTF-8 JSON schema (`model`, `inputs`, `decisions`) |

@@ -277,7 +277,7 @@ pub const WASM_HOST_MJS: &str = r#"// Minimal zero-dependency ES module host for
 export async function loadDmnWasm(wasmBytesOrModule) {
   const instantiated = await WebAssembly.instantiate(wasmBytesOrModule, {});
   const instance = instantiated.instance ?? instantiated;
-  const { memory, dmn_alloc, dmn_dealloc, dmn_eval_json, dmn_schema_json } = instance.exports;
+  const { memory, dmn_abi_version, dmn_alloc, dmn_dealloc, dmn_eval_json, dmn_schema_json } = instance.exports;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8");
   let cachedSchema;
@@ -294,6 +294,9 @@ export async function loadDmnWasm(wasmBytesOrModule) {
 
   return {
     instance,
+    abiVersion() {
+      return typeof dmn_abi_version === "function" ? Number(dmn_abi_version()) : 1;
+    },
     schema() {
       if (cachedSchema !== undefined) {
         return cachedSchema;
@@ -589,7 +592,13 @@ pub const WASM_BROWSER_HTML: &str = r#"<!doctype html>
 </html>
 "#;
 
-const WASM_ABI_RUNTIME: &str = r#"    #[unsafe(no_mangle)]
+const WASM_ABI_RUNTIME: &str = r#"    /// Frozen `wasm_abi` contract major version (`1` as of v1.7.0).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn dmn_abi_version() -> u32 {
+        1
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn dmn_alloc(len: usize) -> *mut u8 {
         let mut buf = Vec::<u8>::with_capacity(len.max(1));
         let ptr = buf.as_mut_ptr();

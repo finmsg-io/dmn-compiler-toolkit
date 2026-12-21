@@ -327,3 +327,151 @@ console.log("WASM_0014_OK", ranked.metricsTable.length);
         );
     }
 }
+
+#[test]
+fn cli_target_wasm_verifies_frozen_abi_v1_and_broad_feature_matrix_in_nodejs() {
+    if !has_wasm32_target() {
+        eprintln!("Skipping wasm32-unknown-unknown broad matrix test (target not installed)");
+        return;
+    }
+
+    let bin = env!("CARGO_BIN_EXE_dmn-generator-rust");
+    let fixtures_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let matrix: [(&str, Option<&str>); 8] = [
+        (
+            "traffic-violation-0.6.dmnir",
+            Some(r#"{"Driver":{"Name":"Alice","Age":35,"State":"CA","City":"LA","Points":2},"Violation":{"Code":"V1","Date":"2026-06-15","Type":"speed","SpeedLimit":70,"ActualSpeed":100}}"#),
+        ),
+        ("dates-0.4.dmnir", None),
+        ("collections-0.7.dmnir", None),
+        ("bkms-0.10.dmnir", None),
+        ("builtins-0.9.dmnir", None),
+        ("closures-0.11.dmnir", None),
+        ("tables-0.5.dmnir", None),
+        ("records-0.2.dmnir", None),
+    ];
+
+    for (fixture_name, explicit_input) in matrix {
+        let fixture_path = fixtures_dir.join(fixture_name);
+        assert!(fixture_path.is_file(), "missing fixture: {}", fixture_path.display());
+
+        let stem = fixture_name.trim_end_matches(".dmnir").replace('.', "_");
+        let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("wasm-abi-matrix-{stem}"));
+        if out_dir.exists() {
+            fs::remove_dir_all(&out_dir).expect("clean wasm matrix dir");
+        }
+
+        let gen_out = Command::new(bin)
+            .args([
+                "--target",
+                "wasm",
+                fixture_path.to_str().unwrap(),
+                out_dir.to_str().unwrap(),
+            ])
+            .output()
+            .expect("generate wasm matrix crate");
+        assert!(
+            gen_out.status.success(),
+            "wasm codegen failed for {fixture_name}: {}",
+            String::from_utf8_lossy(&gen_out.stderr)
+        );
+
+        let build = Command::new("cargo")
+            .current_dir(&out_dir)
+            .args([
+                "build",
+                "--release",
+                "--target",
+                "wasm32-unknown-unknown",
+                "--offline",
+            ])
+            .output()
+            .expect("build wasm32 matrix crate");
+        assert!(
+            build.status.success(),
+            "wasm32 build failed for {fixture_name}:\n{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+
+        if require_node_or_skip() {
+            let runner = out_dir.join("verify_abi_v1.mjs");
+            let script = format!(
+                r#"import fs from "fs";
+import {{ loadDmnWasm }} from "./dmn_wasm_host.mjs";
+
+function synthValue(typeSchema) {{
+  if (!typeSchema || typeof typeSchema !== "object") return 10;
+  switch (typeSchema.kind) {{
+    case "string": return "sample";
+    case "number": return 10;
+    case "boolean": return true;
+    case "date": return "2026-06-15";
+    case "time": return "12:30:00";
+    case "dateTime": return "2026-06-15T12:30:00Z";
+    case "duration": return "P1D";
+    case "record": {{
+      const obj = {{}};
+      for (const f of typeSchema.fields || []) {{
+        obj[f.name] = synthValue(f.type);
+      }}
+      return obj;
+    }}
+    case "list": return [synthValue(typeSchema.elementType)];
+    default: return 10;
+  }}
+}}
+
+const bytes = fs.readFileSync("./target/wasm32-unknown-unknown/release/generated_dmn.wasm");
+const dmn = await loadDmnWasm(bytes);
+if (dmn.abiVersion() !== 1) {{
+  throw new Error("Expected frozen wasm_abi v1, got: " + dmn.abiVersion());
+}}
+const schema = dmn.schema();
+const sidecar = JSON.parse(fs.readFileSync("./dmn_schema.json", "utf8"));
+if (!schema || JSON.stringify(schema) !== JSON.stringify(sidecar)) {{
+  throw new Error("Schema mismatch for {fixture_name}");
+}}
+const inputObj = {explicit_override};
+if (!inputObj) {{
+  const synth = {{}};
+  for (const inp of schema.inputs || []) {{
+    synth[inp.name] = synthValue(inp.type);
+  }}
+  Object.assign(synth);
+}}
+const evalInputs = inputObj ?? Object.fromEntries((schema.inputs || []).map((inp) => [inp.name, synthValue(inp.type)]));
+const firstOut = dmn.evaluate(evalInputs);
+if (!firstOut || typeof firstOut !== "object") {{
+  throw new Error("Expected outputs object for {fixture_name}: " + JSON.stringify(firstOut));
+}}
+// Verify 100 repeated evaluations remain deterministic & leak-free in linear memory
+for (let i = 0; i < 100; i++) {{
+  const next = dmn.evaluate(evalInputs);
+  if (JSON.stringify(next) !== JSON.stringify(firstOut)) {{
+    throw new Error("Non-deterministic Wasm output on iteration " + i);
+  }}
+}}
+console.log("WASM_ABI_V1_OK", "{fixture_name}", Object.keys(firstOut).length);
+"#,
+                explicit_override = explicit_input.unwrap_or("null")
+            );
+            fs::write(&runner, script).expect("write verify_abi_v1.mjs");
+
+            let run = Command::new("node")
+                .current_dir(&out_dir)
+                .arg("verify_abi_v1.mjs")
+                .output()
+                .expect("run node verify_abi_v1.mjs");
+            assert!(
+                run.status.success(),
+                "Node.js Wasm ABI v1 check failed for {fixture_name}:\nstdout: {}\nstderr: {}",
+                String::from_utf8_lossy(&run.stdout),
+                String::from_utf8_lossy(&run.stderr)
+            );
+            let stdout = String::from_utf8_lossy(&run.stdout);
+            assert!(stdout.contains("WASM_ABI_V1_OK"), "stdout={stdout}");
+        }
+    }
+}

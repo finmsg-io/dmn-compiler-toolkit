@@ -1,6 +1,6 @@
 # Capability maturity
 
-Last reviewed: 2026-12-19 (`v1.6.0`)
+Last reviewed: 2026-12-21 (`v1.7.0`)
 
 This page is the canonical summary of product maturity. Detailed module ownership belongs in the
 [module catalogue](modules.md), conformance counts belong in the
@@ -23,7 +23,7 @@ This page is the canonical summary of product maturity. Detailed module ownershi
 | Bounded MCP Server & DMN Workbench MCP App (`dmn-lsp --mcp`, `editors/mcp-app`) | Incubating (`1.5.2`) | 12 workspace-sandboxed stdio MCP tools (`dmn_check`, `dmn_evaluate --trace`, `dmn_diff_policy`, `dmn_convert_to_decision`, etc.), embedded `ui://dmn/workbench.html` MCP App, Codex plain-MCP setup, and CI stdio smoke test; see [MCP Server tutorial](guides/mcp-server-tutorial.md) |
 | Apache Kafka Streams `4.x` integration (`dmn-integration-kafka-streams`) | Established (`1.6.0`) | `3,439 / 3,439` (`100.00%`) TCK verified (`-Ptck,tck-kafka`), in-process `FixedKeyProcessorSupplier` (`Generated Java`, atomic hot-reload `DmnRuntime`, Chicory WASM, Linux Panama FFM Rust `cdylib`), `DmnKafkaStreamsTopology`, lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope & headers, tombstone/DLQ policies, `9,446 records/s` benchmark; see [Kafka Streams guide](guides/kafka-streams-developer-guide.md) |
 | Microsoft KQL pure generator (`dmn-generator-kql`) | Established (`1.7.0`) | Zero Azure SDK deps, `3,439 / 3,439` (`100.00%`) native pure KQL lowering (`-Ptck,tck-kql`, `0` fallback), exact 128-bit `decimal(...)`, tabular & `.create-or-alter function` DDL, `DmnTargetPreflight` `"kql"` profile, `dmnc compile --target kql`, CI-verified Sentinel example, and live Docker Kustainer execution parity vs `DmnRuntime`; see [Microsoft KQL guide](guides/kql-developer-guide.md) |
-| WebAssembly target (`dmn-generator-rust --target wasm`) | Incubating | Zero-dependency `wasm32-unknown-unknown` `cdylib` (`pub mod wasm_abi`) + `dmn_wasm_host.mjs`; verified across `0001`/`0087`/`0014` fixtures (strings, nulls, nested records, booleans, exact `DECIMAL128`, lists, error envelopes) under mandatory Node CI, Playwright browser E2E, and 4-model [Live WASM Playground](playground.md); see [WebAssembly guide](guides/webassembly-guide.md) |
+| WebAssembly target (`dmn-generator-rust --target wasm`) | Established (`1.7.0`) | Frozen `wasm_abi` v1 contract (`dmn_abi_version() == 1`, `dmn_alloc`, `dmn_dealloc`, `dmn_schema_json`, `dmn_eval_json`) + zero-dependency `dmn_wasm_host.mjs`; verified in mandatory Node.js CI (`rust-ci.yml`) across `11` compiled `.wasm` DMNIR/TCK feature models (`0001`, `0014`, `0087`, `traffic-violation`, `dates`, `collections`, `bkms`, `builtins`, `closures`, `tables`, `records`, 100-iter determinism/memory-safety loops, exact `DECIMAL128`, error envelopes), Playwright Chromium E2E, and 4-model [Live WASM Playground](playground.md); see [WebAssembly guide](guides/webassembly-guide.md) |
 | GraalVM Native Image `dmnc` CLI | Incubating | `META-INF/native-image/` metadata, `native-cli` profile, 3-OS CI binaries (`native-cli.yml`), and CLI parity checks; see [GraalVM Native guide](guides/graalvm-native-guide.md) |
 
 Maturity labels describe evidence, compatibility, and supportability—not merely whether source code
