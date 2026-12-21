@@ -168,7 +168,8 @@ class DmnKqlKustainerBenchmarkTest {
 
 			// Warmup + 3 measured iterations
 			HttpResponse<String> warm = postKql(http, baseUrl + "/v2/rest/query", "NetDefaultDB", benchQuery);
-			assertThat(warm.statusCode()).as("Kustainer warmup: " + warm.body()).isEqualTo(200);
+			assertThat(warm.statusCode()).as("Kustainer warmup failed (query=%s): %s", benchQuery, warm.body())
+					.isEqualTo(200);
 			assertThat(warm.body()).contains(String.valueOf(rows));
 
 			long bestNs = Long.MAX_VALUE;
@@ -191,8 +192,8 @@ class DmnKqlKustainerBenchmarkTest {
 		String body = "{\"db\":" + KqlTypeMapper.stringLiteral(db) + ",\"csl\":" + KqlTypeMapper.stringLiteral(csl)
 				+ "}";
 		HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url)).header("Content-Type", "application/json")
-				.timeout(Duration.ofSeconds(60)).POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-				.build();
+				.header("Accept", "application/json").timeout(Duration.ofSeconds(60))
+				.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
 		return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 	}
 }
