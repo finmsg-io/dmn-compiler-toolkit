@@ -113,6 +113,12 @@ jobs:
       - name: Verify complete Apache Kafka Streams 4.x TCK gate
         run: mvn --batch-mode -Ptck,tck-kafka -pl dmn-tck-runner -am -Dtest=KafkaStreamsTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
 
+      - name: Verify complete Microsoft KQL TCK gate
+        run: mvn --batch-mode -Ptck,tck-kql -pl dmn-tck-runner -am -Dtest=KqlTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Verify complete DuckDB SQL TCK gate
+        run: mvn --batch-mode -Ptck,tck-duckdb -pl dmn-tck-runner -am -Dtest=DuckDbTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
+
       - name: Validate VS Code extension compile and VSIX packaging before publication
         shell: bash
         run: |
