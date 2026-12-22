@@ -1,4 +1,4 @@
-# Experimental portable DMNIR
+# Portable DMNIR (`v1.0`)
 
 The `dmn-ir-protobuf` module defines the structured portable DMNIR wire contract (`dmnir/v0/dmnir.proto`).
 `dmn-ir-codec` adds bounded decoding, strict unknown-field rejection, canonical-wire SHA-256 digesting (`DmnIrCanonicalizer` / `VerifiedArtifact.sha256()`), and validation for **`DMNIR v1.0`** (default emitted format) alongside legacy `1.2.0` profiles `0.0` through `0.11` (see [ADR-0027](architecture/adr/adr-0027-dmnir-v1-compatibility-and-canonical-digest.md)):
@@ -57,7 +57,7 @@ pass the existing reader and its default resource limits. Source parsing uses ex
 limits; this producer does not promise bounded allocation before source compilation.
 
 XML vocabulary, source formatting, documentation, labels, diagrams and source locations are not
-retained by this experimental profile. It is a semantic scalar subset, not a lossless XML archive.
+retained by this portable profile. It is a semantic scalar subset, not a lossless XML archive.
 Original XML and FEEL source text are not embedded in the artifact.
 
 ## Structured scalar expressions (schema 0.1)
@@ -361,7 +361,7 @@ The reader preserves scale and trailing coefficient zeros, including negative sc
 - Each decision appears exactly once in the schedule. Decision dependencies precede their
   consumers, detecting cycles without recursive graph traversal. Inputs are outside the schedule.
 
-These checks establish validity for the experimental portable profiles. Collections beyond named scalar lists,
+These checks establish validity for the portable profiles. Collections beyond named scalar lists,
 functions, broader constraints and temporal values beyond civil dates remain outside this schema.
 
 ## Strict compatibility and diagnostics
@@ -369,7 +369,7 @@ functions, broader constraints and temporal values beyond civil dates remain out
 The reader rejects unknown fields, duplicate singular/oneof selections, wrong wire types,
 out-of-range scalar encodings, malformed UTF-8, incompatible wire/semantic versions, unknown
 required capabilities, and unsupported expression/type alternatives. Generic Protobuf decoding
-may accept some of those inputs; this experimental profile intentionally has a stricter policy.
+may accept some of those inputs; this portable profile intentionally has a stricter policy.
 No canonical-byte or semantic-content-digest guarantee follows from that policy.
 
 Validation is fail-fast and deterministic for the same bytes and limits. Diagnostics identify an
