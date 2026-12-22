@@ -6,7 +6,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-const app = new App({ name: "dmn-workbench", version: "1.6.0" }, {});
+const app = new App({ name: "dmn-workbench", version: "1.7.0" }, {});
 
 let currentPath = "";
 let activeTab = "eval";
@@ -52,6 +52,7 @@ function showTab(name) {
     ["tabDiff", "panelDiff", "diff"],
     ["tabConvert", "panelConvert", "convert"],
     ["tabPreview", "panelPreview", "preview"],
+    ["tabImportKql", "panelImportKql", "importKql"],
   ]) {
     $(tabId).classList.toggle("active", key === name);
     $(panelId).hidden = key !== name;
@@ -863,6 +864,80 @@ $("btnRunPreview").addEventListener("click", runPreviewTarget);
 $("previewTarget").addEventListener("change", runPreviewTarget);
 $("previewMode").addEventListener("change", runPreviewTarget);
 $("btnCopyPreview").addEventListener("click", () => copyText($("previewOut").textContent, $("btnCopyPreview")));
+$("tabImportKql").addEventListener("click", () => showTab("importKql"));
+$("btnRunCounterfactual").addEventListener("click", runCounterfactual);
+$("btnRunImportKql").addEventListener("click", runImportKql);
+$("btnCopyImportKql").addEventListener("click", () => copyText($("importKqlOut").textContent, $("btnCopyImportKql")));
+
+async function runCounterfactual() {
+  if (!currentPath) return;
+  const decision = $("cfDecision").value.trim();
+  const desiredRaw = $("cfDesired").value.trim();
+  if (!decision || !desiredRaw) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = "Enter both Decision name and Desired JSON output (e.g. \"APPROVED\" or true).";
+    return;
+  }
+  let inputs = {};
+  let desiredOutput;
+  try {
+    inputs = JSON.parse($("evalInputs").value || "{}");
+    desiredOutput = JSON.parse(desiredRaw);
+  } catch (e) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = `Invalid JSON: ${e.message}`;
+    return;
+  }
+  const immutable = ($("cfImmutable").value || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  setStatus("Solving counterfactual...");
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_counterfactual",
+      arguments: { path: currentPath, decision, inputs, desiredOutput, immutable },
+    });
+    const data = parseToolPayload(res);
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = JSON.stringify(data, null, 2);
+    setStatus(data?.ok ? `Counterfactual: ${data.status}` : `Counterfactual: ${data?.status || "none"}`, data?.ok ? "ok" : "warn");
+  } catch (err) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("Counterfactual error", "err");
+  }
+}
+
+async function runImportKql() {
+  const kql = $("importKqlInput").value.trim();
+  if (!kql) {
+    $("importKqlOut").textContent = "Paste a KQL query above first.";
+    return;
+  }
+  const modelName = $("importKqlModelName").value.trim() || "ImportedKqlPolicy";
+  setStatus("Lifting KQL to .decision...");
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_import_kql",
+      arguments: { kql, modelName },
+    });
+    const data = parseToolPayload(res);
+    if (data?.ok && data?.dsl) {
+      const diagCount = Array.isArray(data.diagnostics) ? data.diagnostics.length : 0;
+      $("importKqlMeta").textContent = `Lifted ${data.decisions?.length ?? 0} decision(s), ${diagCount} diagnostic(s).`;
+      $("importKqlOut").textContent = data.dsl;
+      setStatus("KQL lifted", "ok");
+    } else {
+      $("importKqlMeta").textContent = "KQL import reported errors.";
+      $("importKqlOut").textContent = JSON.stringify(data, null, 2);
+      setStatus("KQL import failed", "warn");
+    }
+  } catch (err) {
+    $("importKqlOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("KQL import error", "err");
+  }
+}
 
 async function runPreviewTarget() {
   if (!currentPath) return;

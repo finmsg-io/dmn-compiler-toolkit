@@ -1692,6 +1692,7 @@ public final class DmnDslCli {
 		String from = "kql";
 		String modelName = null;
 		Path outPath = null;
+		boolean verifyCpSat = false;
 		for (int i = 2; i < args.length; i++) {
 			String a = args[i];
 			if ("--from".equals(a) && i + 1 < args.length) {
@@ -1706,6 +1707,8 @@ public final class DmnDslCli {
 				outPath = Path.of(args[++i]).toAbsolutePath().normalize();
 			} else if (a.startsWith("--out=")) {
 				outPath = Path.of(a.substring("--out=".length())).toAbsolutePath().normalize();
+			} else if ("--verify-cpsat".equals(a)) {
+				verifyCpSat = true;
 			} else {
 				return usageError("import", json, "Unknown option: " + a);
 			}
@@ -1739,6 +1742,25 @@ public final class DmnDslCli {
 			}
 			Files.writeString(outPath, res.dsl(), StandardCharsets.UTF_8);
 		}
+		Map<String, Object> cpsatAudit = null;
+		if (verifyCpSat) {
+			DmnSource liftedSrc = new DmnSource(
+					DmnSourceId.of(outPath != null ? outPath.toUri().toString() : "urn:dmnc:import:kql.decision"),
+					res.dsl().getBytes(StandardCharsets.UTF_8));
+			DmnCompilationResult comp = new DmnCompiler().compile(liftedSrc);
+			if (comp.isSuccess() && comp.compiledModel().isPresent()) {
+				var verifier = ServiceLoader.load(io.finmsg.dmn.compiler.fixture.DmnTableHealthVerifierProvider.class)
+						.findFirst();
+				if (verifier.isPresent()) {
+					cpsatAudit = verifier.get().proveTableHealth(comp.compiledModel().get(), null);
+				} else {
+					cpsatAudit = Map.of("ok", false, "available", false, "message",
+							"Add io.finmsg.dmn:dmn-verifier-ortools to the classpath to run --verify-cpsat.");
+				}
+			} else {
+				cpsatAudit = Map.of("ok", false, "error", "Lifted model failed to compile: " + comp.diagnostics());
+			}
+		}
 		if (json) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"command\":\"import\",\"ok\":true,\"exitCode\":0,\"from\":\"kql\",\"modelName\":")
@@ -1751,6 +1773,10 @@ public final class DmnDslCli {
 			if (outPath != null) {
 				sb.append(",\"outputPath\":").append(jsonStr(outPath.toString()));
 			}
+			if (cpsatAudit != null) {
+				sb.append(",\"cpsatAudit\":");
+				appendJsonValue(sb, cpsatAudit);
+			}
 			sb.append(",\"dsl\":").append(jsonStr(res.dsl())).append('}');
 			out.println(sb);
 		} else {
@@ -1759,6 +1785,9 @@ public final class DmnDslCli {
 						+ res.diagnostics().size() + " diagnostic(s))");
 			} else {
 				out.print(res.dsl());
+			}
+			if (cpsatAudit != null) {
+				out.println("CP-SAT audit: " + cpsatAudit);
 			}
 		}
 		return EXIT_OK;

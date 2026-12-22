@@ -79,10 +79,11 @@ class DmnKqlImporterTest {
 		int rc = new DmnDslCli(new PrintStream(out, true, StandardCharsets.UTF_8),
 				new PrintStream(err, true, StandardCharsets.UTF_8))
 				.run(new String[]{"import", kqlFile.toString(), "--from", "kql", "--out", outFile.toString(),
-						"--format", "json"});
+						"--verify-cpsat", "--format", "json"});
 		assertEquals(0, rc, err.toString(StandardCharsets.UTF_8));
 		String json = out.toString(StandardCharsets.UTF_8);
 		assertTrue(json.contains("\"ok\":true"), json);
+		assertTrue(json.contains("\"cpsatAudit\""), json);
 		assertTrue(json.contains("summarize"), json);
 		assertTrue(Files.isRegularFile(outFile));
 

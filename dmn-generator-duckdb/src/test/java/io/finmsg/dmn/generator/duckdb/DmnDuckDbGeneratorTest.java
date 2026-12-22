@@ -123,6 +123,41 @@ class DmnDuckDbGeneratorTest {
 		}
 	}
 
+	@Test
+	void executesForFilterQuantifiedAndListBuiltinsLiveInDuckDb() throws Exception {
+		String listModel = """
+				model DuckDbListAndFor
+				namespace "urn:test:duckdb:lists"
+
+				input Base: number
+
+				decision HasLarge: boolean
+				  requires Base
+				  = some v in (for x in [1, 2, 3] return x * Base) satisfies v >= 20
+
+				decision CombinedCount: number
+				  requires Base
+				  = count(union([Base, 10], [10, 20]))
+				""";
+
+		DmnCompiledModel compiled = compileModel(listModel);
+		DmnDuckDbGeneratorResult result = new DmnDuckDbGenerator().generate(compiled.optimizedModel(),
+				DmnDuckDbGeneratorOptions.of("list_inputs", invertSlots(compiled)));
+
+		try (Connection conn = DriverManager.getConnection("jdbc:duckdb:"); Statement st = conn.createStatement()) {
+			st.execute("CREATE TABLE list_inputs (Base DECIMAL(38,10))");
+			st.execute("INSERT INTO list_inputs VALUES (10), (5)");
+			try (ResultSet rs = st.executeQuery(result.allDecisionsSql().replace(";", "") + " ORDER BY Base DESC")) {
+				assertThat(rs.next()).isTrue();
+				assertThat(rs.getBoolean("HasLarge")).isTrue();
+				assertThat(rs.getBigDecimal("CombinedCount").compareTo(BigDecimal.valueOf(2))).isZero();
+				assertThat(rs.next()).isTrue();
+				assertThat(rs.getBoolean("HasLarge")).isFalse();
+				assertThat(rs.getBigDecimal("CombinedCount").compareTo(BigDecimal.valueOf(3))).isZero();
+			}
+		}
+	}
+
 	private static DmnCompiledModel compileModel(String dsl) {
 		DmnSource src = new DmnSource(DmnSourceId.of("urn:test:duckdb.decision"), dsl.getBytes(StandardCharsets.UTF_8));
 		DmnCompilationResult res = new DmnCompiler().compile(src);

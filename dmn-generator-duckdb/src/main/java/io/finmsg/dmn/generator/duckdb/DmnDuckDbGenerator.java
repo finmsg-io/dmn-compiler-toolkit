@@ -48,8 +48,11 @@ public final class DmnDuckDbGenerator {
 			}
 		}
 
-		List<RuntimeDecision> ordered = topologicalOrder(model.decisions());
-		DuckDbExpressionEmitter emitter = new DuckDbExpressionEmitter(slotNames, bkmBySlot, decType);
+		List<RuntimeDecision> ordered = selectAndOrderDecisions(model.decisions(), options.targetDecisionIds());
+		Map<Integer, Map<String, RuntimeFunctionDefinition>> contextFunctions = extractContextFunctions(model);
+		DuckDbExpressionEmitter emitter = new DuckDbExpressionEmitter(slotNames, bkmBySlot, contextFunctions,
+				options.externalJavaPolicy(), decType);
+		DuckDbConstantFolder constFolder = new DuckDbConstantFolder(model, options.externalJavaPolicy(), decType);
 
 		Map<String, String> outputColumns = new LinkedHashMap<>();
 		StringBuilder cte = new StringBuilder();
@@ -63,7 +66,7 @@ public final class DmnDuckDbGenerator {
 				continue;
 			}
 			String colName = slotNames.get(dec.resultSlot());
-			String sqlExpr = emitter.emitDecision(dec);
+			String sqlExpr = constFolder.tryFoldDecisionToSql(dec).orElseGet(() -> emitter.emitDecision(dec));
 			String nextCte = "_dmn_step_" + stepIdx++;
 			cte.append(",\n").append(nextCte).append(" AS (\n  SELECT\n    *,\n    ").append(sqlExpr).append(" AS ")
 					.append(DuckDbTypeMapper.quoteIdentifier(colName)).append("\n  FROM ").append(prevCte)
@@ -84,28 +87,74 @@ public final class DmnDuckDbGenerator {
 		return new DmnDuckDbGeneratorResult(files, inputColumns, outputColumns);
 	}
 
-	private static List<RuntimeDecision> topologicalOrder(List<RuntimeDecision> decisions) {
+	private static Map<Integer, Map<String, RuntimeFunctionDefinition>> extractContextFunctions(RuntimeModel model) {
+		Map<Integer, Map<String, RuntimeFunctionDefinition>> result = new HashMap<>();
+		for (RuntimeDecision decision : model.decisions()) {
+			if (decision.expression().isPresent()
+					&& decision.expression().get() instanceof RuntimeContextExpression ctx) {
+				Map<String, RuntimeFunctionDefinition> fns = new LinkedHashMap<>();
+				collectContextFunctions("", ctx, fns);
+				if (!fns.isEmpty()) {
+					result.put(decision.resultSlot(), fns);
+				}
+			}
+		}
+		return result;
+	}
+
+	private static void collectContextFunctions(String prefix, RuntimeContextExpression ctx,
+			Map<String, RuntimeFunctionDefinition> out) {
+		for (RuntimeContextEntry entry : ctx.entries()) {
+			if (entry.name().isEmpty()) {
+				continue;
+			}
+			String key = prefix.isEmpty() ? entry.name() : prefix + "." + entry.name();
+			if (entry.expression() instanceof RuntimeFunctionDefinition fn) {
+				out.put(key, fn);
+			} else if (entry.expression() instanceof RuntimeContextExpression nested) {
+				collectContextFunctions(key, nested, out);
+			}
+		}
+	}
+
+	private static List<RuntimeDecision> selectAndOrderDecisions(List<RuntimeDecision> decisions,
+			Set<Integer> targetDecisionIds) {
+		Map<Integer, RuntimeDecision> byId = new LinkedHashMap<>();
 		Map<Integer, RuntimeDecision> bySlot = new LinkedHashMap<>();
 		for (RuntimeDecision d : decisions) {
+			byId.put(d.id(), d);
 			bySlot.put(d.resultSlot(), d);
+		}
+		List<RuntimeDecision> roots = new ArrayList<>();
+		if (targetDecisionIds == null || targetDecisionIds.isEmpty()) {
+			roots.addAll(decisions);
+		} else {
+			for (RuntimeDecision d : decisions) {
+				if (targetDecisionIds.contains(d.id())) {
+					roots.add(d);
+				}
+			}
 		}
 		List<RuntimeDecision> ordered = new ArrayList<>(decisions.size());
 		Set<Integer> visited = new HashSet<>();
-		for (RuntimeDecision d : decisions) {
-			visit(d, bySlot, visited, ordered);
+		for (RuntimeDecision d : roots) {
+			visit(d, byId, bySlot, visited, ordered);
 		}
 		return ordered;
 	}
 
-	private static void visit(RuntimeDecision dec, Map<Integer, RuntimeDecision> bySlot, Set<Integer> visited,
-			List<RuntimeDecision> ordered) {
-		if (!visited.add(dec.resultSlot())) {
+	private static void visit(RuntimeDecision dec, Map<Integer, RuntimeDecision> byId,
+			Map<Integer, RuntimeDecision> bySlot, Set<Integer> visited, List<RuntimeDecision> ordered) {
+		if (!visited.add(dec.id())) {
 			return;
 		}
-		for (int depSlot : dec.dependencies()) {
-			RuntimeDecision dep = bySlot.get(depSlot);
-			if (dep != null) {
-				visit(dep, bySlot, visited, ordered);
+		for (int dep : dec.dependencies()) {
+			RuntimeDecision depDec = byId.get(dep);
+			if (depDec == null) {
+				depDec = bySlot.get(dep);
+			}
+			if (depDec != null) {
+				visit(depDec, byId, bySlot, visited, ordered);
 			}
 		}
 		ordered.add(dec);

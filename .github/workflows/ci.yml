@@ -72,7 +72,7 @@ jobs:
 
       - name: Verify feature branch reactor and formatting without full TCK
         if: steps.impact.outputs.heavy == 'true' && github.event_name == 'push' && github.ref != 'refs/heads/main'
-        run: mvn --batch-mode -Pformat verify
+        run: mvn --batch-mode -T 2 -Pformat verify
 
       - name: Verify reactor, formatting and complete optimized TCK once
         if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')

@@ -131,6 +131,8 @@ class DmnMcpGoldenContractTest {
 		String html = String.valueOf(uiContents.getFirst().get("text"));
 		assertTrue(html.contains("DMN Workbench"));
 		assertTrue(html.contains("panelPreview"));
+		assertTrue(html.contains("panelImportKql"));
+		assertTrue(html.contains("evalCounterfactualSection"));
 
 		// 4. prompts/list
 		List<Map<String, Object>> prompts = (List<Map<String, Object>>) ((Map<String, Object>) JsonCodec

@@ -1,9 +1,7 @@
 package io.finmsg.dmn.generator.duckdb;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
+import io.finmsg.dmn.runtime.ExternalJavaPolicy;
+import java.util.*;
 
 /**
  * Configuration options for {@link DmnDuckDbGenerator} ({@code IDEA-023}).
@@ -20,9 +18,18 @@ public final class DmnDuckDbGeneratorOptions {
 	private final int decimalPrecision;
 	private final int decimalScale;
 	private final Map<Integer, String> customSlotNames;
+	private final Set<Integer> targetDecisionIds;
+	private final ExternalJavaPolicy externalJavaPolicy;
 
 	public DmnDuckDbGeneratorOptions(String inputRelation, String viewName, int decimalPrecision, int decimalScale,
 			Map<Integer, String> customSlotNames) {
+		this(inputRelation, viewName, decimalPrecision, decimalScale, customSlotNames, Set.of(),
+				ExternalJavaPolicy.denyAll());
+	}
+
+	private DmnDuckDbGeneratorOptions(String inputRelation, String viewName, int decimalPrecision, int decimalScale,
+			Map<Integer, String> customSlotNames, Set<Integer> targetDecisionIds,
+			ExternalJavaPolicy externalJavaPolicy) {
 		this.inputRelation = (inputRelation == null || inputRelation.isBlank())
 				? DEFAULT_INPUT_RELATION
 				: inputRelation.trim();
@@ -38,6 +45,10 @@ public final class DmnDuckDbGeneratorOptions {
 		this.customSlotNames = customSlotNames == null
 				? Map.of()
 				: Collections.unmodifiableMap(new LinkedHashMap<>(customSlotNames));
+		this.targetDecisionIds = targetDecisionIds == null
+				? Set.of()
+				: Collections.unmodifiableSet(new LinkedHashSet<>(targetDecisionIds));
+		this.externalJavaPolicy = externalJavaPolicy == null ? ExternalJavaPolicy.denyAll() : externalJavaPolicy;
 	}
 
 	public static DmnDuckDbGeneratorOptions defaults() {
@@ -48,6 +59,16 @@ public final class DmnDuckDbGeneratorOptions {
 	public static DmnDuckDbGeneratorOptions of(String inputRelation, Map<Integer, String> customSlotNames) {
 		return new DmnDuckDbGeneratorOptions(inputRelation, DEFAULT_VIEW_NAME, DEFAULT_DECIMAL_PRECISION,
 				DEFAULT_DECIMAL_SCALE, Objects.requireNonNullElse(customSlotNames, Map.of()));
+	}
+
+	public DmnDuckDbGeneratorOptions withTargetDecisionIds(Set<Integer> targetDecisionIds) {
+		return new DmnDuckDbGeneratorOptions(inputRelation, viewName, decimalPrecision, decimalScale, customSlotNames,
+				targetDecisionIds, externalJavaPolicy);
+	}
+
+	public DmnDuckDbGeneratorOptions withExternalJavaPolicy(ExternalJavaPolicy policy) {
+		return new DmnDuckDbGeneratorOptions(inputRelation, viewName, decimalPrecision, decimalScale, customSlotNames,
+				targetDecisionIds, policy);
 	}
 
 	public String inputRelation() {
@@ -72,5 +93,13 @@ public final class DmnDuckDbGeneratorOptions {
 
 	public Map<Integer, String> customSlotNames() {
 		return customSlotNames;
+	}
+
+	public Set<Integer> targetDecisionIds() {
+		return targetDecisionIds;
+	}
+
+	public ExternalJavaPolicy externalJavaPolicy() {
+		return externalJavaPolicy;
 	}
 }

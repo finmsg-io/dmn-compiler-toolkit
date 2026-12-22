@@ -76,6 +76,18 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-generator-duckdb</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <version>${duckdb.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
@@ -231,6 +243,15 @@
         <tck.modelVariant>optimized</tck.modelVariant>
         <tck.requireFull>true</tck.requireFull>
         <tck.backend>kql</tck.backend>
+      </properties>
+    </profile>
+    <profile>
+      <id>tck-duckdb</id>
+      <properties>
+        <tck.skip>false</tck.skip>
+        <tck.modelVariant>optimized</tck.modelVariant>
+        <tck.requireFull>true</tck.requireFull>
+        <tck.backend>duckdb</tck.backend>
       </properties>
     </profile>
     <profile>
