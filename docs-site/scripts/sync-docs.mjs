@@ -370,7 +370,7 @@ function main() {
         `  <a href="${BASE_PATH}/guides/rust-generator-guide/"><img src="https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black" alt="Rust and WebAssembly" /></a>`,
         `  <a href="${BASE_PATH}/guides/flink-sql-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white" alt="Apache Flink SQL" /></a>`,
         `  <a href="${BASE_PATH}/guides/kafka-streams-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Kafka%20Streams-4.x%20Lossless-231f20?logo=apachekafka&logoColor=white" alt="Apache Kafka Streams 4.x" /></a>`,
-        `  <a href="${BASE_PATH}/sparksql-architecture/"><img src="https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white" alt="Apache Spark SQL" /></a>`,
+        `  <a href="${BASE_PATH}/guides/spark-sql-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white" alt="Apache Spark SQL" /></a>`,
         `  <a href="${BASE_PATH}/guides/kql-developer-guide/"><img src="https://img.shields.io/badge/Microsoft%20KQL-100%25%20Native%20ADX%20%7C%20Fabric%20%7C%20Sentinel-0078d4?logo=microsoftazure&logoColor=white" alt="Microsoft KQL (ADX, Fabric, Sentinel)" /></a>`,
         `  <a href="${BASE_PATH}/guides/duckdb-sql-developer-guide/"><img src="https://img.shields.io/badge/DuckDB%20SQL-100%25%20Native-fff000?logo=duckdb&logoColor=black" alt="DuckDB SQL 100% Native" /></a>`,
         `  <a href="${BASE_PATH}/architecture/backend-parity-matrix/"><img src="https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white" alt="gRPC" /></a>`,

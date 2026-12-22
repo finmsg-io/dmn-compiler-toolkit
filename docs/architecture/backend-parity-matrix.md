@@ -28,7 +28,7 @@ reflection (`ExternalJavaPolicy`, verified under 16-thread isolation in
 The interpreter and generated Java use JVM FEEL values. Spark schemas depend on
 the chosen plan: an ordinary column mapping is not a promise of lossless FEEL
 transport. Use the generated input schema, matching codec projections and result
-decoding described in the [Spark architecture](../sparksql-architecture.md).
+decoding described in the [Apache Spark SQL Developer Guide](../guides/spark-sql-developer-guide.md).
 
 | FEEL value | Interpreter / generated Java | Spark representation and boundary |
 | --- | --- | --- |

@@ -285,7 +285,6 @@ export default defineConfig({
             { label: 'Enterprise architect guide', slug: 'guides/architect-guide' },
             { label: 'Architecture overview', slug: 'architecture' },
             { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
-            { label: 'Spark SQL architecture', slug: 'sparksql-architecture' },
             { label: 'Architecture specification', slug: 'architecture/architecture-spec' },
             { label: 'Interface contracts (DevX v1)', slug: 'specs/decision-devx-contracts-v1' },
             {

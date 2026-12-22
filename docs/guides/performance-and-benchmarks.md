@@ -246,5 +246,5 @@ See also:
 - [Apache Flink SQL Developer Guide](flink-sql-developer-guide.md)
 - [Standalone Rust Generator Guide](rust-generator-guide.md)
 - [TCK Conformance Record](../tck-conformance.md)
-- [Spark SQL Architecture](../sparksql-architecture.md)
+- [Apache Spark SQL Developer Guide](spark-sql-developer-guide.md)
 - [Toolkit Assets and Evidence](../architecture/toolkit-assets-and-differentiators.md)

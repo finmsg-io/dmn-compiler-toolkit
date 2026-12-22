@@ -9,7 +9,7 @@
 [![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
 [![Apache Kafka Streams](https://img.shields.io/badge/Apache%20Kafka%20Streams%204.x-100%25%20TCK-231f20?logo=apachekafka&logoColor=white)](docs/guides/kafka-streams-developer-guide.md)
 [![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](docs/guides/flink-sql-developer-guide.md)
-[![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/sparksql-architecture.md)
+[![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/guides/spark-sql-developer-guide.md)
 [![Microsoft KQL](https://img.shields.io/badge/Microsoft%20KQL-100%25%20Native-0078d4?logo=microsoftazure&logoColor=white)](docs/guides/kql-developer-guide.md)
 [![DuckDB SQL](https://img.shields.io/badge/DuckDB%20SQL-100%25%20Native-fff000?logo=duckdb&logoColor=black)](docs/guides/duckdb-sql-developer-guide.md)
 [![gRPC](https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white)](docs/architecture/backend-parity-matrix.md)

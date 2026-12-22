@@ -101,7 +101,7 @@ def main() -> int:
         ROOT / "docs" / "index.md",
         ROOT / "docs" / "modules.md",
         ROOT / "docs" / "tck-conformance.md",
-        ROOT / "docs" / "sparksql-architecture.md",
+        ROOT / "docs" / "guides" / "spark-sql-developer-guide.md",
         ROOT / "dmn-runtime" / "README.md",
         ROOT / "dmn-generator-sparksql" / "README.md",
         ROOT / "dmn-grpc" / "README.md",

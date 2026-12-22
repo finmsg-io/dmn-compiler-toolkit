@@ -4,8 +4,6 @@ Last reviewed: 2026-12-19 (`v1.6.0`)
 
 This guide is a hands-on developer manual for compiling DMN `1.3` / `1.5` / `1.6` XML and `.decision` DSL models into pure-CTE **Apache Spark `4.2.0` SQL** (Catalyst & Databricks Photon compatible) using `io.finmsg.dmn:dmn-generator-sparksql`.
 
-For deep architectural details on native capability proofs, routing boundaries, and exact-precision projections, see [Spark SQL Architecture](../sparksql-architecture.md).
-
 ---
 
 ## 1. Overview & Architecture
@@ -123,7 +121,7 @@ Dataset<Row> decisionStream = spark.sql(sql);
 
 ## 4. Precision, Hybrid Mode & Capability Diagnostics
 
-- **Exact `BigDecimal` handling:** Standard Spark `DOUBLE` columns do not preserve arbitrary FEEL `BigDecimal` precision. For financial or high-precision numeric models, inspect the generated schema (`result.inputSchema()`), use exact `DECIMAL` columns where supported, and validate boundary cases against `DmnRuntime` (see [Spark SQL Architecture](../sparksql-architecture.md) for `SparkSqlFeelValueCodec` and exact-projection details).
+- **Exact `BigDecimal` handling:** Standard Spark `DOUBLE` columns do not preserve arbitrary FEEL `BigDecimal` precision. For financial or high-precision numeric models, inspect the generated schema (`result.inputSchema()`), use exact `DECIMAL` columns where supported, and validate boundary cases against `DmnRuntime` via `SparkSqlFeelValueCodec`.
 - **Strict native mode (`hybridFallback = false`):** Rejects any unsupported subgraph at compile time with `UnsupportedRelationalSqlException` so no hidden UDFs ever enter production SQL plans.
 - **Hybrid mode (`hybridFallback = true`):** Routes unsupported subgraphs statically before execution to `SparkSqlDecisionUdf` (preserving exact FEEL semantics); a native SQL runtime error never silently retries through the interpreter.
 - **CLI preflight:** Run `dmnc build --profile` or VS Code `dmn.targetProfile` preflight checks before deploying models to Spark SQL.

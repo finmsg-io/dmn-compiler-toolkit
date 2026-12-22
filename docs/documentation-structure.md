@@ -39,7 +39,7 @@ flowchart TB
         G1["modeler-guide.md & dsl.md"]
         G2["developer-guide.md & graalvm-native-guide.md"]
         G3["rust-generator-guide.md & webassembly-guide.md"]
-        G4["flink-sql-developer-guide.md & sparksql-architecture.md"]
+        G4["spark-sql-developer-guide.md & flink-sql-developer-guide.md"]
         G5["architect-guide.md & performance-and-benchmarks.md"]
         G6["lsp-and-vscode-guide.md & mcp-server-tutorial.md"]
     end
