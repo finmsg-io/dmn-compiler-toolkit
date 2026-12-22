@@ -1,14 +1,5 @@
 # DMN Compiler Toolkit
 
-[![OMG DMN TCK](https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(11%20Backends)-16a34a)](tck-conformance.md)
-[![DuckDB SQL](https://img.shields.io/badge/DuckDB%20SQL-100%25%20Native-fff000?logo=duckdb&logoColor=black)](guides/duckdb-sql-developer-guide.md)
-[![Microsoft KQL](https://img.shields.io/badge/Microsoft%20KQL-100%25%20Native-0078d4?logo=microsoftazure&logoColor=white)](guides/kql-developer-guide.md)
-[![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](guides/spark-sql-developer-guide.md)
-[![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](guides/flink-sql-developer-guide.md)
-[![Apache Kafka Streams](https://img.shields.io/badge/Kafka%20Streams%204.x-100%25%20TCK-231f20?logo=apachekafka&logoColor=white)](guides/kafka-streams-developer-guide.md)
-[![Rust & WASM](https://img.shields.io/badge/Rust%20%26%20WASM-Zero--Crate-dea584?logo=rust&logoColor=black)](guides/rust-generator-guide.md)
-[![MCP Server](https://img.shields.io/badge/MCP%20Server-17%20Tools%20%2B%20Workbench-7c3aed)](guides/mcp-server-tutorial.md)
-
 The **DMN Compiler Toolkit** is an open-source, multi-backend compiler for Decision Model and Notation (DMN 1.3 / 1.5 / 1.6).
 
 Instead of interpreting XML at request time, it parses DMN XML or `.decision` DSL once into an immutable Protobuf semantic model, validates FEEL expressions and types, lowers to an execution-oriented Runtime IR, and emits portable artifacts (`DMNIR v1.0`) or zero-UDF native target code.
