@@ -293,12 +293,55 @@
   background: rgba(148, 163, 184, 0.16);
 }
 
-/* Header Print / Export PDF action pills */
-.dmn-header-print-actions {
+/* Header Print / Export PDF dropdown menu */
+.dmn-print-menu {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
   margin-inline-end: 0.35rem;
+}
+
+.dmn-print-menu > summary {
+  list-style: none;
+}
+
+.dmn-print-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dmn-print-dropdown {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 11.5rem;
+  padding: 0.3rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+  display: grid;
+  gap: 0.2rem;
+  z-index: 50;
+}
+
+.dmn-print-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.42rem 0.65rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--sl-color-text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dmn-print-item:hover {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-accent);
 }
 
 .dmn-header-print-btn {
@@ -373,6 +416,7 @@
   footer .meta,
   .edit-link,
   .sl-banner,
+  .dmn-print-menu,
   .dmn-header-print-actions,
   .mermaid-zoom-trigger,
   .mermaid-lightbox,

@@ -1,6 +1,6 @@
 # Enterprise Architect Guide
 
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-22 (`v1.7.0`)
 
 This guide provides technical decision-makers and enterprise system architects with an evaluation framework for embedding and operating the **DMN Compiler Toolkit** within mission-critical architectures.
 
@@ -35,7 +35,7 @@ flowchart TB
 1. **Single Source of Truth (`DMNIR v1.0`):** Models authored in DMN XML or `.decision` DSL compile once into a canonical, SHA-256-digested `.dmnir` artifact that targets JVM, native Rust, Apache Arrow FFI, WebAssembly, Spark SQL, Flink SQL, and gRPC without hand-rewriting rules per platform.
 2. **Zero-Reflection Generated Hot Paths:** Generated Java classes (`dmn-generator-java`) use flat `int`-indexed slots, hoisted `static final` `RuntimeType` and `BigDecimal` pools, and direct method calls ([ADR-0013](../architecture/adr/adr-0013-no-reflection-in-generated-code.md), [ADR-0017](../architecture/adr/adr-0017-runtime-independence-and-minimal-dependency-boundary.md)). Model-defined external Java calls remain gated behind an explicit default-deny `ExternalJavaPolicy`.
 3. **Immutable, Thread-Safe Execution:** Compiled models, Runtime IR, and generated Java/Rust/Wasm engines are immutable and lock-free. 16-thread isolation across backends and distinct `ExternalJavaPolicy` instances is verified by `DmnRuntimeAndBackendConcurrencyTest`.
-4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,439 / 3,439` official OMG DMN TCK cases verified across all 9 backends).
+4. **Deterministic, Exact Arithmetic:** All backends preserve exact IEEE-754 `DECIMAL128` semantics (`3,439 / 3,439` official OMG DMN TCK cases; see [TCK Conformance](../tck-conformance.md) and [Capability Maturity](../capabilities.md) for authoritative per-backend verification status).
 
 ---
 

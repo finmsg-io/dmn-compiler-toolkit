@@ -35,7 +35,7 @@ class CiImpactTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/ci.yml").read_text()
         self.assertEqual(2, workflow.count("run: mvn "))
-        self.assertIn("run: mvn --batch-mode -Pformat verify", workflow)
+        self.assertIn("run: mvn --batch-mode -T 2 -Pformat verify", workflow)
         self.assertIn("github.event_name == 'push' && github.ref != 'refs/heads/main'", workflow)
         self.assertEqual(2, workflow.count("(github.event_name == 'pull_request' || github.ref == 'refs/heads/main')"))
         self.assertIn("-Dtck.backend=all", workflow)

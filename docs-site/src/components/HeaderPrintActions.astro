@@ -5,43 +5,51 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const printAllHref = `${basePath}/print-all/`;
 ---
 
-<div class="dmn-header-print-actions not-content">
-  <button
-    type="button"
+<details class="dmn-print-menu not-content" data-dmn-print-menu>
+  <summary
     class="dmn-header-print-btn"
-    data-dmn-print-page
-    title="Print or save this page as PDF"
-    aria-label="Print or save current page as PDF"
+    title="Print or export documentation as PDF"
+    aria-label="Print or export documentation as PDF"
   >
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <polyline points="6 9 6 2 18 2 18 9"></polyline>
       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
       <rect x="6" y="14" width="12" height="8"></rect>
     </svg>
-    <span>Print PDF</span>
-  </button>
-  <a
-    href={printAllHref}
-    class="dmn-header-print-btn dmn-header-print-btn--full"
-    title="Open complete documentation in print / save-as-PDF view"
-    aria-label="Print or save full documentation as PDF"
-  >
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+    <span>Print / PDF</span>
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9"></polyline>
     </svg>
-    <span>Full Docs PDF</span>
-  </a>
-</div>
+  </summary>
+  <div class="dmn-print-dropdown" role="menu">
+    <button type="button" class="dmn-print-item" data-dmn-print-page role="menuitem">
+      Print this page (PDF)
+    </button>
+    <a href={printAllHref} class="dmn-print-item" role="menuitem">
+      Full handbook PDF
+    </a>
+  </div>
+</details>
 <Default {...Astro.props} />
 
 <script is:inline>
   document.addEventListener('click', (event) => {
-    const btn = event.target && event.target.closest ? event.target.closest('[data-dmn-print-page]') : null;
-    if (!btn) return;
-    if (typeof window.dmnPrintPage === 'function') {
-      window.dmnPrintPage();
-    } else {
-      window.print();
+    const target = event.target;
+    const btn = target && target.closest ? target.closest('[data-dmn-print-page]') : null;
+    if (btn) {
+      const menu = btn.closest('[data-dmn-print-menu]');
+      if (menu) menu.removeAttribute('open');
+      if (typeof window.dmnPrintPage === 'function') {
+        window.dmnPrintPage();
+      } else {
+        window.print();
+      }
+      return;
     }
+    document.querySelectorAll('[data-dmn-print-menu][open]').forEach((menu) => {
+      if (!menu.contains(target)) {
+        menu.removeAttribute('open');
+      }
+    });
   });
 </script>
