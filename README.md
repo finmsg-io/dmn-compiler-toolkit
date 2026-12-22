@@ -3,7 +3,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central)](https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler)
 [![Maven CI](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/ci.yml)
 [![Rust & WASM CI](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/rust-ci.yml/badge.svg)](https://github.com/finmsg-io/dmn-compiler-toolkit/actions/workflows/rust-ci.yml)
-[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(10%20Backends)-16a34a)](docs/tck-conformance.md)
+[![TCK Conformance](https://img.shields.io/badge/OMG%20DMN%20TCK-Self--Verified%20100%25%20(11%20Backends)-16a34a)](docs/tck-conformance.md)
 [![High Performance](https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9)](docs/guides/performance-and-benchmarks.md)
 [![Java](https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white)](docs/guides/developer-guide.md)
 [![Rust](https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black)](docs/guides/rust-generator-guide.md)
@@ -11,6 +11,7 @@
 [![Apache Flink SQL](https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white)](docs/guides/flink-sql-developer-guide.md)
 [![Apache Spark SQL](https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white)](docs/sparksql-architecture.md)
 [![Microsoft KQL](https://img.shields.io/badge/Microsoft%20KQL-100%25%20Native-0078d4?logo=microsoftazure&logoColor=white)](docs/guides/kql-developer-guide.md)
+[![DuckDB SQL](https://img.shields.io/badge/DuckDB%20SQL-100%25%20Native-fff000?logo=duckdb&logoColor=black)](docs/guides/duckdb-sql-developer-guide.md)
 [![gRPC](https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white)](docs/architecture/backend-parity-matrix.md)
 [![Docs](https://img.shields.io/badge/Docs-Astro_Starlight-blue.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/)
 [![Live WASM Playground](https://img.shields.io/badge/Playground-WASM_Live-teal.svg)](https://finmsg-io.github.io/dmn-compiler-toolkit/playground/)
@@ -48,14 +49,15 @@ The project is a feature-rich DMN 1.3 / 1.5 / 1.6 compiler platform with a porta
 
 Current status & focus:
 
-- **100.00% self-verified conformance across all 10 backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each — **34,390 / 34,390** total outcomes on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
+- **100.00% self-verified conformance across all 11 backends** (**3,439 / 3,439** pinned official OMG DMN TCK cases each — **37,829 / 37,829** total outcomes on revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, zero failures, errors, or compilation blocks); see the [TCK conformance record](docs/tck-conformance.md):
   - **Portable DMNIR Java (`dmnir -> java`)**: **3,439 / 3,439 (100.00%)** via 172 deduplicated `.dmnir` Protobuf artifacts + batch `javac`
   - **Standalone Rust (`dmnir -> rust`)**: **3,439 / 3,439 (100.00%)** directly from `.dmnir` with zero JVM runtime dependency (plus `--target wasm` and Linux `x86_64`/`aarch64` `--target cdylib`)
   - **Java Interpreter (`optimized-interpreter`)** & **Direct Generated Java (`optimized-generated-java`)**: **3,439 / 3,439 (100.00%)** each
   - **Apache Spark SQL (`optimized-generated-sparksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
   - **Apache Flink SQL (`optimized-generated-flinksql-hybrid`)**: **3,439 / 3,439 native (100.00%, 0 fallback)**
   - **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`, `-Ptck,tck-kafka`)**: **3,439 / 3,439 (100.00%)** in-process with Lossless JSON, Protobuf & Avro (`logicalType: decimal`) codecs, `dmn.outcome/1` DLQ routing, atomic hot-reload, Chicory WASM & Linux Panama FFM Rust `cdylib`
-  - **Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql`)**: **3,439 / 3,439 native pure KQL lowering (100.00%, 0 fallback)** for Azure Data Explorer, Microsoft Fabric RTI & Sentinel (zero Azure SDK deps, exact 128-bit `decimal`) + live Docker Kustainer execution parity in CI
+  - **Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql`)**: **3,439 / 3,439 native pure KQL lowering (100.00%, 0 fallback)** for Azure Data Explorer, Microsoft Fabric RTI & Sentinel (zero Azure SDK deps, exact 128-bit `decimal`) + live Docker Kustainer execution parity in CI + KQL-to-DMN reverse lifting (`dmnc import --from kql --verify-cpsat`)
+  - **DuckDB SQL (`dmn-generator-duckdb`, `-Ptck,tck-duckdb`)**: **3,439 / 3,439 native pure DuckDB SQL lowering (100.00%, 0 fallback, 21.81 s)** for embedded local batch evaluation & Parquet/JSONL replay (`read_json_auto`, zero compile-time DuckDB deps) + live embedded `jdbc:duckdb:` tests
   - **Generic gRPC (`optimized-generated-grpc`)**: **3,439 / 3,439 (100.00%)** over real HTTP/2 and binary Protobuf
   - **Model-specific Typed gRPC (`optimized-generated-typed-grpc`)**: **3,439 / 3,439 (100.00%)** across 3,542 completed typed RPCs
 - **Verified Cross-Provider Benchmarks (Java, Rust, Spark SQL, Flink SQL, Kafka Streams & KQL)** — fastest among the tested configurations on the measured 4-core host and 3-model corpus; see the [Performance & Benchmarks Guide](docs/guides/performance-and-benchmarks.md) (including methodology & interface-overhead boundaries):
@@ -105,11 +107,14 @@ The architecture separates parsing, semantic analysis, optimization, and runtime
 | `dmn-generator-java` | High-performance Java source code generator directly from Runtime IR |
 | `dmn-generator-sparksql` | Spark SQL CTE generator with verified native execution of all 3,439 pinned official TCK cases |
 | `dmn-generator-flinksql` | Apache Flink SQL pure-CTE generator with verified native execution of all 3,439 pinned official TCK cases |
+| `dmn-generator-kql` | Microsoft KQL pure generator (ADX / Fabric / Sentinel) with 3,439/3,439 native TCK lowering and live Kustainer parity |
+| `dmn-generator-duckdb` | Native DuckDB SQL pure-CTE generator with 3,439/3,439 native TCK lowering and live embedded `jdbc:duckdb:` replay |
+| `dmn-verifier-ortools` | Optional Google OR-Tools CP-SAT formal verifier, counterfactual solver, and threshold calibrator (zero impact on `dmn-runtime`) |
 | `dmn-grpc` | Generic and strongly-typed Protobuf schema & gRPC service adapter generator |
 | `dmn-integration-kafka-streams` | In-process Apache Kafka Streams `4.x` `FixedKeyProcessorSupplier` with lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope, and pluggable runtimes (Generated Java, hot-reload `DmnRuntime`, WASM, Linux Panama FFM Rust) |
 | `dmn-smoke-test` | Downstream consumer integration smoke tests |
 | `dmn-generator-rust` | Standalone Rust & WebAssembly (`wasm32`) crate generating zero-JVM code directly from `.dmnir` (3,439/3,439 TCK cases) with canonical SHA-256 parity |
-| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 9 backends (3,439 cases each, 30,951 total) |
+| `dmn-tck` / `dmn-tck-runner` | Opt-in pre-compiled `v1.0` `.dmnir` archive (172 artifacts) and OMG DMN TCK runner across all 11 backends (3,439 cases each, 37,829 total) |
 | `dmn-benchmarks` | Opt-in JMH microbenchmarks & DataFaker reference model workloads |
 | `dmn-models` | Opt-in benchmark models and streaming ingestion fixtures |
 

@@ -78,13 +78,16 @@ flowchart LR
         JavaGen["dmn-generator-java"]
         SparkGen["dmn-generator-sparksql"]
         FlinkGen["dmn-generator-flinksql"]
+        KqlGen["dmn-generator-kql"]
+        DuckGen["dmn-generator-duckdb"]
         KafkaInt["dmn-integration-kafka-streams"]
         Grpc["dmn-grpc (+ dmn-grpc-native)"]
         RustGen["dmn-generator-rust (Native + Arrow + Wasm)"]
     end
 
     subgraph Tooling["IDE, MCP & Verification"]
-        Lsp["dmn-lsp (LSP 3.17 + 12-tool MCP)"]
+        Lsp["dmn-lsp (LSP 3.17 + 17-tool MCP)"]
+        OrTools["dmn-verifier-ortools (CP-SAT)"]
         Smoke["dmn-smoke-test"]
         TCK["dmn-tck / dmn-tck-runner (opt-in)"]
         Bench["dmn-benchmarks / dmn-models (opt-in)"]
@@ -108,7 +111,7 @@ flowchart TD
     DMNIR --> Export["DmnIrScalarDmnExporter (DMN 1.3/1.5/1.6 XML)"]
 ```
 
-All core compiler stages — XML and `.decision` DSL frontends, ANTLR4 FEEL parsing, cross-model semantic analysis, immutable Runtime IR lowering, static optimization (`dmn-optimizer`), portable `DMNIR v1.0` encoding/verification, DMN XML synthesis, process-local interpretation with optional execution tracing (`evaluateWithTrace`), Java code generation, pure-CTE Apache Spark SQL and Apache Flink SQL generation (`0` fallback), Apache Kafka Streams `4.x` integration (`dmn-integration-kafka-streams` with lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope, atomic hot-reload, WASM, and Linux Panama FFM Rust runtimes), generic/typed gRPC adapters (`dmn-grpc` + `dmn-grpc-native`), standalone Rust/Arrow/WebAssembly generation, LSP/VS Code tooling, bounded 12-tool MCP server + DMN Workbench, Decision Scenario Synthesizer, bounded policy replay diff (`DmnPolicyDiff`, `dmnc diff`, `dmn_diff_policy`), and the 9-backend TCK runner — are **IMPLEMENTED** and verified. Microsoft KQL is specified in [ADR-0029](adr/adr-0029-microsoft-kql-backend.md) for `v1.7.0`; Go, C++, and ONNX remain deferred per [ADR-0028](adr/adr-0028-release-1-5-capability-and-topology-decision.md).
+All core compiler stages — XML, `.decision` DSL, and KQL-to-DMN frontends, ANTLR4 FEEL parsing, cross-model semantic analysis, immutable Runtime IR lowering, static optimization (`dmn-optimizer`), portable `DMNIR v1.0` encoding/verification, DMN XML synthesis, process-local interpretation with optional execution tracing (`evaluateWithTrace`), Java code generation, pure-CTE Apache Spark SQL, Apache Flink SQL, Microsoft KQL, and DuckDB SQL generation (`0` fallback), Apache Kafka Streams `4.x` integration (`dmn-integration-kafka-streams`), optional Google OR-Tools CP-SAT formal verification and counterfactual solving (`dmn-verifier-ortools`), generic/typed gRPC adapters (`dmn-grpc` + `dmn-grpc-native`), standalone Rust/Arrow/WebAssembly generation, LSP/VS Code tooling, bounded **17-tool** MCP server + DMN Workbench, Decision Scenario Synthesizer, deterministic load generation (`dmnc loadgen`), bounded policy replay diff (`DmnPolicyDiff`, `dmnc diff`, `dmn_diff_policy`), and the **11-backend** TCK runner — are **IMPLEMENTED** and verified. Go, C++, and ONNX remain deferred per [ADR-0028](adr/adr-0028-release-1-5-capability-and-topology-decision.md).
 
 ## Table of contents
 

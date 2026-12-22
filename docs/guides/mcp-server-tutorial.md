@@ -149,7 +149,7 @@ You can test the exact JSON-RPC 2.0 stdio protocol directly from your terminal u
 node tools/test_mcp_stdio.mjs
 ```
 
-It starts `dmn-lsp-1.7.0-server.jar --mcp`, verifies `initialize`, `tools/list` (all 15 tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
+It starts `dmn-lsp-1.7.0-server.jar --mcp`, verifies `initialize`, `tools/list` (all **17** tools), `resources/list` (including `ui://dmn/workbench.html`), `resources/read`, `dmn_check`, `dmn_drg_graph` on `.dmn` XML, `dmn_evaluate`, `dmn_convert_to_decision`, and `dmn_workbench`.
 
 ---
 

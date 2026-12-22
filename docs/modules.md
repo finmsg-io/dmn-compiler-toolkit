@@ -215,7 +215,7 @@ Provides pure Microsoft Kusto Query Language (KQL) code generation directly from
 <a id="dmn-generator-duckdb"></a>
 ## `dmn-generator-duckdb`
 
-Provides pure native **DuckDB SQL** code generation directly from Runtime IR (`DmnDuckDbGenerator`) for embedded local batch evaluation, Parquet/JSONL policy replay (`read_json_auto(...)`), and version diffs with zero UDFs and zero compile-time DuckDB dependencies (`dmn-runtime-ir` + `dmn-runtime` only; `duckdb_jdbc` is test-scoped). Emits topologically chained CTE queries (`AllDecisions.sql`) and `CREATE OR REPLACE VIEW` DDL (`DecisionsView.sql`) with balanced $O(\log N)$ `SqlRangeTreeOptimizer` binary search trees, native `IN (...)` probes, and `dmnc compile --target duckdb` integration via `ServiceLoader`.
+Provides pure native **DuckDB SQL** code generation directly from Runtime IR (`DmnDuckDbGenerator`) for embedded local batch evaluation, Parquet/JSONL policy replay (`read_json_auto(...)`), and version diffs with zero UDFs and zero compile-time DuckDB dependencies (`dmn-runtime-ir` + `dmn-runtime` only; `duckdb_jdbc` is test-scoped). Emits topologically chained CTE queries (`AllDecisions.sql`) and `CREATE OR REPLACE VIEW` DDL (`DecisionsView.sql`) with `DuckDbConstantFolder`, `DuckDbNativeCodec`, balanced $O(\log N)$ `SqlRangeTreeOptimizer` binary search trees, native `IN (...)` probes, and `dmnc compile --target duckdb` integration via `ServiceLoader`. Verified at **`3,439 / 3,439` (`100.00%`)** native pure DuckDB SQL lowering (`-Ptck,tck-duckdb`) plus live embedded `jdbc:duckdb:` execution parity tests. See [DuckDB SQL Developer Guide](guides/duckdb-sql-developer-guide.md).
 
 
 <a id="dmn-verifier-ortools"></a>
@@ -242,7 +242,7 @@ Provides deterministic, in-process **Apache Kafka Streams `4.x`** integration (`
 Provides a pure-Java Language Server Protocol (LSP 3.17) server and bounded workspace-sandboxed MCP server (`DmnLspServerMain`, packaged as `dmn-lsp-*-server.jar` and GraalVM Native Image `dmn-lsp`) backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, `DmnDslTestRunner`, and `DmnScenarioSynthesizer`.
 
 - **LSP mode (default):** Unsaved in-memory overlays, versioned cancellation, live diagnostics with UTF-16 `SourceSpan` ranges, hover, cross-file go-to-definition, document symbols, code lenses, comment-preserving formatting, completions, DRG graph preview (`dmn/drgGraph`), `.dmn`/`.dmnir` → `.decision` conversion, and inline test execution (`dmn.runTests`).
-- **MCP mode (`--mcp --workspace <dir> [--allow-write]`):** Exposes 11 bounded tools (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_workbench`), pruned resources, authoring prompts, and the embedded single-file DMN Workbench MCP App (`ui://dmn/workbench.html`). See the [LSP & VS Code Guide](guides/lsp-and-vscode-guide.md) and [MCP Server Tutorial](guides/mcp-server-tutorial.md).
+- **MCP mode (`--mcp --workspace <dir> [--allow-write]`):** Exposes **17** bounded tools (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_diff_policy`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_counterfactual`, `dmn_import_kql`, `dmn_workbench`), pruned resources, authoring prompts, and the embedded single-file DMN Workbench MCP App (`ui://dmn/workbench.html`). See the [LSP & VS Code Guide](guides/lsp-and-vscode-guide.md) and [MCP Server Tutorial](guides/mcp-server-tutorial.md).
 
 
 <a id="contents-section-12"></a>
@@ -255,7 +255,7 @@ Provides downstream consumer integration smoke tests validating packaged artifac
 ## Opt-in: `dmn-tck` & `dmn-tck-runner`
 
 - **`dmn-tck`**: Pre-compiled `DMNIR v1.0` archive (`172` deduplicated `.dmnir` artifacts) backing portable DMNIR Java and standalone Rust TCK verification.
-- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) and verifies all **9 execution backends** (`30,951 / 30,951` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,317 / 10,317`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
+- **`dmn-tck-runner`**: Conformance runner for OMG DMN Technology Compatibility Kit (TCK) test cases. Embeds the official vendor-neutral [OMG DMN TCK repository](https://dmn-tck.github.io/tck/) as a submodule (`83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 CL2/CL3 cases**) and verifies all **11 execution backends** (`37,829 / 37,829` passing outcomes) plus DMNIR → DMN 1.3/1.5/1.6 XML round-trip (`10,317 / 10,317`). Authoritative figures and reproduction commands live in the [TCK conformance record](tck-conformance.md).
 
 
 <a id="contents-section-14"></a>

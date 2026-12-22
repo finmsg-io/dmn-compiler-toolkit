@@ -21,9 +21,9 @@ git submodule update --init --recursive
 
 ---
 
-## Current 10-backend conformance status
+## Current 11-backend conformance status
 
-All **10 backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**34,390 / 34,390** total outcomes, `0` failures, `0` errors, `0` skipped, `0` exclusions):
+All **11 backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**37,829 / 37,829** total outcomes, `0` failures, `0` errors, `0` skipped, `0` exclusions):
 
 | Backend | Runner / Profile | Passed / 3,439 | Failures / Errors | Notes |
 | --- | --- | ---: | ---: | --- |
@@ -35,9 +35,10 @@ All **10 backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cas
 | **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback**, gated in `publish-release.yml` |
 | **Apache Kafka Streams `4.x`** | `KafkaStreamsTckExecutionTest` (`-Ptck,tck-kafka`) | **3,439 (100.00%)** | 0 / 0 | Lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml` |
 | **Microsoft KQL** | `KqlTckExecutionTest` (`-Ptck,tck-kql`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native pure KQL lowering (0 fallback)** + live Docker Kustainer execution parity in CI |
+| **DuckDB SQL** | `DuckDbTckExecutionTest` (`-Ptck,tck-duckdb`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native pure DuckDB SQL lowering (0 fallback, 21.81 s)** + live embedded `jdbc:duckdb:` parity & JSONL replay |
 | **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,439` completed Netty HTTP/2 Protobuf RPCs |
 | **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
-| **Total (10 backends)** | — | **34,390 / 34,390 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
+| **Total (11 backends)** | — | **37,829 / 37,829 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
 
 ### Native Spark SQL
 

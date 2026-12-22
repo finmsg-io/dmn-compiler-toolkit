@@ -40,7 +40,7 @@ flowchart TD
     DMNIR --> XmlExport["DMN 1.3 / 1.5 / 1.6 XML Export"]
 ```
 
-**18 default Maven reactor modules**, the standalone zero-JVM **Rust/WebAssembly crate** (`dmn-generator-rust`), and editor/MCP tooling (`editors/vscode`, `editors/mcp-app`) implement this pipeline end to end, verified at **3,439 / 3,439 (100.00%)** pinned official OMG DMN TCK conformance across all **9 execution backends** (`30,951 / 30,951` outcomes).
+**21 default Maven reactor modules**, the standalone zero-JVM **Rust/WebAssembly crate** (`dmn-generator-rust`), and editor/MCP tooling (`editors/vscode`, `editors/mcp-app`) implement this pipeline end to end, verified at **3,439 / 3,439 (100.00%)** pinned official OMG DMN TCK conformance across all **11 execution backends** (`37,829 / 37,829` outcomes).
 
 <a id="contents-section-2"></a>
 ## Stage boundaries
@@ -83,18 +83,19 @@ Owns `DmnCompiler`, `DmnCompiledModel`, resolver-independent source loading (`Fi
 ### Code generators & Execution Backends
 
 - **Java (`dmn-generator-java`):** Zero-reflection Java source code generation with hoisted constant/type pools and demand-driven sub-DAG entrypoints.
-- **Apache Spark SQL (`dmn-generator-sparksql`) & Apache Flink SQL (`dmn-generator-flinksql`):** 100% native pure-CTE SQL generators (`0` UDFs, `0` fallback across all 3,439 TCK cases).
+- **Apache Spark SQL (`dmn-generator-sparksql`), Apache Flink SQL (`dmn-generator-flinksql`), Microsoft KQL (`dmn-generator-kql`), & DuckDB SQL (`dmn-generator-duckdb`):** 100% native zero-UDF SQL/KQL generators (`0` fallback across all `3,439` TCK cases each).
+- **Optional OR-Tools CP-SAT Formal Verifier (`dmn-verifier-ortools`):** Mathematical completeness/overlap/dead-rule proofs, minimal counterfactuals, and dynamic threshold calibration with zero runtime bloat ([ADR-0030](architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md)).
 - **Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`):** In-process `FixedKeyProcessorSupplier`, lossless JSON/Protobuf/Avro serde, `dmn.outcome/1` envelope, and pluggable runtimes (`Generated Java`, atomic hot-reload `DmnRuntime`, pure-Java Chicory WASM, Linux Panama FFM Rust `cdylib`; `3,439 / 3,439` TCK verified).
 - **gRPC (`dmn-grpc`):** Generic and strongly-typed Protobuf/gRPC service adapters plus GraalVM native `dmn-grpc-native` sidecar.
 - **Standalone Rust, Arrow FFI & WebAssembly (`dmn-generator-rust`):** Zero-JVM, zero-crate Rust codegen from `.dmnir`, `pub mod typed`, zero-copy Apache Arrow C Data Interface (`arrow_ffi`), and standalone `wasm32` (`--target wasm`).
 
 ### Authoring, IDE & Agentic Tooling (`dmn-lsp`, `editors/vscode`, `editors/mcp-app`)
 
-Pure-Java LSP 3.17 server powering the VS Code extension (`.vsix`) and a workspace-sandboxed 12-tool MCP server (`--mcp`) with the interactive **DMN Workbench** MCP App (`ui://dmn/workbench.html`).
+Pure-Java LSP 3.17 server powering the VS Code extension (`.vsix`) and a workspace-sandboxed **17-tool** MCP server (`--mcp`) with the interactive **DMN Workbench** MCP App (`ui://dmn/workbench.html`).
 
 ### Verification & Benchmarks (`dmn-tck`, `dmn-tck-runner`, `dmn-benchmarks`, `dmn-smoke-test`)
 
-Opt-in TCK runner verifying all 9 backends (`3,439 / 3,439` each), JMH/cross-provider benchmarks, and downstream consumer isolation smoke tests.
+Opt-in TCK runner verifying all **11 execution backends** (`3,439 / 3,439` each), JMH/cross-provider benchmarks, and downstream consumer isolation smoke tests.
 
 <a id="contents-section-8"></a>
 ## Core rules

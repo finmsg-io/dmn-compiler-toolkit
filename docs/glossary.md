@@ -487,7 +487,7 @@ Non-blocking static compatibility check (`java`, `rust`, `wasm`, `sparksql`, `fl
 
 #### TCK (Technology Compatibility Kit) Runner (`dmn-tck-runner`)
 
-Conformance harness verifying `3,439 / 3,439` (`100.00%`) official OMG DMN TCK CL2/CL3 test cases across all **10 execution backends** (`34,390 / 34,390` outcomes) with automated CI regression ratchets (`verify_tck_ratchet.py`). See [TCK Conformance](tck-conformance.md).
+Conformance harness verifying `3,439 / 3,439` (`100.00%`) official OMG DMN TCK CL2/CL3 test cases across all **11 execution backends** (`37,829 / 37,829` outcomes) with automated CI regression ratchets (`verify_tck_ratchet.py`). See [TCK Conformance](tck-conformance.md).
 
 #### TCO (Total Cost of Ownership)
 

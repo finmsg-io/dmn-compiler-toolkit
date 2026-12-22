@@ -1,11 +1,11 @@
 # Roadmap
 
-Last reviewed: 2026-12-19
+Last reviewed: 2026-12-22
 
 <!-- generated-toc:start -->
 ## Table of contents
 
-- [`v1.7.0` (In Progress) — Microsoft KQL, Spark/Flink SQL Tuning, OR-Tools Formal Verifier, DevX & Starlight Polish](#v170)
+- [`v1.7.0` (Ready for Release) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish](#v170)
 - [`v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance](#v160)
 - [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
@@ -18,14 +18,16 @@ Last reviewed: 2026-12-19
 <!-- generated-toc:end -->
 
 <a id="v170"></a>
-## `v1.7.0` (In Progress) — Microsoft KQL, Spark/Flink SQL Tuning, OR-Tools Formal Verifier, DevX & Starlight Polish
+## `v1.7.0` (Ready for Release) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish
 
 - [x] **Microsoft KQL Backend (`KQL-01`–`KQL-04`, [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md)):** Pure-KQL generator (`dmn-generator-kql`) for Azure Data Explorer, Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel (`128-bit decimal`, `.create-or-alter function`, `DmnTargetPreflight`, `dmnc compile --target kql`, `3,439 / 3,439` native pure KQL lowering, live Docker Kustainer parity on CI, Sentinel example & [Microsoft KQL Developer Guide](guides/kql-developer-guide.md))
-- [ ] **Spark SQL & Flink SQL Performance Tuning (`SQL-OPT-01`–`SQL-OPT-03`):** Shared CTE Common Subexpression Elimination (CSE), 64 KB Janino Whole-Stage CodeGen stage splitting, bounded `DECIMAL(18,s)` / `BIGINT` narrowing, balanced binary range-tree `CASE` lowering, and verified before/after benchmarks
-- [ ] **Google OR-Tools Formal Verifier (`OR-01`–`OR-03`):** Optional `dmn-verifier-ortools` (`CP-SAT`, zero impact on `dmn-runtime`) for mathematical completeness/overlap/dead-rule proofs, optimal counterfactuals (`dmnc counterfactual --solver cp-sat`), 100%-coverage witness synthesis, and VS Code "Prove Table Health" CodeLens
-- [ ] **DevX & Scaffolding (`DEVX-17`):** Live side-by-side KQL / Spark SQL / Flink SQL Preview Pane in VS Code & MCP Workbench + `dmnc init --target kafka|spark|flink|kql|rust|wasm`
-- [ ] **Astro Starlight Documentation Polish (`DOC-UX-02`):** Concise, scannable, visually refined Starlight docs covering all `v1.7.0` capabilities
-- [ ] **Incubating → Established Graduation (`GRAD-01`–`GRAD-03`):** Graduate all remaining `Incubating` capabilities in [Capability Maturity](capabilities.md) to **`Established`** with hard verification evidence: WebAssembly `wasm32` (TCK sweep + frozen `wasm_abi` v1 contract), Bounded MCP Server & DMN Workbench (locked 12-tool schema contract + Playwright UI E2E), and GraalVM Native `dmnc` CLI (full subcommand parity + SHA-256-checksummed 3-OS release assets)
+- [x] **KQL-to-DMN Reverse Compiler & Rule Auditor (`IDEA-029` MVP):** `DmnKqlImporter`, `dmnc import --from kql --verify-cpsat`, and MCP tool `dmn_import_kql` lifting stateless KQL `case`/`iff`/`extend`/`where`/`in`/`between` rules into compiling `.decision` models while isolating stateful `summarize`/`join` stages
+- [x] **Native DuckDB SQL Backend (`IDEA-023`):** Pure zero-UDF `dmn-generator-duckdb` (`dmnc compile --target duckdb`, `dmnc loadgen --target duckdb`, `DuckDbConstantFolder`, `DuckDbNativeCodec`, `SqlRangeTreeOptimizer`), achieving **`3,439 / 3,439` (`100.00%`)** native pure DuckDB SQL lowering (`-Ptck,tck-duckdb`) plus live embedded `jdbc:duckdb:` parity & `read_json_auto` JSONL replay tests ([DuckDB SQL Guide](guides/duckdb-sql-developer-guide.md))
+- [x] **Spark SQL & Flink SQL Performance Tuning (`SQL-OPT-01`–`SQL-OPT-03`):** Shared CTE Common Subexpression Elimination (CSE), 64 KB Janino Whole-Stage CodeGen stage splitting, bounded `DECIMAL(18,s)` / `BIGINT` narrowing, balanced binary range-tree `CASE` lowering, and verified benchmarks
+- [x] **Google OR-Tools Formal Verifier & Optimizer (`OR-01`–`OR-03`, [ADR-0030](architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md)):** Optional `dmn-verifier-ortools` (`CP-SAT`, zero impact on `dmn-runtime`) for mathematical completeness/overlap/dead-rule proofs (`dmn_prove_table_health`), optimal counterfactuals (`dmnc counterfactual --solver cp-sat`, `dmn_counterfactual`), dynamic fraud threshold calibration (`dmn_calibrate_thresholds`), 100%-coverage DRG witness synthesis, and VS Code "Prove Table Health" CodeLens
+- [x] **DevX, Load Generation & Flagship Showcase (`DEVX-17`, `IDEA-019`):** Live side-by-side KQL / Spark SQL / Flink SQL / DuckDB SQL preview in VS Code & MCP Workbench, `dmnc init --target kafka|spark|flink|kql|rust|wasm`, deterministic multi-target performance load generator (`dmnc loadgen --target kafka|spark|flink|kql|duckdb|grpc`), and turnkey ISO 20022 Payment Sanctions Triage showcase (`examples/sanctions-triage/`)
+- [x] **Astro Starlight Information Architecture & Print-to-PDF (`DOC-UX-02`, `DOC-UX-03`):** 7-group task-based navigation, [Choose Your Path](choose-your-path.md) persona routing, [Standards & External Resources](standards-and-resources.md), consolidated header **Print / PDF** menu (single page + full `/print-all/` handbook), and live `tck-dashboard.html` publishing
+- [x] **Incubating → Established Graduation (`GRAD-01`–`GRAD-03`):** Graduated all capabilities in [Capability Maturity](capabilities.md) to **`Established`**: WebAssembly `wasm32` (11-model Node.js CI + frozen `wasm_abi` v1 contract), Bounded MCP Server & DMN Workbench (**17-tool** golden schema contract + Playwright UI E2E + What-If & Import KQL UI), GraalVM Native `dmnc` CLI (11-command zero-JDK parity + SHA-256 3-OS release archives), Microsoft KQL, DuckDB SQL, and OR-Tools CP-SAT
 
 <a id="v160"></a>
 ## `v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance

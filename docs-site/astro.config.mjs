@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'DMN Compiler Toolkit',
-      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Microsoft KQL, Kafka Streams & gRPC.',
+      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Microsoft KQL, DuckDB SQL, Kafka Streams & gRPC.',
       logo: {
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
@@ -271,6 +271,7 @@ export default defineConfig({
             { label: 'Spark SQL', slug: 'guides/spark-sql-developer-guide' },
             { label: 'Flink SQL', slug: 'guides/flink-sql-developer-guide' },
             { label: 'Microsoft KQL', slug: 'guides/kql-developer-guide' },
+            { label: 'DuckDB SQL', slug: 'guides/duckdb-sql-developer-guide' },
             { label: 'Kafka Streams', slug: 'guides/kafka-streams-developer-guide' },
             { label: 'LSP & VS Code extension', slug: 'guides/lsp-and-vscode-guide' },
             { label: 'MCP & workbench', slug: 'guides/mcp-server-tutorial' },

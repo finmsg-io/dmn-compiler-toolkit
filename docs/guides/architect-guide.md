@@ -80,7 +80,7 @@ flowchart TB
 
 ## 4. Standards Conformance, Performance & Governance
 
-- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,439 / 3,439` pinned official CL2/CL3 test cases** on all 9 execution backends (`30,951 / 30,951` outcomes; revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`), locked by `tools/verify_tck_ratchet.py`, `-Ptck,tck-kafka`, and the release Flink TCK gate.
+- **100.00% Self-Verified OMG DMN TCK Conformance:** Verified across **`3,439 / 3,439` pinned official CL2/CL3 test cases** on all **11 execution backends** (`37,829 / 37,829` outcomes; revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`), locked by `tools/verify_tck_ratchet.py`, `-Ptck,tck-kafka`, `-Ptck,tck-kql`, `-Ptck,tck-duckdb`, and the release Flink TCK gate.
 - **Transparent Benchmarks & Claim Discipline:** Full cross-provider results, optimization phases (`JAVA-OPT-01/02`, `RUST-OPT-01..03`, Pure-CTE Spark SQL), and methodology boundaries are maintained in the [Performance & Benchmarks Guide](performance-and-benchmarks.md).
 - **Zero Silent Failures:** All parsing, semantic analysis, and lowering diagnostics are captured in first-class `DiagnosticSink` objects ([ADR-0012](../architecture/adr/adr-0012-diagnostics-as-first-class-objects.md)).
-- **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0029`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).
+- **Architecture Decision Records:** Formal ADRs (`ADR-0001` through `ADR-0030`) document compiler topology, wire contracts, naming policies, and release capability gates; see the [ADR Index](../architecture/adr/generall-adr.md).
