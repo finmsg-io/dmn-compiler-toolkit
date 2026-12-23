@@ -67,8 +67,27 @@ final class DuckDbExpressionEmitter {
 			return emitBinary(b);
 		}
 		if (expr instanceof RuntimeConditionalExpression iff) {
-			return "CASE WHEN (" + emitExpression(iff.condition()) + ") IS TRUE THEN "
-					+ emitExpression(iff.thenExpression()) + " ELSE " + emitExpression(iff.elseExpression()) + " END";
+			String cond = emitExpression(iff.condition());
+			String thenSql = emitExpression(iff.thenExpression());
+			String elseSql = emitExpression(iff.elseExpression());
+			RuntimeTypeKind tk = iff.thenExpression().type().kind();
+			RuntimeTypeKind ek = iff.elseExpression().type().kind();
+			if (tk == RuntimeTypeKind.NUMBER && (ek == RuntimeTypeKind.ANY || ek == RuntimeTypeKind.STRING)) {
+				elseSql = "TRY_CAST((" + elseSql + ") AS " + decimalType + ")";
+			} else if (ek == RuntimeTypeKind.NUMBER && (tk == RuntimeTypeKind.ANY || tk == RuntimeTypeKind.STRING)) {
+				thenSql = "TRY_CAST((" + thenSql + ") AS " + decimalType + ")";
+			} else if (thenSql.equals("CAST([] AS VARCHAR[])") && ek == RuntimeTypeKind.LIST) {
+				String elType = DuckDbTypeMapper.toDuckDbType(iff.elseExpression().type(), decimalType);
+				if (elType.endsWith("[]")) {
+					thenSql = "CAST([] AS " + elType + ")";
+				}
+			} else if (elseSql.equals("CAST([] AS VARCHAR[])") && tk == RuntimeTypeKind.LIST) {
+				String elType = DuckDbTypeMapper.toDuckDbType(iff.thenExpression().type(), decimalType);
+				if (elType.endsWith("[]")) {
+					elseSql = "CAST([] AS " + elType + ")";
+				}
+			}
+			return "CASE WHEN (" + cond + ") IS TRUE THEN " + thenSql + " ELSE " + elseSql + " END";
 		}
 		if (expr instanceof RuntimeBetweenExpression between) {
 			String val = emitExpression(between.value());
@@ -81,7 +100,11 @@ final class DuckDbExpressionEmitter {
 		}
 		if (expr instanceof RuntimeListExpression list) {
 			if (list.elements().isEmpty()) {
-				return "CAST([] AS VARCHAR[])";
+				String listSqlType = DuckDbTypeMapper.toDuckDbType(list.type(), decimalType);
+				if (!listSqlType.endsWith("[]")) {
+					listSqlType = "VARCHAR[]";
+				}
+				return "CAST([] AS " + listSqlType + ")";
 			}
 			StringJoiner sj = new StringJoiner(", ", "LIST_VALUE(", ")");
 			for (RuntimeExpression el : list.elements()) {
@@ -100,7 +123,17 @@ final class DuckDbExpressionEmitter {
 		}
 		if (expr instanceof RuntimePathExpression path) {
 			String src = emitExpression(path.source());
-			return "json_extract_string(" + src + ", '$." + path.member().replace("'", "''") + "')";
+			String member = path.member().replace("'", "''");
+			String extracted = "json_extract_string(" + src + ", '$." + member + "')";
+			return switch (path.type().kind()) {
+				case NUMBER -> "TRY_CAST(" + extracted + " AS " + decimalType + ")";
+				case BOOLEAN -> "TRY_CAST(" + extracted + " AS BOOLEAN)";
+				case DATE -> "TRY_CAST(" + extracted + " AS DATE)";
+				case TIME -> "TRY_CAST(" + extracted + " AS TIME)";
+				case DATE_TIME -> "TRY_CAST(" + extracted + " AS TIMESTAMP)";
+				case CONTEXT, LIST -> "json_extract(" + src + ", '$." + member + "')";
+				default -> extracted;
+			};
 		}
 		if (expr instanceof RuntimeDescendantExpression desc) {
 			String src = emitExpression(desc.source());
@@ -294,11 +327,18 @@ final class DuckDbExpressionEmitter {
 		};
 	}
 
+	private String asDecimalIfAny(RuntimeExpression e, String sql) {
+		if (e.type().kind() == RuntimeTypeKind.ANY || e.type().kind() == RuntimeTypeKind.STRING) {
+			return "TRY_CAST((" + sql + ") AS " + decimalType + ")";
+		}
+		return sql;
+	}
+
 	private String emitUnary(RuntimeUnaryExpression u) {
 		String op = emitExpression(u.operand());
 		return switch (u.operator()) {
-			case POSITIVE -> "(+" + op + ")";
-			case NEGATE -> "(-(" + op + "))";
+			case POSITIVE -> "(+" + asDecimalIfAny(u.operand(), op) + ")";
+			case NEGATE -> "(-(" + asDecimalIfAny(u.operand(), op) + "))";
 			case NOT -> "(NOT (" + op + "))";
 		};
 	}
@@ -306,25 +346,54 @@ final class DuckDbExpressionEmitter {
 	private String emitBinary(RuntimeBinaryExpression b) {
 		String l = emitExpression(b.left());
 		String r = emitExpression(b.right());
+		RuntimeTypeKind lk = b.left().type().kind();
+		RuntimeTypeKind rk = b.right().type().kind();
 		return switch (b.operator()) {
 			case ADD -> {
-				if (b.left().type().kind() == RuntimeTypeKind.STRING
-						|| b.right().type().kind() == RuntimeTypeKind.STRING) {
+				if (lk == RuntimeTypeKind.STRING || rk == RuntimeTypeKind.STRING
+						|| b.type().kind() == RuntimeTypeKind.STRING) {
 					yield "((" + l + ") || (" + r + "))";
+				}
+				if (lk == RuntimeTypeKind.NUMBER || rk == RuntimeTypeKind.NUMBER
+						|| b.type().kind() == RuntimeTypeKind.NUMBER) {
+					yield "((" + asDecimalIfAny(b.left(), l) + ") + (" + asDecimalIfAny(b.right(), r) + "))";
 				}
 				yield "((" + l + ") + (" + r + "))";
 			}
-			case SUBTRACT -> "((" + l + ") - (" + r + "))";
-			case MULTIPLY -> "((" + l + ") * (" + r + "))";
-			case DIVIDE -> "CASE WHEN (" + r + ") = 0 THEN NULL ELSE CAST((" + l + ") AS " + decimalType + ") / CAST(("
-					+ r + ") AS " + decimalType + ") END";
-			case POWER -> "CAST(POW(CAST((" + l + ") AS DOUBLE), CAST((" + r + ") AS DOUBLE)) AS " + decimalType + ")";
-			case EQUAL -> "((" + l + ") IS NOT DISTINCT FROM (" + r + "))";
-			case NOT_EQUAL -> "((" + l + ") IS DISTINCT FROM (" + r + "))";
-			case LESS -> "((" + l + ") < (" + r + "))";
-			case LESS_EQUAL -> "((" + l + ") <= (" + r + "))";
-			case GREATER -> "((" + l + ") > (" + r + "))";
-			case GREATER_EQUAL -> "((" + l + ") >= (" + r + "))";
+			case SUBTRACT -> "((" + asDecimalIfAny(b.left(), l) + ") - (" + asDecimalIfAny(b.right(), r) + "))";
+			case MULTIPLY -> "((" + asDecimalIfAny(b.left(), l) + ") * (" + asDecimalIfAny(b.right(), r) + "))";
+			case DIVIDE -> {
+				String ld = asDecimalIfAny(b.left(), l);
+				String rd = asDecimalIfAny(b.right(), r);
+				yield "CASE WHEN (" + rd + ") = 0 THEN NULL ELSE CAST(CAST((" + ld + ") AS " + decimalType
+						+ ") / CAST((" + rd + ") AS " + decimalType + ") AS " + decimalType + ") END";
+			}
+			case POWER -> "CAST(POW(CAST((" + asDecimalIfAny(b.left(), l) + ") AS DOUBLE), CAST(("
+					+ asDecimalIfAny(b.right(), r) + ") AS DOUBLE)) AS " + decimalType + ")";
+			case EQUAL -> {
+				if (lk == RuntimeTypeKind.NUMBER && rk == RuntimeTypeKind.ANY) {
+					r = asDecimalIfAny(b.right(), r);
+				} else if (rk == RuntimeTypeKind.NUMBER && lk == RuntimeTypeKind.ANY) {
+					l = asDecimalIfAny(b.left(), l);
+				}
+				yield "((" + l + ") IS NOT DISTINCT FROM (" + r + "))";
+			}
+			case NOT_EQUAL -> {
+				if (lk == RuntimeTypeKind.NUMBER && rk == RuntimeTypeKind.ANY) {
+					r = asDecimalIfAny(b.right(), r);
+				} else if (rk == RuntimeTypeKind.NUMBER && lk == RuntimeTypeKind.ANY) {
+					l = asDecimalIfAny(b.left(), l);
+				}
+				yield "((" + l + ") IS DISTINCT FROM (" + r + "))";
+			}
+			case LESS -> "((" + (rk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.left(), l) : l) + ") < ("
+					+ (lk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.right(), r) : r) + "))";
+			case LESS_EQUAL -> "((" + (rk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.left(), l) : l) + ") <= ("
+					+ (lk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.right(), r) : r) + "))";
+			case GREATER -> "((" + (rk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.left(), l) : l) + ") > ("
+					+ (lk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.right(), r) : r) + "))";
+			case GREATER_EQUAL -> "((" + (rk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.left(), l) : l) + ") >= ("
+					+ (lk == RuntimeTypeKind.NUMBER ? asDecimalIfAny(b.right(), r) : r) + "))";
 			case AND -> "((" + l + ") AND (" + r + "))";
 			case OR -> "((" + l + ") OR (" + r + "))";
 		};
@@ -345,8 +414,9 @@ final class DuckDbExpressionEmitter {
 			case "decimal", "round", "round half up", "round half even", "round up",
 					"round down" ->
 				args.size() >= 2
-						? "ROUND(" + args.get(0) + ", CAST(" + args.get(1) + " AS INTEGER))"
-						: "ROUND(" + args.get(0) + ")";
+						? "ROUND(" + asDecimalIfAny(call.arguments().get(0), args.get(0)) + ", CAST("
+								+ asDecimalIfAny(call.arguments().get(1), args.get(1)) + " AS INTEGER))"
+						: "ROUND(" + asDecimalIfAny(call.arguments().get(0), args.get(0)) + ")";
 			case "odd" -> "(ABS(CAST(" + args.get(0) + " AS BIGINT)) % 2 = 1)";
 			case "even" -> "(ABS(CAST(" + args.get(0) + " AS BIGINT)) % 2 = 0)";
 			case "min" -> args.size() == 1 ? "LIST_MIN(" + args.get(0) + ")" : "LEAST(" + String.join(", ", args) + ")";
@@ -640,7 +710,8 @@ final class DuckDbExpressionEmitter {
 			inputExprs.add(emitExpression(in.expression()));
 		}
 
-		if (table.hitPolicy() == RuntimeHitPolicy.COLLECT) {
+		if (table.hitPolicy() == RuntimeHitPolicy.COLLECT || table.hitPolicy() == RuntimeHitPolicy.RULE_ORDER
+				|| table.hitPolicy() == RuntimeHitPolicy.OUTPUT_ORDER) {
 			return emitCollectTable(table, inputExprs, resultType);
 		}
 

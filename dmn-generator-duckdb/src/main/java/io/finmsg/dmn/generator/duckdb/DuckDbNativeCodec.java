@@ -38,16 +38,19 @@ public final class DuckDbNativeCodec {
 			return "DATE " + stringLiteral(d.toString());
 		}
 		if (value instanceof LocalDateTime ldt) {
-			return "TIMESTAMP " + stringLiteral(ldt.toString());
+			return "TIMESTAMP "
+					+ stringLiteral(ldt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")));
 		}
 		if (value instanceof OffsetDateTime odt) {
-			return "TIMESTAMPTZ " + stringLiteral(odt.toString());
+			return "TIMESTAMPTZ " + stringLiteral(
+					odt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")));
 		}
 		if (value instanceof ZonedDateTime zdt) {
-			return "TIMESTAMPTZ " + stringLiteral(zdt.toOffsetDateTime().toString());
+			return "TIMESTAMPTZ " + stringLiteral(zdt.toOffsetDateTime()
+					.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")));
 		}
 		if (value instanceof LocalTime lt) {
-			return "TIME " + stringLiteral(lt.toString());
+			return "TIME " + stringLiteral(lt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 		}
 		if (value instanceof OffsetTime ot) {
 			return stringLiteral(ot.toString());

@@ -30,6 +30,8 @@ public final class DmnKqlImporter {
 	private static final Set<String> STATEFUL_OPS = Set.of("summarize", "join", "union", "make-series", "mv-expand",
 			"mv-apply", "parse", "parse-where", "scan", "serialize", "top-nested", "lookup");
 
+	private static final Pattern LET_FUNCTION = Pattern.compile(
+			"^let\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*\\(([^)]*)\\)\\s*\\{\\s*(.+?)\\s*\\}\\s*;?$", Pattern.DOTALL);
 	private static final Pattern LET_SCALAR = Pattern.compile("^let\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.+?)\\s*;?$",
 			Pattern.DOTALL);
 	private static final Pattern DATATABLE_HEADER = Pattern.compile("datatable\\s*\\(([^)]+)\\)",
@@ -59,9 +61,11 @@ public final class DmnKqlImporter {
 		List<ImportDiagnostic> diagnostics = new ArrayList<>();
 		Map<String, String> declaredInputs = new LinkedHashMap<>();
 		Map<String, String> letConstants = new LinkedHashMap<>();
+		Map<String, BkmSpec> declaredBkms = new LinkedHashMap<>();
 		List<String> upstreamLines = new ArrayList<>();
 		List<DecisionSpec> decisions = new ArrayList<>();
 		Set<String> producedDecisions = new LinkedHashSet<>();
+		Map<String, String> decisionTypes = new LinkedHashMap<>();
 
 		// Strip // line comments while preserving line numbers
 		String[] rawLines = kqlSource.replace("\r\n", "\n").split("\n", -1);
@@ -81,6 +85,21 @@ public final class DmnKqlImporter {
 		for (Statement stmt : statements) {
 			String text = stmt.text.trim();
 			if (text.isEmpty()) {
+				continue;
+			}
+			Matcher letFnMatcher = LET_FUNCTION.matcher(text);
+			if (letFnMatcher.matches()) {
+				String fnName = letFnMatcher.group(1);
+				Map<String, String> params = new LinkedHashMap<>();
+				parseColumnSchema(letFnMatcher.group(2), params);
+				String bodyKql = substituteLets(letFnMatcher.group(3).trim(), letConstants);
+				if (!bodyKql.contains("|")) {
+					String feelBody = kqlExprToFeel(bodyKql);
+					String retType = inferSingleExprType(feelBody);
+					declaredBkms.put(fnName, new BkmSpec(fnName, params, retType, feelBody));
+				} else {
+					upstreamLines.add(text + ";");
+				}
 				continue;
 			}
 			Matcher letMatcher = LET_SCALAR.matcher(text);
@@ -132,18 +151,23 @@ public final class DmnKqlImporter {
 						}
 						String col = am.group(1);
 						String expr = substituteLets(am.group(2).trim(), letConstants);
-						DecisionSpec spec = liftExpressionToDecision(col, expr, declaredInputs, producedDecisions);
+						DecisionSpec spec = liftExpressionToDecision(col, expr, declaredInputs, producedDecisions,
+								declaredBkms);
 						decisions.add(spec);
 						producedDecisions.add(col);
+						decisionTypes.put(col, spec.dmnType());
 					}
 				} else if ("where".equals(firstWord)) {
 					String pred = substituteLets(s.substring(firstWord.length()).trim(), letConstants);
 					whereCounter++;
 					String decName = whereCounter == 1 ? "AlertTriggered" : "AlertTriggered" + whereCounter;
 					String feel = kqlExprToFeel(pred);
-					Set<String> refs = extractReferencedIdentifiers(pred, producedDecisions, declaredInputs);
-					decisions.add(new DecisionSpec(decName, "boolean", refs, null, feel));
+					Set<String> usedBkms = extractUsedBkms(pred, declaredBkms.keySet());
+					Set<String> refs = extractReferencedIdentifiers(pred, producedDecisions, declaredInputs,
+							declaredBkms.keySet());
+					decisions.add(new DecisionSpec(decName, "boolean", refs, usedBkms, null, feel));
 					producedDecisions.add(decName);
+					decisionTypes.put(decName, "boolean");
 				} else if ("project".equals(firstWord) || "project-keep".equals(firstWord)
 						|| "project-away".equals(firstWord)) {
 					// Informational projection — no decision logic lost
@@ -165,7 +189,7 @@ public final class DmnKqlImporter {
 					diagnostics);
 		}
 
-		String dsl = renderDsl(modelName, declaredInputs, decisions);
+		String dsl = renderDsl(modelName, declaredInputs, decisionTypes, declaredBkms.values(), decisions);
 		List<String> decNames = decisions.stream().map(DecisionSpec::name).toList();
 		return new ImportResult(true, modelName, dsl, String.join("\n", upstreamLines),
 				Collections.unmodifiableMap(declaredInputs), decNames, Collections.unmodifiableList(diagnostics));
@@ -186,20 +210,25 @@ public final class DmnKqlImporter {
 	private record TableRow(List<String> cells, String outputFeel) {
 	}
 
-	private record DecisionSpec(String name, String dmnType, Set<String> requires, DecisionTableSpec table,
-			String feelExpression) {
+	private record BkmSpec(String name, Map<String, String> params, String returnType, String feelBody) {
+	}
+
+	private record DecisionSpec(String name, String dmnType, Set<String> requires, Set<String> uses,
+			DecisionTableSpec table, String feelExpression) {
 	}
 
 	private static DecisionSpec liftExpressionToDecision(String colName, String expr, Map<String, String> inputs,
-			Set<String> producedDecisions) {
+			Set<String> producedDecisions, Map<String, BkmSpec> declaredBkms) {
+		Set<String> bkmNames = declaredBkms.keySet();
 		List<TableBranch> branches = new ArrayList<>();
 		String defaultVal = tryExtractCaseOrIffChain(expr, branches);
+		Set<String> usedBkms = extractUsedBkms(expr, bkmNames);
 		if (defaultVal != null && !branches.isEmpty()) {
 			String outType = inferOutputType(branches, defaultVal);
 			DecisionTableSpec table = tryBuildDecisionTable(branches, defaultVal, inputs, producedDecisions);
 			if (table != null) {
 				Set<String> reqs = new LinkedHashSet<>(table.inputCols());
-				return new DecisionSpec(colName, outType, reqs, table, null);
+				return new DecisionSpec(colName, outType, reqs, usedBkms, table, null);
 			}
 			// Fallback to clean FEEL if/then/else chain
 			StringBuilder feel = new StringBuilder();
@@ -208,14 +237,14 @@ public final class DmnKqlImporter {
 						.append(" else ");
 			}
 			feel.append(kqlLiteralToFeel(defaultVal));
-			Set<String> refs = extractReferencedIdentifiers(expr, producedDecisions, inputs);
-			return new DecisionSpec(colName, outType, refs, null, feel.toString());
+			Set<String> refs = extractReferencedIdentifiers(expr, producedDecisions, inputs, bkmNames);
+			return new DecisionSpec(colName, outType, refs, usedBkms, null, feel.toString());
 		}
 
 		String feel = kqlExprToFeel(expr);
-		String outType = inferSingleExprType(feel);
-		Set<String> refs = extractReferencedIdentifiers(expr, producedDecisions, inputs);
-		return new DecisionSpec(colName, outType, refs, null, feel);
+		String outType = inferSingleExprType(feel, declaredBkms);
+		Set<String> refs = extractReferencedIdentifiers(expr, producedDecisions, inputs, bkmNames);
+		return new DecisionSpec(colName, outType, refs, usedBkms, null, feel);
 	}
 
 	private static String tryExtractCaseOrIffChain(String expr, List<TableBranch> branches) {
@@ -431,7 +460,8 @@ public final class DmnKqlImporter {
 		return sb.toString();
 	}
 
-	private static String renderDsl(String modelName, Map<String, String> inputs, List<DecisionSpec> decisions) {
+	private static String renderDsl(String modelName, Map<String, String> inputs, Map<String, String> decisionTypes,
+			Collection<BkmSpec> bkms, List<DecisionSpec> decisions) {
 		StringBuilder sb = new StringBuilder();
 		sb.append("model ").append(modelName).append('\n');
 		sb.append("namespace \"urn:finmsg:imported:kql:").append(modelName.toLowerCase(Locale.ROOT)).append("\"\n\n");
@@ -443,10 +473,25 @@ public final class DmnKqlImporter {
 			sb.append('\n');
 		}
 
+		for (BkmSpec bkm : bkms) {
+			sb.append("bkm ").append(bkm.name()).append('(');
+			int idx = 0;
+			for (var p : bkm.params().entrySet()) {
+				if (idx++ > 0) {
+					sb.append(", ");
+				}
+				sb.append(p.getKey()).append(": ").append(p.getValue());
+			}
+			sb.append("): ").append(bkm.returnType()).append("\n  = ").append(bkm.feelBody()).append("\n\n");
+		}
+
 		for (DecisionSpec dec : decisions) {
 			sb.append("decision ").append(dec.name()).append(": ").append(dec.dmnType()).append('\n');
 			if (!dec.requires().isEmpty()) {
 				sb.append("  requires ").append(String.join(", ", dec.requires())).append('\n');
+			}
+			if (!dec.uses().isEmpty()) {
+				sb.append("  uses ").append(String.join(", ", dec.uses())).append('\n');
 			}
 			if (dec.table() != null) {
 				DecisionTableSpec t = dec.table();
@@ -457,7 +502,7 @@ public final class DmnKqlImporter {
 						sb.append(" | ");
 					}
 					String col = t.inputCols().get(i);
-					String colType = inputs.getOrDefault(col, "number");
+					String colType = inputs.getOrDefault(col, decisionTypes.getOrDefault(col, "number"));
 					sb.append(col).append(": ").append(colType);
 				}
 				sb.append(" => result: ").append(dec.dmnType());
@@ -477,14 +522,30 @@ public final class DmnKqlImporter {
 		return sb.toString();
 	}
 
+	private static Set<String> extractUsedBkms(String kqlExpr, Set<String> bkmNames) {
+		if (bkmNames.isEmpty()) {
+			return Set.of();
+		}
+		String withoutStrings = stripQuotedStrings(kqlExpr);
+		Matcher m = IDENTIFIER.matcher(withoutStrings);
+		Set<String> used = new LinkedHashSet<>();
+		while (m.find()) {
+			String id = m.group(1);
+			if (bkmNames.contains(id)) {
+				used.add(id);
+			}
+		}
+		return used;
+	}
+
 	private static Set<String> extractReferencedIdentifiers(String kqlExpr, Set<String> producedDecisions,
-			Map<String, String> inputs) {
+			Map<String, String> inputs, Set<String> bkmNames) {
 		String withoutStrings = stripQuotedStrings(kqlExpr);
 		Matcher m = IDENTIFIER.matcher(withoutStrings);
 		Set<String> refs = new LinkedHashSet<>();
 		while (m.find()) {
 			String id = m.group(1);
-			if (KQL_KEYWORDS.contains(id.toLowerCase(Locale.ROOT))) {
+			if (KQL_KEYWORDS.contains(id.toLowerCase(Locale.ROOT)) || bkmNames.contains(id)) {
 				continue;
 			}
 			refs.add(id);
@@ -519,6 +580,19 @@ public final class DmnKqlImporter {
 	}
 
 	private static String inferSingleExprType(String feel) {
+		return inferSingleExprType(feel, Map.of());
+	}
+
+	private static String inferSingleExprType(String feel, Map<String, BkmSpec> declaredBkms) {
+		String trimmed = feel.trim();
+		int parenIdx = trimmed.indexOf('(');
+		if (parenIdx > 0 && trimmed.endsWith(")")) {
+			String callee = trimmed.substring(0, parenIdx).trim();
+			BkmSpec bkm = declaredBkms.get(callee);
+			if (bkm != null) {
+				return bkm.returnType();
+			}
+		}
 		if (feel.contains("=") || feel.contains("<") || feel.contains(">") || feel.contains(" and ")
 				|| feel.contains(" or ") || feel.startsWith("not(") || feel.contains("list contains(")) {
 			return "boolean";

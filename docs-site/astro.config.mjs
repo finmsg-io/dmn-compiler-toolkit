@@ -19,9 +19,9 @@ export default defineConfig({
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
       },
-      social: {
-        github: 'https://github.com/finmsg-io/dmn-compiler-toolkit',
-      },
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/finmsg-io/dmn-compiler-toolkit' },
+      ],
       editLink: {
         baseUrl: 'https://github.com/finmsg-io/dmn-compiler-toolkit/edit/main/docs/',
       },
@@ -285,6 +285,7 @@ export default defineConfig({
             { label: 'Enterprise architect guide', slug: 'guides/architect-guide' },
             { label: 'Architecture overview', slug: 'architecture' },
             { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
+            { label: 'Deployment & security', slug: 'reference/deployment-and-security' },
             { label: 'Architecture specification', slug: 'architecture/architecture-spec' },
             { label: 'Interface contracts (DevX v1)', slug: 'specs/decision-devx-contracts-v1' },
             {
@@ -303,6 +304,8 @@ export default defineConfig({
           label: 'Reference',
           collapsed: true,
           items: [
+            { label: 'CLI commands', slug: 'reference/cli-commands' },
+            { label: 'Diagnostics & result formats', slug: 'reference/diagnostics-and-results' },
             { label: 'User manual', slug: 'guides/user-manual' },
             { label: 'Module catalogue', slug: 'modules' },
             { label: 'Glossary', slug: 'glossary' },
