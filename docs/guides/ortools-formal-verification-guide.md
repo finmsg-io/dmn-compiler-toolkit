@@ -194,7 +194,7 @@ java -cp "dmn-compiler-1.7.0-cli.jar:dmn-verifier-ortools-1.7.0.jar:ortools-java
   --format json
 ```
 
-Every CP-SAT candidate is **self-verified against `DmnRuntime`** before being returned. The result summary explicitly distinguishes solver-proven `OPTIMAL` solutions (`CP-SAT optimal ...`) from time-bounded `FEASIBLE` solutions (`CP-SAT feasible ...`). Immutable fields with `null` or unencoded baseline values are never silently modified. If no valid input exists within the modeled domain and immutability constraints, CP-SAT returns `NOT_FOUND_WITHIN_BUDGET` with an explicit explanation.
+Every CP-SAT candidate is **self-verified against `DmnRuntime`** before being returned. Both Java (`CounterfactualResult.solverStatus()`) and CLI/MCP JSON (`"solverStatus"`) surface an explicit enum (`OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `TIMEOUT`, `HEURISTIC`, `UNSUPPORTED`) so solver-proven `OPTIMAL` results are never conflated with time-bounded `FEASIBLE` or heuristic outputs. Immutable fields with `null` or unencoded baseline values are never silently modified. If no valid input exists within the modeled domain and immutability constraints, CP-SAT returns `NOT_FOUND_WITHIN_BUDGET` with `solverStatus=INFEASIBLE` (or `UNSUPPORTED` / `TIMEOUT`) and an explicit explanation.
 
 ### 3.4 100%-Coverage DRG Witness Synthesis (`DmnOrToolsDrgWitnessSynthesizer`)
 

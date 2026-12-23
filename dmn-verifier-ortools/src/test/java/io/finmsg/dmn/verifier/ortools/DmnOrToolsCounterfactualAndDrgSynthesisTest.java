@@ -12,6 +12,7 @@ import io.finmsg.dmn.compiler.InMemoryDmnModelResolver;
 import io.finmsg.dmn.compiler.cli.DmnDslCli;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.CounterfactualResult;
+import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.SolverStatus;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.Status;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -66,6 +67,7 @@ class DmnOrToolsCounterfactualAndDrgSynthesisTest {
 				baseline, "Approval", "APPROVED", Set.of("Country"), 256, "cp-sat");
 
 		assertThat(res.status()).isEqualTo(Status.COUNTERFACTUAL_FOUND);
+		assertThat(res.solverStatus()).isEqualTo(SolverStatus.OPTIMAL);
 		assertThat(res.changedFields()).hasSize(3);
 		assertThat(res.counterfactualInputs().get("Country")).isEqualTo("US");
 		assertThat((BigDecimal) res.counterfactualInputs().get("CreditScore")).isEqualByComparingTo("720");
@@ -85,6 +87,7 @@ class DmnOrToolsCounterfactualAndDrgSynthesisTest {
 				baseline, "Approval", "APPROVED", Set.of("Country"), 256, "cp-sat");
 
 		assertThat(res.status()).isEqualTo(Status.NOT_FOUND_WITHIN_BUDGET);
+		assertThat(res.solverStatus()).isEqualTo(SolverStatus.INFEASIBLE);
 		assertThat(res.explanation()).contains("CP-SAT proved no counterfactual exists");
 	}
 
@@ -102,6 +105,7 @@ class DmnOrToolsCounterfactualAndDrgSynthesisTest {
 				baselineNullImmutable, "Approval", "APPROVED", Set.of("Country"), 256, "cp-sat");
 
 		assertThat(res.status()).isEqualTo(Status.NOT_FOUND_WITHIN_BUDGET);
+		assertThat(res.solverStatus()).isEqualTo(SolverStatus.UNSUPPORTED);
 		assertThat(res.changedFields()).isEmpty();
 		assertThat(res.counterfactualInputs()).isNull();
 		assertThat(res.explanation()).contains("Immutable field 'Country'");
@@ -126,6 +130,7 @@ class DmnOrToolsCounterfactualAndDrgSynthesisTest {
 		assertThat(exit).as("stderr=%s stdout=%s", errBuf.toString(StandardCharsets.UTF_8), stdout).isEqualTo(0);
 		assertThat(stdout).contains("\"solver\":\"cp-sat\"");
 		assertThat(stdout).contains("\"status\":\"COUNTERFACTUAL_FOUND\"");
+		assertThat(stdout).contains("\"solverStatus\":\"OPTIMAL\"");
 	}
 
 	@Test

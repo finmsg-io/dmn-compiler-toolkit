@@ -11,6 +11,7 @@ import io.finmsg.dmn.compiler.DmnCompiledModel;
 import io.finmsg.dmn.compiler.diff.DmnPolicyDiff;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.CounterfactualResult;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.FieldChange;
+import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.SolverStatus;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher.Status;
 import io.finmsg.dmn.compiler.fixture.DmnValueCodec;
 import java.util.ArrayList;
@@ -45,8 +46,9 @@ public final class DmnOrToolsCounterfactualSolver {
 
 		Object baseOut = compiled.evaluateDecision(targetDecision, baseline);
 		if (DmnPolicyDiff.feelEquals(baseOut, desiredOutput)) {
-			return new CounterfactualResult(Status.ALREADY_SATISFIED, targetDecision, baseOut, desiredOutput, List.of(),
-					baseline, 1, "Baseline inputs already produce desired output on '" + targetDecision + "'.");
+			return new CounterfactualResult(Status.ALREADY_SATISFIED, SolverStatus.OPTIMAL, targetDecision, baseOut,
+					desiredOutput, List.of(), baseline, 1,
+					"Baseline inputs already produce desired output on '" + targetDecision + "'.");
 		}
 
 		Map<String, Object> extraDec = new LinkedHashMap<>();
@@ -70,8 +72,8 @@ public final class DmnOrToolsCounterfactualSolver {
 		} else {
 			int desiredCellIdx = DrgCpSatEncoder.findCellIndex(targetCells, desiredOutput);
 			if (desiredCellIdx < 0) {
-				return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, targetDecision, baseOut, desiredOutput,
-						List.of(), null, 1,
+				return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, SolverStatus.INFEASIBLE, targetDecision,
+						baseOut, desiredOutput, List.of(), null, 1,
 						"Desired output is not producible by any rule in '" + targetDecision + "'.");
 			}
 			cp.addEquality(drg.decisionNoMatchVars().get(targetDecision), 0);
@@ -91,8 +93,8 @@ public final class DmnOrToolsCounterfactualSolver {
 
 			if (immutable.contains(field)) {
 				if (baseIdx < 0) {
-					return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, targetDecision, baseOut,
-							desiredOutput, List.of(), null, 0, "Immutable field '" + field
+					return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, SolverStatus.UNSUPPORTED,
+							targetDecision, baseOut, desiredOutput, List.of(), null, 0, "Immutable field '" + field
 									+ "' has a null or unencoded baseline value and cannot be changed or encoded in CP-SAT.");
 				}
 				cp.addEquality(var, baseIdx);
@@ -120,10 +122,11 @@ public final class DmnOrToolsCounterfactualSolver {
 
 		CpSolverStatus status = solver.solve(cp);
 		if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
+			SolverStatus ss = status == CpSolverStatus.INFEASIBLE ? SolverStatus.INFEASIBLE : SolverStatus.TIMEOUT;
 			String reason = status == CpSolverStatus.INFEASIBLE
 					? "CP-SAT proved no counterfactual exists within the modeled domain while respecting immutable fields."
 					: "CP-SAT solver did not finish within timeout (" + options.timeoutSeconds() + "s): " + status;
-			return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, targetDecision, baseOut, desiredOutput,
+			return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, ss, targetDecision, baseOut, desiredOutput,
 					List.of(), null, 1, reason);
 		}
 
@@ -143,15 +146,17 @@ public final class DmnOrToolsCounterfactualSolver {
 
 		// Self-verify against DmnRuntime
 		Object actual = compiled.evaluateDecision(targetDecision, candidate);
+		SolverStatus solverStatus = status == CpSolverStatus.OPTIMAL ? SolverStatus.OPTIMAL : SolverStatus.FEASIBLE;
 		if (!DmnPolicyDiff.feelEquals(actual, desiredOutput)) {
-			return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, targetDecision, baseOut, desiredOutput,
-					List.of(), null, 2, "CP-SAT candidate did not match DmnRuntime evaluation (got "
-							+ DmnValueCodec.canonicalString(actual) + ").");
+			return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, SolverStatus.UNSUPPORTED, targetDecision,
+					baseOut, desiredOutput, List.of(), null, 2,
+					"CP-SAT candidate did not match DmnRuntime evaluation (got " + DmnValueCodec.canonicalString(actual)
+							+ ").");
 		}
 
-		String summary = (status == CpSolverStatus.OPTIMAL ? "CP-SAT optimal " : "CP-SAT feasible ") + changes.size()
-				+ "-field counterfactual on '" + targetDecision + "'.";
-		return new CounterfactualResult(Status.COUNTERFACTUAL_FOUND, targetDecision, baseOut, desiredOutput,
-				List.copyOf(changes), Collections.unmodifiableMap(candidate), 2, summary);
+		String summary = (solverStatus == SolverStatus.OPTIMAL ? "CP-SAT optimal " : "CP-SAT feasible ")
+				+ changes.size() + "-field counterfactual on '" + targetDecision + "'.";
+		return new CounterfactualResult(Status.COUNTERFACTUAL_FOUND, solverStatus, targetDecision, baseOut,
+				desiredOutput, List.copyOf(changes), Collections.unmodifiableMap(candidate), 2, summary);
 	}
 }

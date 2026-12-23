@@ -989,6 +989,7 @@ public final class DmnMcpServer {
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("ok", ok);
 		out.put("status", res.status().name());
+		out.put("solverStatus", res.solverStatus().name());
 		out.put("solver", solver);
 		out.put("targetDecision", res.targetDecision());
 		out.put("baselineOutput", DmnValueCodec.toExactJsonObject(res.baselineOutput()));

@@ -54,7 +54,7 @@ The built-in MCP server (`dmn-lsp`, `17` tools) enforces strict workspace isolat
 Supported release lines, CVE disclosure channels, and response SLAs are published in `SECURITY.md` at the repository root.
 
 - Report suspected vulnerabilities privately via GitHub Security Advisories rather than public issues.
-- Automated CI (`ci.yml`) enforces Maven Enforcer dependency convergence, per-module JaCoCo coverage floors, and `tools/verify_repo_hygiene.py`; optional OWASP dependency checks (`mvn -Psecurity-scan verify`) and `npm audit --omit=dev` are run manually during pre-release reviews (not yet wired as blocking CI jobs).
+- Automated CI enforces Maven Enforcer dependency convergence, per-module JaCoCo coverage floors, `tools/verify_repo_hygiene.py`, and `tools/verify_cli_doc_examples.py` (`ci.yml`), plus `.github/workflows/security-audit.yml` (blocking `npm audit --omit=dev --audit-level=high` for `editors/vscode` and `editors/mcp-app`, advisory audit for static build-only `docs-site`, and `actions/dependency-review-action@v4` on PRs). Optional OWASP Dependency-Check (`mvn -Psecurity-scan verify`) is available for manual pre-release sweeps.
 
 ---
 

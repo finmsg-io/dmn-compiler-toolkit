@@ -25,12 +25,29 @@ public final class DmnCounterfactualSearcher {
 		COUNTERFACTUAL_FOUND, ALREADY_SATISFIED, NOT_FOUND_WITHIN_BUDGET, UNSUPPORTED_TARGET
 	}
 
+	/**
+	 * Explicit optimality / solver-termination classification surfaced across Java,
+	 * CLI JSON, and MCP tool envelopes (never conflating heuristic or time-bounded
+	 * feasible results with solver-proven optimality).
+	 */
+	public enum SolverStatus {
+		OPTIMAL, FEASIBLE, INFEASIBLE, TIMEOUT, HEURISTIC, UNSUPPORTED
+	}
+
 	public record FieldChange(String field, Object fromValue, Object toValue) {
 	}
 
-	public record CounterfactualResult(Status status, String targetDecision, Object baselineOutput,
-			Object desiredOutput, List<FieldChange> changedFields, Map<String, Object> counterfactualInputs,
-			int evaluatedCandidates, String explanation) {
+	public record CounterfactualResult(Status status, SolverStatus solverStatus, String targetDecision,
+			Object baselineOutput, Object desiredOutput, List<FieldChange> changedFields,
+			Map<String, Object> counterfactualInputs, int evaluatedCandidates, String explanation) {
+
+		public CounterfactualResult(Status status, String targetDecision, Object baselineOutput, Object desiredOutput,
+				List<FieldChange> changedFields, Map<String, Object> counterfactualInputs, int evaluatedCandidates,
+				String explanation) {
+			this(status, status == Status.UNSUPPORTED_TARGET ? SolverStatus.UNSUPPORTED : SolverStatus.HEURISTIC,
+					targetDecision, baselineOutput, desiredOutput, changedFields, counterfactualInputs,
+					evaluatedCandidates, explanation);
+		}
 	}
 
 	private DmnCounterfactualSearcher() {

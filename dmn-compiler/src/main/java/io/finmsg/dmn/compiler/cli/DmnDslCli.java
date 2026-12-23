@@ -1658,9 +1658,11 @@ public final class DmnDslCli {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"command\":\"counterfactual\",\"ok\":").append(ok).append(",\"exitCode\":").append(code)
 					.append(",\"solver\":").append(jsonStr(solver)).append(",\"status\":")
-					.append(jsonStr(res.status().name())).append(",\"decision\":").append(jsonStr(res.targetDecision()))
-					.append(",\"evaluatedCandidates\":").append(res.evaluatedCandidates()).append(",\"explanation\":")
-					.append(jsonStr(res.explanation())).append(",\"changedFields\":[");
+					.append(jsonStr(res.status().name())).append(",\"solverStatus\":")
+					.append(jsonStr(res.solverStatus().name())).append(",\"decision\":")
+					.append(jsonStr(res.targetDecision())).append(",\"evaluatedCandidates\":")
+					.append(res.evaluatedCandidates()).append(",\"explanation\":").append(jsonStr(res.explanation()))
+					.append(",\"changedFields\":[");
 			for (int i = 0; i < res.changedFields().size(); i++) {
 				if (i > 0) {
 					sb.append(',');
