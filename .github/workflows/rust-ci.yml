@@ -10,6 +10,7 @@ on:
       - "examples/wasm-browser-playground/**"
       - "docs/assets/wasm/**"
       - "tools/wasm-browser-e2e/**"
+      - "editors/mcp-app/**"
       - "dmn-integration-kafka-streams/**"
   pull_request:
     branches:
@@ -22,6 +23,7 @@ on:
       - "examples/wasm-browser-playground/**"
       - "docs/assets/wasm/**"
       - "tools/wasm-browser-e2e/**"
+      - "editors/mcp-app/**"
       - "dmn-integration-kafka-streams/**"
 
 permissions:

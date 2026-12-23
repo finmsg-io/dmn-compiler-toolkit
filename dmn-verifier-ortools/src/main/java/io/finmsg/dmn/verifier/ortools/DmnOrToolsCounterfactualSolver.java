@@ -90,9 +90,12 @@ public final class DmnOrToolsCounterfactualSolver {
 			int baseIdx = baseVal != null ? DrgCpSatEncoder.findCellIndex(cells, baseVal) : -1;
 
 			if (immutable.contains(field)) {
-				if (baseIdx >= 0) {
-					cp.addEquality(var, baseIdx);
+				if (baseIdx < 0) {
+					return new CounterfactualResult(Status.NOT_FOUND_WITHIN_BUDGET, targetDecision, baseOut,
+							desiredOutput, List.of(), null, 0, "Immutable field '" + field
+									+ "' has a null or unencoded baseline value and cannot be changed or encoded in CP-SAT.");
 				}
+				cp.addEquality(var, baseIdx);
 				continue;
 			}
 			if (baseIdx >= 0) {

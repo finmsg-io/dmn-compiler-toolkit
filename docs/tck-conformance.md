@@ -1,6 +1,6 @@
 # TCK Conformance Record
 
-Last reviewed: 2026-12-19 (`v1.6.0`)
+Last reviewed: 2026-12-23 (`v1.7.0`)
 
 This page records the current, self-verified OMG DMN Technology Compatibility Kit (TCK) conformance status of the DMN Compiler Toolkit across all execution backends.
 
@@ -23,22 +23,24 @@ git submodule update --init --recursive
 
 ## Current 11-backend conformance status
 
-All **11 backends** pass **3,439 / 3,439 (100.00%)** pinned official CL2/CL3 cases (**37,829 / 37,829** total outcomes, `0` failures, `0` errors, `0` skipped, `0` exclusions):
+To keep conformance claims precise, this table separates **Generation / Lowering coverage** (a native target artifact was produced with `0` fallback), **Execution coverage** (the target engine executed the artifact), and **Result parity** (observed results matched expected TCK results):
 
-| Backend | Runner / Profile | Passed / 3,439 | Failures / Errors | Notes |
-| --- | --- | ---: | ---: | --- |
-| **Java Interpreter** | `optimized-interpreter` | **3,439 (100.00%)** | 0 / 0 | Process-local Runtime IR interpreter |
-| **Direct Generated Java** | `optimized-generated-java` | **3,439 (100.00%)** | 0 / 0 | Generated zero-reflection Java classes |
-| **Portable DMNIR Java** | `optimized-generated-portable-java` | **3,439 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 Protobuf artifacts + batch `javac` |
-| **Standalone Rust** | `dmn-generator-rust` (`evaluate(&BTreeMap)`) | **3,439 (100.00%)** | 0 / 0 | `172` deduplicated `.dmnir` v1.0 artifacts, zero JVM, zero external crates |
-| **Apache Spark SQL** | `optimized-generated-sparksql-hybrid` (`-Ptck-spark`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback** on Spark 4.2.0 |
-| **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native (100.00%)**, **0 fallback**, gated in `publish-release.yml` |
-| **Apache Kafka Streams `4.x`** | `KafkaStreamsTckExecutionTest` (`-Ptck,tck-kafka`) | **3,439 (100.00%)** | 0 / 0 | Lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml` |
-| **Microsoft KQL** | `KqlTckExecutionTest` (`-Ptck,tck-kql`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native pure KQL lowering (0 fallback)** + live Docker Kustainer execution parity in CI |
-| **DuckDB SQL** | `DuckDbTckExecutionTest` (`-Ptck,tck-duckdb`) | **3,439 (100.00%)** | 0 / 0 | **3,439 native pure DuckDB SQL lowering (0 fallback, 21.81 s)** + live embedded `jdbc:duckdb:` parity & JSONL replay |
-| **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,439` completed Netty HTTP/2 Protobuf RPCs |
-| **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | **3,439 (100.00%)** | 0 / 0 | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
-| **Total (11 backends)** | — | **37,829 / 37,829 (100.00%)** | **0 / 0** | Pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` |
+- **10 backends with full live execution parity:** `3,439 / 3,439` (`100.00%`) each (`34,390 / 34,390` live execution outcomes, `0` failures, `0` skipped, `0` exclusions) — including DuckDB SQL live on embedded `jdbc:duckdb:`.
+- **Microsoft KQL:** `3,439 / 3,439` (`100.00%`) pure KQL generation (`KqlTckExecutionTest`) plus live Docker Kustainer forward and round-trip parity tests (`DmnKqlKustainerParityTest`, `DmnKqlRoundTripKustainerTest`).
+
+| Backend | Runner / Profile | Generation / Lowering | Live Execution Coverage | Result Parity | Notes |
+| --- | --- | ---: | ---: | ---: | --- |
+| **Java Interpreter** | `optimized-interpreter` | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | Process-local Runtime IR interpreter |
+| **Direct Generated Java** | `optimized-generated-java` | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | Generated zero-reflection Java classes |
+| **Portable DMNIR Java** | `optimized-generated-portable-java` | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `172` deduplicated `.dmnir` v1.0 artifacts + batch `javac` |
+| **Standalone Rust** | `dmn-generator-rust` (`evaluate(&BTreeMap)`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `172` deduplicated `.dmnir` v1.0 artifacts, zero JVM, zero external crates |
+| **Apache Spark SQL** | `optimized-generated-sparksql-hybrid` (`-Ptck-spark`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `0` fallback on Spark 4.2.0 |
+| **Apache Flink SQL** | `optimized-generated-flinksql-hybrid` (`-Ptck-flink`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `0` fallback, gated in `publish-release.yml` |
+| **Apache Kafka Streams `4.x`** | `KafkaStreamsTckExecutionTest` (`-Ptck,tck-kafka`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | Lossless JSON + `dmn.outcome/1` envelope & headers |
+| **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `3,439` completed Netty HTTP/2 Protobuf RPCs |
+| **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
+| **DuckDB SQL** | `DuckDbTckExecutionTest` (`-Ptck,tck-duckdb`) | **3,439 / 3,439 (100.00%)** | 3,439 / 3,439 (`jdbc:duckdb:`) | **3,439 / 3,439 (100.00%)** | `0` fallback, `0` skipped; live embedded `jdbc:duckdb:` execution across all CL2/CL3 cases |
+| **Microsoft KQL** | `KqlTckExecutionTest` (`-Ptck,tck-kql`) | **3,439 / 3,439 (100.00%)** | Targeted (Docker Kustainer) | Targeted (`DmnRuntime` parity) | `0` fallback; live Kustainer forward + round-trip tests in CI |
 
 ### Native Spark SQL
 

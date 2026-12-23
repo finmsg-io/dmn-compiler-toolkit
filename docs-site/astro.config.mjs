@@ -258,24 +258,40 @@ export default defineConfig({
             { label: 'VS Code tutorial', slug: 'guides/vscode-plugin-tutorial' },
             { label: 'Test data & load generation', slug: 'guides/test-data-generation-guide' },
             { label: 'Table verification & counterfactuals', slug: 'guides/ortools-formal-verification-guide' },
+            { label: 'Compare decision versions', link: '/reference/cli-commands/#generate-datasets--replay-policy-diffs' },
+            { label: 'Import KQL rules', link: '/reference/cli-commands/#import-legacy-kql--audit-table-health' },
           ],
         },
         {
           label: 'Build & integrate',
+          collapsed: true,
           items: [
             { label: 'CLI & native installation', slug: 'guides/graalvm-native-guide' },
             { label: 'Java', slug: 'guides/developer-guide' },
             { label: 'Rust & Arrow', slug: 'guides/rust-generator-guide' },
-            { label: 'WebAssembly', slug: 'guides/webassembly-guide' },
-            { label: 'WebAssembly browser tutorial', slug: 'guides/wasm-browser-tutorial' },
+            {
+              label: 'WebAssembly',
+              collapsed: true,
+              items: [
+                { label: 'WebAssembly guide', slug: 'guides/webassembly-guide' },
+                { label: 'Browser tutorial', slug: 'guides/wasm-browser-tutorial' },
+              ],
+            },
             { label: 'Spark SQL', slug: 'guides/spark-sql-developer-guide' },
             { label: 'Flink SQL', slug: 'guides/flink-sql-developer-guide' },
             { label: 'Microsoft KQL', slug: 'guides/kql-developer-guide' },
             { label: 'DuckDB SQL', slug: 'guides/duckdb-sql-developer-guide' },
             { label: 'Kafka Streams', slug: 'guides/kafka-streams-developer-guide' },
+            { label: 'gRPC', link: '/architecture/backend-parity-matrix/' },
             { label: 'LSP & VS Code extension', slug: 'guides/lsp-and-vscode-guide' },
-            { label: 'MCP & workbench', slug: 'guides/mcp-server-tutorial' },
-            { label: 'Codex setup', slug: 'guides/codex-mcp-setup' },
+            {
+              label: 'MCP & workbench',
+              collapsed: true,
+              items: [
+                { label: 'MCP server & workbench', slug: 'guides/mcp-server-tutorial' },
+                { label: 'Codex setup', slug: 'guides/codex-mcp-setup' },
+              ],
+            },
           ],
         },
         {
@@ -306,7 +322,7 @@ export default defineConfig({
           items: [
             { label: 'CLI commands', slug: 'reference/cli-commands' },
             { label: 'Diagnostics & result formats', slug: 'reference/diagnostics-and-results' },
-            { label: 'User manual', slug: 'guides/user-manual' },
+            { label: 'End-to-end authoring & CLI manual', slug: 'guides/user-manual' },
             { label: 'Module catalogue', slug: 'modules' },
             { label: 'Glossary', slug: 'glossary' },
             { label: 'Standards & external resources', slug: 'standards-and-resources' },

@@ -18,7 +18,7 @@ dmnc compile examples/sanctions-triage/sanctions-triage.decision \
 
 # Generate 100,000 deterministic JSONL test events
 dmnc loadgen examples/sanctions-triage/sanctions-triage.decision \
-  --target duckdb \
+  --target jsonl \
   --rows 100000 \
   --distribution boundary \
   --seed 42 \
@@ -78,7 +78,7 @@ String view  = sql.viewDdlSql();       // CREATE OR REPLACE VIEW
 
 ## 4. Verification & Conformance
 
-- **Official OMG DMN TCK (`3,439 / 3,439`, `100.00%` native lowering):**
+- **Official OMG DMN TCK (`3,439 / 3,439`, `100.00%` native lowering & `3,439 / 3,439`, `100.00%` live embedded `jdbc:duckdb:` execution parity, `0` fallback, `0` skipped):**
   ```bash
   mvn -Ptck,tck-duckdb -pl dmn-tck-runner -am test -Dtest=DuckDbTckExecutionTest
   ```

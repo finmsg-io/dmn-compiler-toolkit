@@ -89,6 +89,25 @@ class DmnOrToolsCounterfactualAndDrgSynthesisTest {
 	}
 
 	@Test
+	void neverModifiesNullOrMissingImmutableField() {
+		DmnSource src = new DmnSource(DmnSourceId.of("memory:///three.decision"),
+				THREE_FIELD_DSL.getBytes(StandardCharsets.UTF_8));
+		Map<String, Object> baselineNullImmutable = new java.util.LinkedHashMap<>();
+		baselineNullImmutable.put("CreditScore", new BigDecimal("600"));
+		baselineNullImmutable.put("Income", new BigDecimal("50000"));
+		baselineNullImmutable.put("HasCollateral", false);
+		baselineNullImmutable.put("Country", null);
+
+		CounterfactualResult res = DmnCounterfactualSearcher.search(src, new InMemoryDmnModelResolver(List.of()),
+				baselineNullImmutable, "Approval", "APPROVED", Set.of("Country"), 256, "cp-sat");
+
+		assertThat(res.status()).isEqualTo(Status.NOT_FOUND_WITHIN_BUDGET);
+		assertThat(res.changedFields()).isEmpty();
+		assertThat(res.counterfactualInputs()).isNull();
+		assertThat(res.explanation()).contains("Immutable field 'Country'");
+	}
+
+	@Test
 	void executesDmncCounterfactualCliWithSolverCpSat(@TempDir Path tempDir) throws Exception {
 		Path modelFile = tempDir.resolve("three.decision");
 		Files.writeString(modelFile, THREE_FIELD_DSL, StandardCharsets.UTF_8);

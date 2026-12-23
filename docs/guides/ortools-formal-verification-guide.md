@@ -47,7 +47,7 @@ decision FinalAction: string
 | **Is `RiskBand` complete and disjoint?** | Can miss narrow decimal gaps like `(0.1..0.2)` or boundary overlaps `[200..500]` vs `<= 200` | **Mathematically proved (`PROVED`)** across all $\mathbb{R}$, or returns an exact `BigDecimal` counterexample witness verified on `DmnRuntime` |
 | **Are all rules in `FinalAction` reachable?** | Looks reachable in isolation (`"LEGACY_TIER"` is a valid string) | **Proves `FinalAction#rule-5` is dead in the DRG** because upstream `RiskBand` can never emit `"LEGACY_TIER"` |
 | **Can we generate a 100% coverage test suite?** | Random fuzzing struggles with multi-stage DRG constraints | **`DmnOrToolsDrgWitnessSynthesizer`** produces **7 runtime-verified root-input witnesses** (`100.0%` live-rule coverage across all 8 rules, flagging the 1 dead rule) |
-| **Why was applicant (`CreditScore=600, Income=50000, HasCollateral=false, Country="US"`) declined?** | 2-field heuristic fails if 3 fields must move together | **`dmnc counterfactual --solver cp-sat --immutable Country`** proves the **L0-optimal 3-field change** (`CreditScore→720`, `Income→80000`, `HasCollateral→true`) while keeping `Country="US"` fixed |
+| **Why was applicant (`CreditScore=600, Income=50000, HasCollateral=false, Country="US"`) declined?** | 2-field heuristic fails if 3 fields must move together | **`dmnc counterfactual --solver cp-sat --immutable Country`** finds a minimum-changed-fields 3-field change (`CreditScore→720`, `Income→80000`, `HasCollateral→true`) while keeping `Country="US"` fixed |
 
 ---
 
@@ -74,7 +74,7 @@ flowchart LR
     subgraph Optional["Optional Module: dmn-verifier-ortools"]
         ENC["ColumnDomainEncoder &\nDrgCpSatEncoder"]
         VER["DmnOrToolsVerifier\n(Completeness · Overlap · Dead Rules)"]
-        CF["DmnOrToolsCounterfactualSolver\n(L0 + L1 Optimal)"]
+        CF["DmnOrToolsCounterfactualSolver\n(Min Changed Fields + Cell Distance)"]
         SYN["DmnOrToolsDrgWitnessSynthesizer\n(100% DRG Coverage)"]
         CPSAT["Google OR-Tools CP-SAT\n(Native JNI)"]
     end
@@ -179,9 +179,9 @@ DmnVerifierOptions opts = DmnVerifierOptions.defaults()
 DmnTableHealthProof proof = verifier.verifyModel(compiled, opts).get("RiskBand");
 ```
 
-### 3.3 Optimal Counterfactuals via CLI (`dmnc counterfactual --solver cp-sat`)
+### 3.3 Counterfactuals via CLI (`dmnc counterfactual --solver cp-sat`)
 
-When `dmn-verifier-ortools` is on the classpath, pass `--solver cp-sat` to find the mathematically minimal input change (fewest changed fields, then closest boundary cell) while locking `--immutable` fields:
+When `dmn-verifier-ortools` is on the classpath, pass `--solver cp-sat` to minimize the encoded objective `10_000 * changedFields + sum(cellIndexDistance)` over the coordinate-compressed cell partition (prioritizing fewer changed fields, then closer boundary cells, not continuous numeric L1 distance) while locking `--immutable` fields:
 
 ```bash
 java -cp "dmn-compiler-1.7.0-cli.jar:dmn-verifier-ortools-1.7.0.jar:ortools-java-9.14.6206.jar" \
@@ -194,7 +194,7 @@ java -cp "dmn-compiler-1.7.0-cli.jar:dmn-verifier-ortools-1.7.0.jar:ortools-java
   --format json
 ```
 
-Every CP-SAT candidate is **self-verified against `DmnRuntime`** before being returned. If no valid input exists within the domain and immutability constraints, CP-SAT returns an honest proof of infeasibility (`NOT_FOUND_WITHIN_BUDGET`).
+Every CP-SAT candidate is **self-verified against `DmnRuntime`** before being returned. The result summary explicitly distinguishes solver-proven `OPTIMAL` solutions (`CP-SAT optimal ...`) from time-bounded `FEASIBLE` solutions (`CP-SAT feasible ...`). Immutable fields with `null` or unencoded baseline values are never silently modified. If no valid input exists within the modeled domain and immutability constraints, CP-SAT returns `NOT_FOUND_WITHIN_BUDGET` with an explicit explanation.
 
 ### 3.4 100%-Coverage DRG Witness Synthesis (`DmnOrToolsDrgWitnessSynthesizer`)
 

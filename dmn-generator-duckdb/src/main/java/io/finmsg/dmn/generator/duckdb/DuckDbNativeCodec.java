@@ -104,8 +104,9 @@ public final class DuckDbNativeCodec {
 			RuntimeType elType = targetType != null && targetType.elementType() != null
 					? targetType.elementType()
 					: RuntimeType.scalar(RuntimeTypeKind.ANY);
+			boolean hasNonNull = list.stream().anyMatch(java.util.Objects::nonNull);
 			for (Object el : list) {
-				sj.add(toDuckDbLiteral(el, elType, decimalType));
+				sj.add(el == null && hasNonNull ? "NULL" : toDuckDbLiteral(el, elType, decimalType));
 			}
 			return sj.toString();
 		}

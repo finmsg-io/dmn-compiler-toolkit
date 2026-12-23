@@ -230,6 +230,9 @@ final class DuckDbConstantFolder {
 			}
 			return false;
 		}
+		if (expr instanceof RuntimeFunctionDefinition fn) {
+			return fn.body().isPresent() && exprDependsOnInputOrClock(fn.body().get(), visited);
+		}
 		if (expr instanceof RuntimeInstanceOfExpression iof) {
 			return exprDependsOnInputOrClock(iof.expression(), visited);
 		}
