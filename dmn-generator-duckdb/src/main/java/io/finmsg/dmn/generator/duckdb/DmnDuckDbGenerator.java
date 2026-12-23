@@ -39,9 +39,24 @@ public final class DmnDuckDbGenerator {
 			bkmBySlot.put(bkm.resultSlot(), bkm);
 		}
 
+		Set<String> usedNames = new HashSet<>(inputColumns.keySet());
+		Set<Integer> targetIds = options.targetDecisionIds() == null ? Set.of() : options.targetDecisionIds();
+		// Reserve target decision names first so imported decisions with colliding
+		// names
+		// are disambiguated rather than shadowing the root decision.
 		for (RuntimeDecision dec : model.decisions()) {
-			String name = options.customSlotNames().getOrDefault(dec.resultSlot(), "decision_" + dec.resultSlot());
-			slotNames.put(dec.resultSlot(), name);
+			if (targetIds.contains(dec.id())) {
+				String name = options.customSlotNames().getOrDefault(dec.resultSlot(), "decision_" + dec.resultSlot());
+				slotNames.put(dec.resultSlot(), name);
+				usedNames.add(name);
+			}
+		}
+		for (RuntimeDecision dec : model.decisions()) {
+			if (!slotNames.containsKey(dec.resultSlot())) {
+				String base = options.customSlotNames().getOrDefault(dec.resultSlot(), "decision_" + dec.resultSlot());
+				String name = usedNames.add(base) ? base : base + "__s" + dec.resultSlot();
+				slotNames.put(dec.resultSlot(), name);
+			}
 			if (dec.expression().isPresent() && dec.expression().get() instanceof RuntimeFunctionDefinition fn) {
 				bkmBySlot.put(dec.resultSlot(), new RuntimeBkm(dec.id(), dec.resultSlot(), dec.type(),
 						dec.dependencies(), RuntimeFunctionKind.FEEL, Optional.of(fn)));

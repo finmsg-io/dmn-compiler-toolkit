@@ -22,6 +22,12 @@ public final class DuckDbNativeCodec {
 		if (value == null) {
 			return "CAST(NULL AS " + DuckDbTypeMapper.toDuckDbType(targetType, decimalType) + ")";
 		}
+		if (targetType != null && targetType.kind() == RuntimeTypeKind.LIST && !(value instanceof List<?>)) {
+			RuntimeType elType = targetType.elementType() != null
+					? targetType.elementType()
+					: RuntimeType.scalar(RuntimeTypeKind.ANY);
+			return "LIST_VALUE(" + toDuckDbLiteral(value, elType, decimalType) + ")";
+		}
 		if (value instanceof Boolean b) {
 			return b ? "TRUE" : "FALSE";
 		}
@@ -38,19 +44,37 @@ public final class DuckDbNativeCodec {
 			return "DATE " + stringLiteral(d.toString());
 		}
 		if (value instanceof LocalDateTime ldt) {
-			return "TIMESTAMP "
-					+ stringLiteral(ldt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")));
+			if (ldt.getYear() <= 0 || ldt.getNano() % 1_000 != 0) {
+				return stringLiteral(ldt.toString());
+			}
+			return "TIMESTAMP " + stringLiteral(ldt.getNano() == 0
+					? ldt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+					: ldt.toString());
 		}
 		if (value instanceof OffsetDateTime odt) {
-			return "TIMESTAMPTZ " + stringLiteral(
-					odt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")));
+			if (odt.getYear() <= 0 || odt.getNano() % 1_000 != 0) {
+				return stringLiteral(odt.toString());
+			}
+			return "TIMESTAMPTZ " + stringLiteral(odt.getNano() == 0
+					? odt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX"))
+					: odt.toString());
 		}
 		if (value instanceof ZonedDateTime zdt) {
-			return "TIMESTAMPTZ " + stringLiteral(zdt.toOffsetDateTime()
-					.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")));
+			OffsetDateTime odt = zdt.toOffsetDateTime();
+			if (odt.getYear() <= 0 || odt.getNano() % 1_000 != 0) {
+				return stringLiteral(zdt.toString());
+			}
+			return "TIMESTAMPTZ " + stringLiteral(odt.getNano() == 0
+					? odt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX"))
+					: odt.toString());
 		}
 		if (value instanceof LocalTime lt) {
-			return "TIME " + stringLiteral(lt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+			if (lt.getNano() % 1_000 != 0) {
+				return stringLiteral(lt.toString());
+			}
+			return "TIME " + stringLiteral(lt.getNano() == 0
+					? lt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+					: lt.toString());
 		}
 		if (value instanceof OffsetTime ot) {
 			return stringLiteral(ot.toString());
@@ -63,7 +87,18 @@ public final class DuckDbNativeCodec {
 		}
 		if (value instanceof List<?> list) {
 			if (list.isEmpty()) {
-				return "CAST([] AS VARCHAR[])";
+				String sqlType = DuckDbTypeMapper.toDuckDbType(targetType, decimalType);
+				if (!sqlType.endsWith("[]")) {
+					sqlType = "VARCHAR[]";
+				}
+				return "CAST([] AS " + sqlType + ")";
+			}
+			if (isHeterogeneousList(list)) {
+				StringJoiner sj = new StringJoiner(", ", "json_array(", ")");
+				for (Object el : list) {
+					sj.add(toDuckDbLiteral(el, RuntimeType.scalar(RuntimeTypeKind.ANY), decimalType));
+				}
+				return sj.toString();
 			}
 			StringJoiner sj = new StringJoiner(", ", "LIST_VALUE(", ")");
 			RuntimeType elType = targetType != null && targetType.elementType() != null
@@ -86,6 +121,41 @@ public final class DuckDbNativeCodec {
 			return sj.toString();
 		}
 		return stringLiteral(String.valueOf(value));
+	}
+
+	private static boolean isHeterogeneousList(List<?> list) {
+		String firstCat = null;
+		for (Object el : list) {
+			if (el == null) {
+				continue;
+			}
+			String cat = runtimeCategory(el);
+			if (firstCat == null) {
+				firstCat = cat;
+			} else if (!firstCat.equals(cat)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String runtimeCategory(Object el) {
+		if (el instanceof Boolean) {
+			return "BOOL";
+		}
+		if (el instanceof Number) {
+			return "NUM";
+		}
+		if (el instanceof String) {
+			return "STR";
+		}
+		if (el instanceof List<?>) {
+			return "LIST";
+		}
+		if (el instanceof Map<?, ?>) {
+			return "CTX";
+		}
+		return el.getClass().getSimpleName();
 	}
 
 	static String stringLiteral(String raw) {

@@ -19,6 +19,7 @@ final class DuckDbExpressionEmitter {
 	private final ExternalJavaPolicy externalJavaPolicy;
 	private final String decimalType;
 	private final Deque<List<String>> lexicalFrames = new ArrayDeque<>();
+	private final Deque<List<RuntimeTypeKind>> lexicalTypeFrames = new ArrayDeque<>();
 	private final Deque<Map<Integer, RuntimeFunctionDefinition>> localFunctionFrames = new ArrayDeque<>();
 	private final Set<Integer> activeBkmSlots = new HashSet<>();
 
@@ -44,7 +45,13 @@ final class DuckDbExpressionEmitter {
 			return emitDecisionTable(decision.decisionTable().get(), decision.type());
 		}
 		if (decision.expression().isPresent()) {
-			return emitExpression(decision.expression().get());
+			RuntimeExpression expr = decision.expression().get();
+			String sql = emitExpression(expr);
+			if (expr.type().kind() == RuntimeTypeKind.LIST && decision.type().kind() != RuntimeTypeKind.LIST
+					&& decision.type().kind() != RuntimeTypeKind.ANY) {
+				return "CASE WHEN LEN(" + sql + ") = 1 THEN (" + sql + ")[1] ELSE NULL END";
+			}
+			return sql;
 		}
 		return nullLiteral(decision.type());
 	}
@@ -70,12 +77,19 @@ final class DuckDbExpressionEmitter {
 			String cond = emitExpression(iff.condition());
 			String thenSql = emitExpression(iff.thenExpression());
 			String elseSql = emitExpression(iff.elseExpression());
-			RuntimeTypeKind tk = iff.thenExpression().type().kind();
-			RuntimeTypeKind ek = iff.elseExpression().type().kind();
-			if (tk == RuntimeTypeKind.NUMBER && (ek == RuntimeTypeKind.ANY || ek == RuntimeTypeKind.STRING)) {
+			RuntimeTypeKind tk = effectiveKind(iff.thenExpression());
+			RuntimeTypeKind ek = effectiveKind(iff.elseExpression());
+			if (tk == RuntimeTypeKind.NUMBER && ek == RuntimeTypeKind.ANY) {
 				elseSql = "TRY_CAST((" + elseSql + ") AS " + decimalType + ")";
-			} else if (ek == RuntimeTypeKind.NUMBER && (tk == RuntimeTypeKind.ANY || tk == RuntimeTypeKind.STRING)) {
+			} else if (ek == RuntimeTypeKind.NUMBER && tk == RuntimeTypeKind.ANY) {
 				thenSql = "TRY_CAST((" + thenSql + ") AS " + decimalType + ")";
+			} else if ((tk == RuntimeTypeKind.NUMBER && ek == RuntimeTypeKind.STRING)
+					|| (ek == RuntimeTypeKind.NUMBER && tk == RuntimeTypeKind.STRING)) {
+				if (tk == RuntimeTypeKind.NUMBER) {
+					thenSql = formatDecimalAsFeelString(thenSql);
+				} else {
+					elseSql = formatDecimalAsFeelString(elseSql);
+				}
 			} else if (thenSql.equals("CAST([] AS VARCHAR[])") && ek == RuntimeTypeKind.LIST) {
 				String elType = DuckDbTypeMapper.toDuckDbType(iff.elseExpression().type(), decimalType);
 				if (elType.endsWith("[]")) {
@@ -96,7 +110,7 @@ final class DuckDbExpressionEmitter {
 			return "((" + val + ") >= (" + lo + ") AND (" + val + ") <= (" + hi + "))";
 		}
 		if (expr instanceof RuntimeInExpression inExpr) {
-			return emitUnaryTests(emitExpression(inExpr.value()), inExpr.tests());
+			return emitUnaryTests(emitExpression(inExpr.value()), effectiveKind(inExpr.value()), inExpr.tests());
 		}
 		if (expr instanceof RuntimeListExpression list) {
 			if (list.elements().isEmpty()) {
@@ -105,6 +119,13 @@ final class DuckDbExpressionEmitter {
 					listSqlType = "VARCHAR[]";
 				}
 				return "CAST([] AS " + listSqlType + ")";
+			}
+			if (isHeterogeneousExprList(list.elements())) {
+				StringJoiner sj = new StringJoiner(", ", "json_array(", ")");
+				for (RuntimeExpression el : list.elements()) {
+					sj.add(emitExpression(el));
+				}
+				return sj.toString();
 			}
 			StringJoiner sj = new StringJoiner(", ", "LIST_VALUE(", ")");
 			for (RuntimeExpression el : list.elements()) {
@@ -124,16 +145,14 @@ final class DuckDbExpressionEmitter {
 		if (expr instanceof RuntimePathExpression path) {
 			String src = emitExpression(path.source());
 			String member = path.member().replace("'", "''");
-			String extracted = "json_extract_string(" + src + ", '$." + member + "')";
-			return switch (path.type().kind()) {
-				case NUMBER -> "TRY_CAST(" + extracted + " AS " + decimalType + ")";
-				case BOOLEAN -> "TRY_CAST(" + extracted + " AS BOOLEAN)";
-				case DATE -> "TRY_CAST(" + extracted + " AS DATE)";
-				case TIME -> "TRY_CAST(" + extracted + " AS TIME)";
-				case DATE_TIME -> "TRY_CAST(" + extracted + " AS TIMESTAMP)";
-				case CONTEXT, LIST -> "json_extract(" + src + ", '$." + member + "')";
-				default -> extracted;
-			};
+			if (path.source().type().kind() == RuntimeTypeKind.LIST) {
+				RuntimeType elType = path.type().kind() == RuntimeTypeKind.LIST && path.type().elementType() != null
+						? path.type().elementType()
+						: RuntimeType.scalar(RuntimeTypeKind.ANY);
+				String itemExtract = emitJsonMemberExtract("__p", member, elType.kind());
+				return "LIST_TRANSFORM(" + src + ", __p -> " + itemExtract + ")";
+			}
+			return emitJsonMemberExtract(src, member, path.type().kind());
 		}
 		if (expr instanceof RuntimeDescendantExpression desc) {
 			String src = emitExpression(desc.source());
@@ -167,27 +186,85 @@ final class DuckDbExpressionEmitter {
 				"Expression kind '" + expr.getClass().getSimpleName() + "' is not natively supported in DuckDB SQL.");
 	}
 
+	private boolean isHeterogeneousExprList(List<RuntimeExpression> elements) {
+		RuntimeTypeKind firstKind = null;
+		for (RuntimeExpression el : elements) {
+			RuntimeTypeKind k = effectiveKind(el);
+			if (k == RuntimeTypeKind.NULL) {
+				continue;
+			}
+			if (firstKind == null) {
+				firstKind = k;
+			} else if (firstKind != k && (firstKind == RuntimeTypeKind.LIST || k == RuntimeTypeKind.LIST
+					|| firstKind == RuntimeTypeKind.CONTEXT || k == RuntimeTypeKind.CONTEXT
+					|| (firstKind == RuntimeTypeKind.STRING && k == RuntimeTypeKind.NUMBER)
+					|| (firstKind == RuntimeTypeKind.NUMBER && k == RuntimeTypeKind.STRING)
+					|| (firstKind == RuntimeTypeKind.ANY && k == RuntimeTypeKind.NUMBER)
+					|| (firstKind == RuntimeTypeKind.NUMBER && k == RuntimeTypeKind.ANY))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private String emitJsonMemberExtract(String src, String member, RuntimeTypeKind targetKind) {
+		String escaped = member.replace("\\", "\\\\").replace("\"", "\\\"").replace("'", "''");
+		String path = "$." + (member.matches("[A-Za-z_][A-Za-z0-9_]*") ? escaped : "\"" + escaped + "\"");
+		String extracted = "json_extract_string(" + src + ", '" + path + "')";
+		return switch (targetKind) {
+			case NUMBER -> "TRY_CAST(" + extracted + " AS " + decimalType + ")";
+			case BOOLEAN -> "TRY_CAST(" + extracted + " AS BOOLEAN)";
+			case DATE -> "TRY_CAST(" + extracted + " AS DATE)";
+			case TIME -> "TRY_CAST(" + extracted + " AS TIME)";
+			case DATE_TIME -> "TRY_CAST(" + extracted + " AS TIMESTAMP)";
+			case CONTEXT, LIST -> "json_extract(" + src + ", '" + path + "')";
+			default -> extracted;
+		};
+	}
+
 	private String emitContext(RuntimeContextExpression ctx) {
-		List<String> frame = new ArrayList<>();
-		Map<Integer, RuntimeFunctionDefinition> fnFrame = new LinkedHashMap<>();
-		lexicalFrames.push(frame);
-		localFunctionFrames.push(fnFrame);
+		boolean pushedRoot = lexicalFrames.isEmpty();
+		List<String> frame = pushedRoot ? new ArrayList<>() : lexicalFrames.peek();
+		List<RuntimeTypeKind> typeFrame = pushedRoot ? new ArrayList<>() : lexicalTypeFrames.peek();
+		Map<Integer, RuntimeFunctionDefinition> fnFrame = pushedRoot
+				? new LinkedHashMap<>()
+				: localFunctionFrames.peek();
+		if (pushedRoot) {
+			lexicalFrames.push(frame);
+			lexicalTypeFrames.push(typeFrame);
+			localFunctionFrames.push(fnFrame);
+		}
 		try {
 			StringJoiner sj = new StringJoiner(", ", "json_object(", ")");
 			String finalResult = null;
 			for (int i = 0; i < ctx.entries().size(); i++) {
 				RuntimeContextEntry entry = ctx.entries().get(i);
-				int slot = entry.localSlot() >= 0 ? entry.localSlot() : i;
-				while (frame.size() <= slot) {
-					frame.add("NULL");
-				}
+				String val;
 				if (entry.expression() instanceof RuntimeFunctionDefinition fnDef) {
-					fnFrame.put(slot, fnDef);
-					frame.set(slot, "NULL");
+					if (entry.localSlot() >= 0) {
+						while (frame.size() <= entry.localSlot()) {
+							frame.add("NULL");
+							typeFrame.add(RuntimeTypeKind.ANY);
+						}
+						fnFrame.put(entry.localSlot(), fnDef);
+						frame.set(entry.localSlot(), "NULL");
+						typeFrame.set(entry.localSlot(), RuntimeTypeKind.ANY);
+					}
 					continue;
 				}
-				String val = emitExpression(entry.expression());
-				frame.set(slot, val);
+				val = emitExpression(entry.expression());
+				if (entry.name().isEmpty() && entry.localSlot() == -1) {
+					finalResult = val;
+					break;
+				}
+				if (entry.localSlot() >= 0) {
+					while (frame.size() <= entry.localSlot()) {
+						frame.add("NULL");
+						typeFrame.add(RuntimeTypeKind.ANY);
+					}
+					frame.set(entry.localSlot(), val);
+					typeFrame.set(entry.localSlot(), effectiveKind(entry.expression()));
+				}
 				if (entry.name().isEmpty()) {
 					finalResult = val;
 				} else {
@@ -196,8 +273,11 @@ final class DuckDbExpressionEmitter {
 			}
 			return finalResult != null ? finalResult : sj.toString();
 		} finally {
-			localFunctionFrames.pop();
-			lexicalFrames.pop();
+			if (pushedRoot) {
+				localFunctionFrames.pop();
+				lexicalTypeFrames.pop();
+				lexicalFrames.pop();
+			}
 		}
 	}
 
@@ -225,35 +305,50 @@ final class DuckDbExpressionEmitter {
 					+ idx + " AS INTEGER) + 1] ELSE NULL END";
 		}
 		List<String> frame = new ArrayList<>();
+		List<RuntimeTypeKind> typeFrame = new ArrayList<>();
 		int slot = Math.max(0, filter.localSlot());
+		RuntimeTypeKind elemKind = filter.source().type().elementType() != null
+				? filter.source().type().elementType().kind()
+				: RuntimeTypeKind.ANY;
 		while (frame.size() <= slot) {
 			frame.add("__item");
+			typeFrame.add(elemKind);
 		}
 		lexicalFrames.push(frame);
+		lexicalTypeFrames.push(typeFrame);
 		localFunctionFrames.push(Map.of());
 		try {
 			String pred = emitExpression(filter.filter());
 			return "LIST_FILTER(" + src + ", __item -> (" + pred + ") IS TRUE)";
 		} finally {
 			localFunctionFrames.pop();
+			lexicalTypeFrames.pop();
 			lexicalFrames.pop();
 		}
 	}
 
 	private String emitFor(RuntimeForExpression forExpr) {
 		List<String> frame = new ArrayList<>();
+		List<RuntimeTypeKind> typeFrame = new ArrayList<>();
 		int maxSlot = Math.max(0, forExpr.partialSlot());
 		for (RuntimeIteration it : forExpr.iterations()) {
 			maxSlot = Math.max(maxSlot, it.localSlot());
 		}
 		while (frame.size() <= maxSlot) {
 			frame.add("__el_" + frame.size());
+			typeFrame.add(RuntimeTypeKind.ANY);
 		}
 		List<String> sources = new ArrayList<>();
 		List<String> vars = new ArrayList<>();
 		for (RuntimeIteration it : forExpr.iterations()) {
 			String varName = "__el_" + it.localSlot();
 			frame.set(it.localSlot(), varName);
+			typeFrame.set(it.localSlot(),
+					it.end().isPresent()
+							? RuntimeTypeKind.NUMBER
+							: (it.source().type().elementType() != null
+									? it.source().type().elementType().kind()
+									: RuntimeTypeKind.ANY));
 			vars.add(varName);
 			if (it.end().isPresent()) {
 				String start = emitExpression(it.source());
@@ -264,6 +359,7 @@ final class DuckDbExpressionEmitter {
 			}
 		}
 		lexicalFrames.push(frame);
+		lexicalTypeFrames.push(typeFrame);
 		localFunctionFrames.push(Map.of());
 		try {
 			String body = emitExpression(forExpr.result());
@@ -280,28 +376,36 @@ final class DuckDbExpressionEmitter {
 			return nested;
 		} finally {
 			localFunctionFrames.pop();
+			lexicalTypeFrames.pop();
 			lexicalFrames.pop();
 		}
 	}
 
 	private String emitQuantified(RuntimeQuantifiedExpression quant) {
 		List<String> frame = new ArrayList<>();
+		List<RuntimeTypeKind> typeFrame = new ArrayList<>();
 		int maxSlot = 0;
 		for (RuntimeQuantifiedBinding b : quant.bindings()) {
 			maxSlot = Math.max(maxSlot, b.localSlot());
 		}
 		while (frame.size() <= maxSlot) {
 			frame.add("__q_" + frame.size());
+			typeFrame.add(RuntimeTypeKind.ANY);
 		}
 		List<String> sources = new ArrayList<>();
 		List<String> vars = new ArrayList<>();
 		for (RuntimeQuantifiedBinding b : quant.bindings()) {
 			String varName = "__q_" + b.localSlot();
 			frame.set(b.localSlot(), varName);
+			typeFrame.set(b.localSlot(),
+					b.source().type().elementType() != null
+							? b.source().type().elementType().kind()
+							: RuntimeTypeKind.ANY);
 			vars.add(varName);
 			sources.add(emitExpression(b.source()));
 		}
 		lexicalFrames.push(frame);
+		lexicalTypeFrames.push(typeFrame);
 		localFunctionFrames.push(Map.of());
 		try {
 			String cond = emitExpression(quant.satisfies());
@@ -314,6 +418,7 @@ final class DuckDbExpressionEmitter {
 					: "COALESCE(LIST_BOOL_AND(" + mapped + "), TRUE)";
 		} finally {
 			localFunctionFrames.pop();
+			lexicalTypeFrames.pop();
 			lexicalFrames.pop();
 		}
 	}
@@ -327,8 +432,74 @@ final class DuckDbExpressionEmitter {
 		};
 	}
 
+	private static boolean isTemporalKind(RuntimeTypeKind k) {
+		return k == RuntimeTypeKind.DATE || k == RuntimeTypeKind.TIME || k == RuntimeTypeKind.DATE_TIME;
+	}
+
+	private static boolean isDurationOrStringKind(RuntimeTypeKind k) {
+		return k == RuntimeTypeKind.DURATION || k == RuntimeTypeKind.DAYS_TIME_DURATION
+				|| k == RuntimeTypeKind.YEARS_MONTHS_DURATION || k == RuntimeTypeKind.STRING
+				|| k == RuntimeTypeKind.ANY;
+	}
+
+	private static String toDuckDbInterval(String sqlExpr) {
+		String trimmed = sqlExpr.trim();
+		if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length() >= 3) {
+			String iso = trimmed.substring(1, trimmed.length() - 1);
+			try {
+				java.time.Period p = java.time.Period.parse(iso);
+				return "INTERVAL '" + p.getYears() + " years " + p.getMonths() + " months " + p.getDays() + " days'";
+			} catch (Exception ignored) {
+			}
+			try {
+				java.time.Duration d = java.time.Duration.parse(iso);
+				return "INTERVAL '" + d.getSeconds() + " seconds'";
+			} catch (Exception ignored) {
+			}
+		}
+		return "TRY_CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(CAST("
+				+ sqlExpr
+				+ " AS VARCHAR), '^(-?)P', '\\1'), 'T', ' '), '(\\d+)Y', '\\1 years '), '(\\d+)M', '\\1 months '), '(\\d+)D', '\\1 days '), '(\\d+)H', '\\1 hours '), '(\\d+)S', '\\1 seconds ') AS INTERVAL)";
+	}
+
+	private RuntimeTypeKind effectiveKind(RuntimeExpression e) {
+		RuntimeTypeKind k = e.type().kind();
+		if (k != RuntimeTypeKind.ANY) {
+			return k;
+		}
+		if (e instanceof RuntimeLocalReference local) {
+			return resolveLocalType(local.lexicalDepth(), local.localSlot());
+		}
+		if (e instanceof RuntimeBinaryExpression b && b.operator() == RuntimeBinaryOperator.ADD) {
+			RuntimeTypeKind lk = effectiveKind(b.left());
+			RuntimeTypeKind rk = effectiveKind(b.right());
+			if (lk == RuntimeTypeKind.STRING || rk == RuntimeTypeKind.STRING) {
+				return RuntimeTypeKind.STRING;
+			}
+			if (lk == RuntimeTypeKind.NUMBER || rk == RuntimeTypeKind.NUMBER) {
+				return RuntimeTypeKind.NUMBER;
+			}
+		}
+		return k;
+	}
+
+	private RuntimeTypeKind resolveLocalType(int depth, int slot) {
+		int idx = 0;
+		for (List<RuntimeTypeKind> frame : lexicalTypeFrames) {
+			if (idx == depth) {
+				if (slot >= 0 && slot < frame.size()) {
+					return frame.get(slot);
+				}
+				break;
+			}
+			idx++;
+		}
+		return RuntimeTypeKind.ANY;
+	}
+
 	private String asDecimalIfAny(RuntimeExpression e, String sql) {
-		if (e.type().kind() == RuntimeTypeKind.ANY || e.type().kind() == RuntimeTypeKind.STRING) {
+		RuntimeTypeKind k = effectiveKind(e);
+		if (k == RuntimeTypeKind.ANY || k == RuntimeTypeKind.STRING) {
 			return "TRY_CAST((" + sql + ") AS " + decimalType + ")";
 		}
 		return sql;
@@ -346,10 +517,16 @@ final class DuckDbExpressionEmitter {
 	private String emitBinary(RuntimeBinaryExpression b) {
 		String l = emitExpression(b.left());
 		String r = emitExpression(b.right());
-		RuntimeTypeKind lk = b.left().type().kind();
-		RuntimeTypeKind rk = b.right().type().kind();
+		RuntimeTypeKind lk = effectiveKind(b.left());
+		RuntimeTypeKind rk = effectiveKind(b.right());
 		return switch (b.operator()) {
 			case ADD -> {
+				if (isTemporalKind(lk) && isDurationOrStringKind(rk)) {
+					yield "((" + l + ") + (" + toDuckDbInterval(r) + "))";
+				}
+				if (isDurationOrStringKind(lk) && isTemporalKind(rk)) {
+					yield "((" + toDuckDbInterval(l) + ") + (" + r + "))";
+				}
 				if (lk == RuntimeTypeKind.STRING || rk == RuntimeTypeKind.STRING
 						|| b.type().kind() == RuntimeTypeKind.STRING) {
 					yield "((" + l + ") || (" + r + "))";
@@ -358,9 +535,22 @@ final class DuckDbExpressionEmitter {
 						|| b.type().kind() == RuntimeTypeKind.NUMBER) {
 					yield "((" + asDecimalIfAny(b.left(), l) + ") + (" + asDecimalIfAny(b.right(), r) + "))";
 				}
+				if (lk == RuntimeTypeKind.ANY && rk == RuntimeTypeKind.ANY) {
+					String lu = l.trim();
+					String ru = r.trim();
+					if (lu.startsWith("'") || lu.startsWith("('") || ru.startsWith("'") || ru.startsWith("('")) {
+						yield "((" + l + ") || (" + r + "))";
+					}
+					yield "((" + asDecimalIfAny(b.left(), l) + ") + (" + asDecimalIfAny(b.right(), r) + "))";
+				}
 				yield "((" + l + ") + (" + r + "))";
 			}
-			case SUBTRACT -> "((" + asDecimalIfAny(b.left(), l) + ") - (" + asDecimalIfAny(b.right(), r) + "))";
+			case SUBTRACT -> {
+				if (isTemporalKind(lk) && isDurationOrStringKind(rk)) {
+					yield "((" + l + ") - (" + toDuckDbInterval(r) + "))";
+				}
+				yield "((" + asDecimalIfAny(b.left(), l) + ") - (" + asDecimalIfAny(b.right(), r) + "))";
+			}
 			case MULTIPLY -> "((" + asDecimalIfAny(b.left(), l) + ") * (" + asDecimalIfAny(b.right(), r) + "))";
 			case DIVIDE -> {
 				String ld = asDecimalIfAny(b.left(), l);
@@ -422,16 +612,31 @@ final class DuckDbExpressionEmitter {
 			case "min" -> args.size() == 1 ? "LIST_MIN(" + args.get(0) + ")" : "LEAST(" + String.join(", ", args) + ")";
 			case "max" ->
 				args.size() == 1 ? "LIST_MAX(" + args.get(0) + ")" : "GREATEST(" + String.join(", ", args) + ")";
-			case "sum" -> "LIST_SUM(" + args.get(0) + ")";
-			case "product" -> "LIST_PRODUCT(" + args.get(0) + ")";
+			case "sum" -> (args.size() > 1 || call.arguments().get(0).type().kind() != RuntimeTypeKind.LIST)
+					? "LIST_SUM(LIST_VALUE(" + String.join(", ", args) + "))"
+					: "LIST_SUM(LIST_TRANSFORM(" + args.get(0) + ", __n -> TRY_CAST(__n AS " + decimalType + ")))";
+			case "product" -> (args.size() > 1 || call.arguments().get(0).type().kind() != RuntimeTypeKind.LIST)
+					? "LIST_PRODUCT(LIST_VALUE(" + String.join(", ", args) + "))"
+					: "LIST_PRODUCT(LIST_TRANSFORM(" + args.get(0) + ", __n -> TRY_CAST(__n AS " + decimalType + ")))";
 			case "count" -> "CAST(LEN(" + args.get(0) + ") AS " + decimalType + ")";
-			case "mean" -> "LIST_AVG(" + args.get(0) + ")";
-			case "median" -> "LIST_MEDIAN(" + args.get(0) + ")";
-			case "string" -> "CAST(" + args.get(0) + " AS VARCHAR)";
+			case "mean" -> (args.size() > 1 || call.arguments().get(0).type().kind() != RuntimeTypeKind.LIST)
+					? "LIST_AVG(LIST_VALUE(" + String.join(", ", args) + "))"
+					: "LIST_AVG(LIST_TRANSFORM(" + args.get(0) + ", __n -> TRY_CAST(__n AS " + decimalType + ")))";
+			case "median" -> (args.size() > 1 || call.arguments().get(0).type().kind() != RuntimeTypeKind.LIST)
+					? "LIST_MEDIAN(LIST_VALUE(" + String.join(", ", args) + "))"
+					: "LIST_MEDIAN(LIST_TRANSFORM(" + args.get(0) + ", __n -> TRY_CAST(__n AS " + decimalType + ")))";
+			case "string" -> call.arguments().get(0).type().kind() == RuntimeTypeKind.NUMBER
+					? "REGEXP_REPLACE(REGEXP_REPLACE(CAST(" + args.get(0)
+							+ " AS VARCHAR), '(\\.\\d*?[1-9])0+$', '\\1'), '\\.0+$', '')"
+					: "CAST(" + args.get(0) + " AS VARCHAR)";
 			case "number" -> "CAST(" + args.get(0) + " AS " + decimalType + ")";
 			case "string length" -> "CAST(LENGTH(" + args.get(0) + ") AS " + decimalType + ")";
-			case "upper case" -> "UPPER(" + args.get(0) + ")";
-			case "lower case" -> "LOWER(" + args.get(0) + ")";
+			case "upper case" -> call.arguments().get(0).type().kind() == RuntimeTypeKind.LIST
+					? "UPPER(CASE WHEN LEN(" + args.get(0) + ") = 1 THEN (" + args.get(0) + ")[1] ELSE NULL END)"
+					: "UPPER(" + args.get(0) + ")";
+			case "lower case" -> call.arguments().get(0).type().kind() == RuntimeTypeKind.LIST
+					? "LOWER(CASE WHEN LEN(" + args.get(0) + ") = 1 THEN (" + args.get(0) + ")[1] ELSE NULL END)"
+					: "LOWER(" + args.get(0) + ")";
 			case "contains" -> "CONTAINS(" + args.get(0) + ", " + args.get(1) + ")";
 			case "starts with" -> "STARTS_WITH(" + args.get(0) + ", " + args.get(1) + ")";
 			case "ends with" -> "ENDS_WITH(" + args.get(0) + ", " + args.get(1) + ")";
@@ -450,7 +655,16 @@ final class DuckDbExpressionEmitter {
 			case "string join" -> args.size() >= 2
 					? "ARRAY_TO_STRING(" + args.get(0) + ", COALESCE(" + args.get(1) + ", ''))"
 					: "ARRAY_TO_STRING(" + args.get(0) + ", '')";
-			case "list contains" -> "LIST_CONTAINS(" + args.get(0) + ", " + args.get(1) + ")";
+			case "list contains" -> {
+				RuntimeExpression listArg = call.arguments().get(0);
+				RuntimeExpression elemArg = call.arguments().get(1);
+				if (effectiveKind(elemArg) == RuntimeTypeKind.LIST && (listArg.type().elementType() == null
+						|| listArg.type().elementType().kind() != RuntimeTypeKind.LIST)) {
+					yield "LIST_CONTAINS(LIST_TRANSFORM(" + args.get(0) + ", __lc -> CAST(__lc AS VARCHAR)), CAST("
+							+ args.get(1) + " AS VARCHAR))";
+				}
+				yield "LIST_CONTAINS(" + args.get(0) + ", " + args.get(1) + ")";
+			}
 			case "sublist" -> args.size() >= 3
 					? "LIST_SLICE(" + args.get(0) + ", CAST(" + args.get(1) + " AS INTEGER), CAST(" + args.get(1)
 							+ " AS INTEGER) + CAST(" + args.get(2) + " AS INTEGER) - 1)"
@@ -466,12 +680,41 @@ final class DuckDbExpressionEmitter {
 					+ ")[__idx] IS NOT DISTINCT FROM (" + args.get(1) + "))";
 			case "append" ->
 				"LIST_CONCAT(" + args.get(0) + ", LIST_VALUE(" + String.join(", ", args.subList(1, args.size())) + "))";
-			case "concatenate" -> "LIST_CONCAT(" + String.join(", ", args) + ")";
-			case "union" -> "LIST_DISTINCT(LIST_CONCAT(" + String.join(", ", args) + "))";
+			case "concatenate" -> {
+				boolean mixedDepth = false;
+				Boolean firstNested = null;
+				for (RuntimeExpression a : call.arguments()) {
+					boolean nested = a.type().elementType() != null
+							&& a.type().elementType().kind() == RuntimeTypeKind.LIST;
+					if (firstNested == null) {
+						firstNested = nested;
+					} else if (firstNested != nested) {
+						mixedDepth = true;
+						break;
+					}
+				}
+				if (mixedDepth) {
+					List<String> norm = args.stream().map(a -> "LIST_TRANSFORM(" + a + ", __c -> CAST(__c AS VARCHAR))")
+							.toList();
+					yield "LIST_CONCAT(" + String.join(", ", norm) + ")";
+				}
+				yield "LIST_CONCAT(" + String.join(", ", args) + ")";
+			}
+			case "union" ->
+				"(SELECT LIST_TRANSFORM(LIST_FILTER(RANGE(1, LEN(__u) + 1), __i -> LIST_POSITION(__u, __u[__i]) = __i), __i -> __u[__i]) FROM (SELECT LIST_CONCAT("
+						+ String.join(", ", args) + ") AS __u))";
 			case "reverse" -> "LIST_REVERSE(" + args.get(0) + ")";
 			case "distinct values" -> "LIST_DISTINCT(" + args.get(0) + ")";
-			case "flatten" -> "FLATTEN(" + args.get(0) + ")";
-			case "sort" -> "LIST_SORT(" + args.get(0) + ")";
+			case "flatten" -> emitFlatten(call.arguments().get(0), args.get(0));
+			case "sort" -> {
+				if (args.size() >= 2 && call.arguments().get(1) instanceof RuntimeFunctionDefinition cmpFn
+						&& cmpFn.body().isPresent() && cmpFn.body().get() instanceof RuntimeBinaryExpression cmpBin
+						&& (cmpBin.operator() == RuntimeBinaryOperator.GREATER
+								|| cmpBin.operator() == RuntimeBinaryOperator.GREATER_EQUAL)) {
+					yield "LIST_REVERSE_SORT(" + args.get(0) + ")";
+				}
+				yield "LIST_SORT(" + args.get(0) + ")";
+			}
 			case "all" -> "COALESCE(LIST_BOOL_AND(" + args.get(0) + "), TRUE)";
 			case "any" -> "COALESCE(LIST_BOOL_OR(" + args.get(0) + "), FALSE)";
 			case "date" -> args.size() == 1
@@ -483,7 +726,7 @@ final class DuckDbExpressionEmitter {
 					? "CAST(" + args.get(0) + " AS TIMESTAMP)"
 					: "CAST(CAST(" + args.get(0) + " AS VARCHAR) || ' ' || CAST(" + args.get(1)
 							+ " AS VARCHAR) AS TIMESTAMP)";
-			case "duration", "years and months duration" -> "CAST(" + args.get(0) + " AS VARCHAR)";
+			case "duration", "years and months duration" -> toDuckDbInterval(args.get(0));
 			case "now" -> "CURRENT_TIMESTAMP";
 			case "today" -> "CURRENT_DATE";
 			case "day of week" -> "STRFTIME(" + args.get(0) + ", '%A')";
@@ -498,6 +741,33 @@ final class DuckDbExpressionEmitter {
 			default -> throw new UnsupportedOperationException(
 					"FEEL built-in '" + call.function() + "' is not yet mapped in DuckDB SQL.");
 		};
+	}
+
+	private String emitFlatten(RuntimeExpression argExpr, String argSql) {
+		if (argExpr instanceof RuntimeListExpression list) {
+			List<String> parts = new ArrayList<>();
+			for (RuntimeExpression el : list.elements()) {
+				if (el instanceof RuntimeListExpression nested) {
+					parts.add(emitFlatten(nested, emitExpression(nested)));
+				} else if (el.type().kind() == RuntimeTypeKind.LIST) {
+					parts.add(emitExpression(el));
+				} else {
+					parts.add("LIST_VALUE(" + emitExpression(el) + ")");
+				}
+			}
+			if (parts.isEmpty()) {
+				return "CAST([] AS VARCHAR[])";
+			}
+			if (parts.size() == 1) {
+				return parts.get(0);
+			}
+			String acc = parts.get(0);
+			for (int i = 1; i < parts.size(); i++) {
+				acc = "LIST_CONCAT(" + acc + ", " + parts.get(i) + ")";
+			}
+			return acc;
+		}
+		return "FLATTEN(" + argSql + ")";
 	}
 
 	private String emitInvocation(RuntimeInvocationExpression inv) {
@@ -545,13 +815,21 @@ final class DuckDbExpressionEmitter {
 		RuntimeExpression body = fn.body()
 				.orElseThrow(() -> new UnsupportedOperationException("Function body is empty."));
 		Map<Integer, RuntimeFunctionDefinition> fnParamFrame = new LinkedHashMap<>();
-		List<String> boundArgs = bindParameters(fn.parameters(), inv, fnParamFrame);
+		List<RuntimeTypeKind> boundTypes = new ArrayList<>();
+		List<String> boundArgs = bindParameters(fn.parameters(), inv, fnParamFrame, boundTypes);
 		lexicalFrames.push(boundArgs);
+		lexicalTypeFrames.push(boundTypes);
 		localFunctionFrames.push(fnParamFrame);
 		try {
-			return emitExpression(body);
+			String bodySql = emitExpression(body);
+			if (fn.type().kind() == RuntimeTypeKind.LIST && effectiveKind(body) != RuntimeTypeKind.LIST
+					&& effectiveKind(body) != RuntimeTypeKind.ANY) {
+				return "LIST_VALUE(" + bodySql + ")";
+			}
+			return bodySql;
 		} finally {
 			localFunctionFrames.pop();
+			lexicalTypeFrames.pop();
 			lexicalFrames.pop();
 		}
 	}
@@ -568,7 +846,7 @@ final class DuckDbExpressionEmitter {
 			throw new UnsupportedOperationException("External Java functions are disabled in DuckDB SQL.");
 		}
 		String methodName = extractExternalMethodName(fn.body().orElse(null));
-		List<String> args = bindParameters(fn.parameters(), inv, new LinkedHashMap<>());
+		List<String> args = bindParameters(fn.parameters(), inv, new LinkedHashMap<>(), new ArrayList<>());
 		if (methodName != null) {
 			return switch (methodName) {
 				case "cos" -> "CAST(COS(CAST(" + args.get(0) + " AS DOUBLE)) AS " + decimalType + ")";
@@ -666,7 +944,7 @@ final class DuckDbExpressionEmitter {
 	}
 
 	private List<String> bindParameters(List<RuntimeFunctionParameter> params, RuntimeInvocationExpression inv,
-			Map<Integer, RuntimeFunctionDefinition> fnParamFrame) {
+			Map<Integer, RuntimeFunctionDefinition> fnParamFrame, List<RuntimeTypeKind> boundTypes) {
 		Map<String, RuntimeExpression> namedExprs = new LinkedHashMap<>();
 		for (RuntimeNamedArgument na : inv.namedArguments()) {
 			namedExprs.put(na.name(), na.expression());
@@ -678,6 +956,7 @@ final class DuckDbExpressionEmitter {
 		List<String> bound = new ArrayList<>(maxSlot);
 		for (int i = 0; i < maxSlot; i++) {
 			bound.add("NULL");
+			boundTypes.add(RuntimeTypeKind.ANY);
 		}
 		for (int i = 0; i < params.size(); i++) {
 			RuntimeFunctionParameter p = params.get(i);
@@ -690,15 +969,20 @@ final class DuckDbExpressionEmitter {
 			}
 			if (argExpr == null) {
 				bound.set(slot, nullLiteral(p.type()));
+				boundTypes.set(slot, p.type().kind());
 			} else if (argExpr instanceof RuntimeFunctionDefinition fnArg) {
 				fnParamFrame.put(slot, fnArg);
 				bound.set(slot, "NULL");
+				boundTypes.set(slot, RuntimeTypeKind.ANY);
 			} else if (argExpr instanceof RuntimeValueReference ref && bkmBySlot.containsKey(ref.sourceSlot())
 					&& bkmBySlot.get(ref.sourceSlot()).function().isPresent()) {
 				fnParamFrame.put(slot, bkmBySlot.get(ref.sourceSlot()).function().get());
 				bound.set(slot, "NULL");
+				boundTypes.set(slot, RuntimeTypeKind.ANY);
 			} else {
 				bound.set(slot, "(" + emitExpression(argExpr) + ")");
+				RuntimeTypeKind ak = effectiveKind(argExpr);
+				boundTypes.set(slot, ak != RuntimeTypeKind.ANY ? ak : p.type().kind());
 			}
 		}
 		return bound;
@@ -706,18 +990,19 @@ final class DuckDbExpressionEmitter {
 
 	private String emitDecisionTable(RuntimeDecisionTable table, RuntimeType resultType) {
 		List<String> inputExprs = new ArrayList<>();
+		List<RuntimeTypeKind> inputKinds = new ArrayList<>();
 		for (RuntimeDecisionTableInput in : table.inputs()) {
 			inputExprs.add(emitExpression(in.expression()));
+			inputKinds.add(effectiveKind(in.expression()));
 		}
 
 		if (table.hitPolicy() == RuntimeHitPolicy.COLLECT || table.hitPolicy() == RuntimeHitPolicy.RULE_ORDER
 				|| table.hitPolicy() == RuntimeHitPolicy.OUTPUT_ORDER) {
-			return emitCollectTable(table, inputExprs, resultType);
+			return emitCollectTable(table, inputExprs, inputKinds, resultType);
 		}
 
 		String defaultSql = table.outputs().size() == 1
-				? table.outputs().get(0).defaultValue().map(this::emitExpression)
-						.orElseGet(() -> nullLiteral(resultType))
+				? table.outputs().get(0).defaultValue().map(this::emitExpression).orElse("NULL")
 				: "NULL";
 
 		if (table.rules().isEmpty()) {
@@ -731,64 +1016,120 @@ final class DuckDbExpressionEmitter {
 				List<String> ruleConditions = new ArrayList<>(table.rules().size());
 				List<String> ruleOutputs = new ArrayList<>(table.rules().size());
 				for (RuntimeDecisionTableRule rule : table.rules()) {
-					ruleConditions.add(emitRuleCondition(rule, inputExprs));
+					ruleConditions.add(emitRuleCondition(rule, inputExprs, inputKinds));
 					ruleOutputs.add(emitRuleOutput(rule, table));
 				}
-				return SqlRangeTreeOptimizer.emitSqlBinaryTree(plan.get(), inputExprs.get(0), ruleConditions,
-						ruleOutputs, defaultSql, v -> "CAST(" + v.toPlainString() + " AS " + decimalType + ")");
+				return SqlRangeTreeOptimizer.emitSqlBinaryTree(plan.get(),
+						"TRY_CAST((" + inputExprs.get(0) + ") AS " + decimalType + ")", ruleConditions, ruleOutputs,
+						defaultSql, v -> "CAST(" + v.toPlainString() + " AS " + decimalType + ")");
 			}
+		}
+
+		boolean mixedNumAndStr = false;
+		if (table.outputs().size() == 1) {
+			boolean hasNum = false;
+			boolean hasStr = false;
+			for (RuntimeDecisionTableRule rule : table.rules()) {
+				RuntimeTypeKind ok = effectiveKind(rule.outputEntries().get(0));
+				if (ok == RuntimeTypeKind.NUMBER) {
+					hasNum = true;
+				} else if (ok == RuntimeTypeKind.STRING) {
+					hasStr = true;
+				}
+			}
+			mixedNumAndStr = hasNum && hasStr;
 		}
 
 		StringBuilder sb = new StringBuilder("CASE");
 		for (RuntimeDecisionTableRule rule : table.rules()) {
-			String cond = emitRuleCondition(rule, inputExprs);
+			String cond = emitRuleCondition(rule, inputExprs, inputKinds);
 			String outExpr = emitRuleOutput(rule, table);
+			if (mixedNumAndStr && effectiveKind(rule.outputEntries().get(0)) == RuntimeTypeKind.NUMBER) {
+				outExpr = formatDecimalAsFeelString(outExpr);
+			}
 			sb.append(" WHEN ").append(cond).append(" THEN ").append(outExpr);
 		}
 		sb.append(" ELSE ").append(defaultSql).append(" END");
 		return sb.toString();
 	}
 
-	private String emitCollectTable(RuntimeDecisionTable table, List<String> inputExprs, RuntimeType resultType) {
+	private String emitCollectTable(RuntimeDecisionTable table, List<String> inputExprs,
+			List<RuntimeTypeKind> inputKinds, RuntimeType resultType) {
 		Optional<RuntimeAggregation> aggOpt = table.aggregation();
 		if (aggOpt.isPresent()) {
 			RuntimeAggregation agg = aggOpt.get();
 			List<String> terms = new ArrayList<>();
 			for (RuntimeDecisionTableRule rule : table.rules()) {
-				String cond = emitRuleCondition(rule, inputExprs);
+				String cond = emitRuleCondition(rule, inputExprs, inputKinds);
 				String out = emitRuleOutput(rule, table);
 				if (agg == RuntimeAggregation.COUNT) {
 					terms.add("CASE WHEN (" + cond + ") IS TRUE THEN 1 ELSE 0 END");
+				} else if (agg == RuntimeAggregation.SUM) {
+					terms.add("CASE WHEN (" + cond + ") IS TRUE THEN TRY_CAST((" + out + ") AS " + decimalType
+							+ ") ELSE NULL END");
 				} else {
 					terms.add("CASE WHEN (" + cond + ") IS TRUE THEN " + out + " ELSE NULL END");
 				}
 			}
+			String defaultSql = table.outputs().size() == 1
+					? table.outputs().get(0).defaultValue().map(this::emitExpression).orElse(null)
+					: null;
 			if (terms.isEmpty()) {
-				return agg == RuntimeAggregation.COUNT ? "CAST(0 AS " + decimalType + ")" : nullLiteral(resultType);
+				if (agg == RuntimeAggregation.COUNT) {
+					return "CAST(0 AS " + decimalType + ")";
+				}
+				return defaultSql != null ? defaultSql : nullLiteral(resultType);
 			}
-			return switch (agg) {
+			String aggSql = switch (agg) {
 				case COUNT -> "CAST((" + String.join(" + ", terms) + ") AS " + decimalType + ")";
 				case SUM -> "LIST_SUM(LIST_FILTER(LIST_VALUE(" + String.join(", ", terms) + "), x -> x IS NOT NULL))";
 				case MIN -> "LIST_MIN(LIST_FILTER(LIST_VALUE(" + String.join(", ", terms) + "), x -> x IS NOT NULL))";
 				case MAX -> "LIST_MAX(LIST_FILTER(LIST_VALUE(" + String.join(", ", terms) + "), x -> x IS NOT NULL))";
 			};
+			if (defaultSql != null && agg != RuntimeAggregation.COUNT) {
+				return "COALESCE(" + aggSql + ", " + defaultSql + ")";
+			}
+			return aggSql;
+		}
+		List<RuntimeDecisionTableRule> orderedRules = table.rules();
+		if (table.hitPolicy() == RuntimeHitPolicy.OUTPUT_ORDER && table.outputs().size() == 1
+				&& table.outputs().get(0).allowedValues().isPresent()) {
+			List<String> priorityOrder = new ArrayList<>();
+			for (RuntimeUnaryTest t : table.outputs().get(0).allowedValues().get().tests()) {
+				if (t instanceof RuntimeComparisonUnaryTest cmp) {
+					priorityOrder.add(emitExpression(cmp.endpoint()));
+				} else if (t instanceof RuntimeExpressionUnaryTest et) {
+					priorityOrder.add(emitExpression(et.expression()));
+				}
+			}
+			if (!priorityOrder.isEmpty()) {
+				List<RuntimeDecisionTableRule> sorted = new ArrayList<>(table.rules());
+				sorted.sort(Comparator.comparingInt(r -> {
+					String outSql = emitRuleOutput(r, table);
+					int idx = priorityOrder.indexOf(outSql);
+					return idx >= 0 ? idx : Integer.MAX_VALUE;
+				}));
+				orderedRules = sorted;
+			}
 		}
 		List<String> items = new ArrayList<>();
-		for (RuntimeDecisionTableRule rule : table.rules()) {
-			items.add("CASE WHEN (" + emitRuleCondition(rule, inputExprs) + ") IS TRUE THEN "
+		for (RuntimeDecisionTableRule rule : orderedRules) {
+			items.add("CASE WHEN (" + emitRuleCondition(rule, inputExprs, inputKinds) + ") IS TRUE THEN "
 					+ emitRuleOutput(rule, table) + " ELSE NULL END");
 		}
 		return "LIST_FILTER(LIST_VALUE(" + String.join(", ", items) + "), x -> x IS NOT NULL)";
 	}
 
-	private String emitRuleCondition(RuntimeDecisionTableRule rule, List<String> inputExprs) {
+	private String emitRuleCondition(RuntimeDecisionTableRule rule, List<String> inputExprs,
+			List<RuntimeTypeKind> inputKinds) {
 		List<String> parts = new ArrayList<>();
 		for (int i = 0; i < rule.inputEntries().size() && i < inputExprs.size(); i++) {
 			RuntimeUnaryTests set = rule.inputEntries().get(i);
 			if (set.wildcard()) {
 				continue;
 			}
-			String pred = emitUnaryTests(inputExprs.get(i), set);
+			RuntimeTypeKind tk = i < inputKinds.size() ? inputKinds.get(i) : RuntimeTypeKind.ANY;
+			String pred = emitUnaryTests(inputExprs.get(i), tk, set);
 			if (!"TRUE".equals(pred)) {
 				parts.add("(" + pred + ")");
 			}
@@ -808,11 +1149,11 @@ final class DuckDbExpressionEmitter {
 		return sj.toString();
 	}
 
-	private String emitUnaryTests(String target, RuntimeUnaryTests set) {
+	private String emitUnaryTests(String target, RuntimeTypeKind targetKind, RuntimeUnaryTests set) {
 		if (set.wildcard()) {
 			return "TRUE";
 		}
-		if (set.tests().size() >= 2) {
+		if (set.tests().size() >= 2 && targetKind != RuntimeTypeKind.LIST) {
 			List<String> inLiterals = new ArrayList<>(set.tests().size());
 			boolean allEq = true;
 			for (RuntimeUnaryTest t : set.tests()) {
@@ -833,41 +1174,58 @@ final class DuckDbExpressionEmitter {
 
 		List<String> clauses = new ArrayList<>();
 		for (RuntimeUnaryTest t : set.tests()) {
-			clauses.add("(" + emitSingleUnaryTest(target, t) + ")");
+			clauses.add("(" + emitSingleUnaryTest(target, targetKind, t) + ")");
 		}
 		String combined = clauses.isEmpty() ? "FALSE" : String.join(" OR ", clauses);
 		return set.negated() ? "(NOT (" + combined + "))" : combined;
 	}
 
-	private String emitSingleUnaryTest(String target, RuntimeUnaryTest test) {
+	private String emitSingleUnaryTest(String target, RuntimeTypeKind targetKind, RuntimeUnaryTest test) {
 		if (test instanceof RuntimeComparisonUnaryTest cmp) {
 			String rhs = emitExpression(cmp.endpoint());
+			if (targetKind == RuntimeTypeKind.LIST && effectiveKind(cmp.endpoint()) != RuntimeTypeKind.LIST
+					&& cmp.operator() == RuntimeUnaryTestOperator.EQUAL) {
+				return "LIST_CONTAINS(" + target + ", " + rhs + ")";
+			}
+			String t = effectiveKind(cmp.endpoint()) == RuntimeTypeKind.NUMBER
+					? "TRY_CAST((" + target + ") AS " + decimalType + ")"
+					: target;
 			return switch (cmp.operator()) {
-				case EQUAL -> "(" + target + ") IS NOT DISTINCT FROM (" + rhs + ")";
-				case NOT_EQUAL -> "(" + target + ") IS DISTINCT FROM (" + rhs + ")";
-				case LESS -> "(" + target + ") < (" + rhs + ")";
-				case LESS_EQUAL -> "(" + target + ") <= (" + rhs + ")";
-				case GREATER -> "(" + target + ") > (" + rhs + ")";
-				case GREATER_EQUAL -> "(" + target + ") >= (" + rhs + ")";
+				case EQUAL -> "(" + t + ") IS NOT DISTINCT FROM (" + rhs + ")";
+				case NOT_EQUAL -> "(" + t + ") IS DISTINCT FROM (" + rhs + ")";
+				case LESS -> "(" + t + ") < (" + rhs + ")";
+				case LESS_EQUAL -> "(" + t + ") <= (" + rhs + ")";
+				case GREATER -> "(" + t + ") > (" + rhs + ")";
+				case GREATER_EQUAL -> "(" + t + ") >= (" + rhs + ")";
 			};
 		}
 		if (test instanceof RuntimeRangeUnaryTest rng) {
 			RuntimeRangeExpression r = rng.range();
+			boolean numericRange = r.lower().map(e -> effectiveKind(e) == RuntimeTypeKind.NUMBER).orElse(false)
+					|| r.upper().map(e -> effectiveKind(e) == RuntimeTypeKind.NUMBER).orElse(false);
+			String t = numericRange ? "TRY_CAST((" + target + ") AS " + decimalType + ")" : target;
 			List<String> bounds = new ArrayList<>();
-			r.lower()
-					.ifPresent(lo -> bounds
-							.add("(" + target + ") " + (r.lowerBoundary() == RuntimeRangeBoundary.CLOSED ? ">=" : ">")
-									+ " (" + emitExpression(lo) + ")"));
-			r.upper()
-					.ifPresent(hi -> bounds
-							.add("(" + target + ") " + (r.upperBoundary() == RuntimeRangeBoundary.CLOSED ? "<=" : "<")
-									+ " (" + emitExpression(hi) + ")"));
+			r.lower().ifPresent(
+					lo -> bounds.add("(" + t + ") " + (r.lowerBoundary() == RuntimeRangeBoundary.CLOSED ? ">=" : ">")
+							+ " (" + emitExpression(lo) + ")"));
+			r.upper().ifPresent(
+					hi -> bounds.add("(" + t + ") " + (r.upperBoundary() == RuntimeRangeBoundary.CLOSED ? "<=" : "<")
+							+ " (" + emitExpression(hi) + ")"));
 			return bounds.isEmpty() ? "TRUE" : String.join(" AND ", bounds);
 		}
 		if (test instanceof RuntimeExpressionUnaryTest exprTest) {
-			return "(" + target + ") IS NOT DISTINCT FROM (" + emitExpression(exprTest.expression()) + ")";
+			String rhs = emitExpression(exprTest.expression());
+			if (targetKind == RuntimeTypeKind.LIST && effectiveKind(exprTest.expression()) != RuntimeTypeKind.LIST) {
+				return "LIST_CONTAINS(" + target + ", " + rhs + ")";
+			}
+			return "(" + target + ") IS NOT DISTINCT FROM (" + rhs + ")";
 		}
 		return "TRUE";
+	}
+
+	private static String formatDecimalAsFeelString(String exprSql) {
+		return "REGEXP_REPLACE(REGEXP_REPLACE(CAST(" + exprSql
+				+ " AS VARCHAR), '(\\.\\d*?[1-9])0+$', '\\1'), '\\.0+$', '')";
 	}
 
 	private String formatConstant(RuntimeConstant c) {
@@ -879,11 +1237,15 @@ final class DuckDbExpressionEmitter {
 			case DATE -> "DATE " + stringLiteral(stripQuotes(c.value()));
 			case TIME -> "TIME " + stringLiteral(stripQuotes(c.value()));
 			case DATE_TIME -> "TIMESTAMP " + stringLiteral(stripQuotes(c.value()));
+			case DURATION -> toDuckDbInterval(stringLiteral(stripQuotes(c.value())));
 			default -> stringLiteral(stripQuotes(c.value()));
 		};
 	}
 
 	private String nullLiteral(RuntimeType type) {
+		if (type == null || type.kind() == RuntimeTypeKind.ANY || type.kind() == RuntimeTypeKind.NULL) {
+			return "NULL";
+		}
 		return "CAST(NULL AS " + DuckDbTypeMapper.toDuckDbType(type, decimalType) + ")";
 	}
 
