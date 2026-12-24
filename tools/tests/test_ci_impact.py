@@ -34,10 +34,15 @@ class CiImpactTest(unittest.TestCase):
     def test_workflow_separates_feature_reactor_from_main_and_pr_tck(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/ci.yml").read_text()
-        self.assertEqual(2, workflow.count("run: mvn "))
+        self.assertEqual(3, workflow.count("run: mvn "))
+        self.assertIn(
+            "mvn --batch-mode -Ptck,tck-duckdb -pl dmn-tck-runner -am "
+            "-Dtest=DuckDbTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test",
+            workflow,
+        )
         self.assertIn("run: mvn --batch-mode -T 2 -Pformat verify", workflow)
         self.assertIn("github.event_name == 'push' && github.ref != 'refs/heads/main'", workflow)
-        self.assertEqual(2, workflow.count("(github.event_name == 'pull_request' || github.ref == 'refs/heads/main')"))
+        self.assertEqual(3, workflow.count("(github.event_name == 'pull_request' || github.ref == 'refs/heads/main')"))
         self.assertIn("-Dtck.backend=all", workflow)
         self.assertIn("-Dtck.requireFull=true", workflow)
         self.assertIn('      - "**"', workflow)
