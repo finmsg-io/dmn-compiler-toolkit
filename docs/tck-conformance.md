@@ -26,6 +26,9 @@ git submodule update --init --recursive
 To keep conformance claims precise, this table separates **Generation / Lowering coverage** (a native target artifact was produced with `0` fallback), **Execution coverage** (the target engine executed the artifact), and **Result parity** (observed results matched expected TCK results):
 
 - **10 backends with full live execution parity:** `3,439 / 3,439` (`100.00%`) each (`34,390 / 34,390` live execution outcomes, `0` failures, `0` skipped, `0` exclusions) — including DuckDB SQL live on embedded `jdbc:duckdb:`.
+> [!NOTE]
+> **Evidence note (2026-12-24):** the first `v1.7.0` Linux release run reached `3,438 / 3,439` live DuckDB parity: `distinct values` returned the right elements in non-first-occurrence order (`LIST_DISTINCT` does not guarantee order). Fixed in commit `98ca5e43` (first-occurrence order, `null` preserved, regression test `distinctValuesPreservesFirstOccurrenceOrderAndNulls`). The `3,439 / 3,439` DuckDB figure below was reproduced on a local Windows run with that fix; treat it as the current result only for commits that contain `98ca5e43` **and** have a green Linux `-Ptck,tck-duckdb` CI run.
+
 - **Microsoft KQL:** `3,439 / 3,439` (`100.00%`) pure KQL generation (`KqlTckExecutionTest`) plus live Docker Kustainer forward and round-trip parity tests (`DmnKqlKustainerParityTest`, `DmnKqlRoundTripKustainerTest`).
 
 | Backend | Runner / Profile | Generation / Lowering | Live Execution Coverage | Result Parity | Notes |
@@ -39,7 +42,7 @@ To keep conformance claims precise, this table separates **Generation / Lowering
 | **Apache Kafka Streams `4.x`** | `KafkaStreamsTckExecutionTest` (`-Ptck,tck-kafka`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | Lossless JSON + `dmn.outcome/1` envelope & headers |
 | **Generic gRPC** | `optimized-generated-grpc` (`-Ptck-grpc`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `3,439` completed Netty HTTP/2 Protobuf RPCs |
 | **Typed gRPC** | `optimized-generated-typed-grpc` (`-Ptck-typed-grpc`) | 3,439 / 3,439 | 3,439 / 3,439 | **3,439 / 3,439 (100.00%)** | `3,542` completed typed HTTP/2 Protobuf RPCs, `0` unsupported |
-| **DuckDB SQL** | `DuckDbTckExecutionTest` (`-Ptck,tck-duckdb`) | **3,439 / 3,439 (100.00%)** | 3,439 / 3,439 (`jdbc:duckdb:`) | **3,439 / 3,439 (100.00%)** | `0` fallback, `0` skipped; live embedded `jdbc:duckdb:` execution across all CL2/CL3 cases |
+| **DuckDB SQL** | `DuckDbTckExecutionTest` (`-Ptck,tck-duckdb`) | **3,439 / 3,439 (100.00%)** | 3,439 / 3,439 (`jdbc:duckdb:`) | **3,439 / 3,439 (100.00%)** | `0` fallback, `0` skipped; live embedded `jdbc:duckdb:` execution across all CL2/CL3 cases. Local run with `98ca5e43`; Linux CI confirmation pending (see evidence note) |
 | **Microsoft KQL** | `KqlTckExecutionTest` (`-Ptck,tck-kql`) | **3,439 / 3,439 (100.00%)** | Targeted (Docker Kustainer) | Targeted (`DmnRuntime` parity) | `0` fallback; live Kustainer forward + round-trip tests in CI |
 
 ### Native Spark SQL
