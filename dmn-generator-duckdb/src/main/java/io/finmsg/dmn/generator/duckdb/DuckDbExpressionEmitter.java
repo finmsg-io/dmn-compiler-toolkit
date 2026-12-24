@@ -805,7 +805,9 @@ final class DuckDbExpressionEmitter {
 				"(SELECT LIST_TRANSFORM(LIST_FILTER(RANGE(1, LEN(__u) + 1), __i -> LIST_POSITION(__u, __u[__i]) = __i), __i -> __u[__i]) FROM (SELECT LIST_CONCAT("
 						+ String.join(", ", args) + ") AS __u))";
 			case "reverse" -> "LIST_REVERSE(" + args.get(0) + ")";
-			case "distinct values" -> "LIST_DISTINCT(" + args.get(0) + ")";
+			case "distinct values" ->
+				"(SELECT LIST_TRANSFORM(LIST_FILTER(RANGE(1, LEN(__dv) + 1), __i -> CASE WHEN __dv[__i] IS NULL THEN LEN(LIST_FILTER(RANGE(1, __i), __j -> __dv[__j] IS NULL)) = 0 ELSE LIST_POSITION(__dv, __dv[__i]) = __i END), __i -> __dv[__i]) FROM (SELECT "
+						+ args.get(0) + " AS __dv))";
 			case "flatten" -> emitFlatten(call.arguments().get(0), args.get(0));
 			case "sort" -> {
 				RuntimeFunctionDefinition cmpFn = null;

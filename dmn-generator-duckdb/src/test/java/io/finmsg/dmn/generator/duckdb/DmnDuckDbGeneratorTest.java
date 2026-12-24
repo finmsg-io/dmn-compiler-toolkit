@@ -158,6 +158,38 @@ class DmnDuckDbGeneratorTest {
 		}
 	}
 
+	@Test
+	void distinctValuesPreservesFirstOccurrenceOrderAndNulls() throws Exception {
+		DmnCompiledModel compiled = compileModel("""
+				model OrderedDistinct
+				namespace "urn:test:duckdb:distinct"
+				type tStrings list<string>
+				input Value: string
+				decision Distinct: tStrings
+				  requires Value
+				  = distinct values(["x", Value, "y", "x", "z", Value, null, null])
+				""");
+		var generated = new DmnDuckDbGenerator().generate(compiled.optimizedModel(),
+				DmnDuckDbGeneratorOptions.of("distinct_inputs", invertSlots(compiled)));
+		try (Connection conn = DriverManager.getConnection("jdbc:duckdb:"); Statement st = conn.createStatement()) {
+			st.execute("CREATE TABLE distinct_inputs (Value VARCHAR)");
+			for (String value : Arrays.asList("OK", "x", null)) {
+				st.execute("DELETE FROM distinct_inputs");
+				try (PreparedStatement insert = conn.prepareStatement("INSERT INTO distinct_inputs VALUES (?)")) {
+					insert.setString(1, value);
+					insert.executeUpdate();
+				}
+				var inputs = new HashMap<String, Object>();
+				inputs.put("Value", value);
+				try (ResultSet rs = st.executeQuery(generated.allDecisionsSql())) {
+					assertThat(rs.next()).isTrue();
+					assertThat(Arrays.asList((Object[]) rs.getArray("Distinct").getArray()))
+							.isEqualTo(compiled.evaluateDecision("Distinct", inputs));
+				}
+			}
+		}
+	}
+
 	private static DmnCompiledModel compileModel(String dsl) {
 		DmnSource src = new DmnSource(DmnSourceId.of("urn:test:duckdb.decision"), dsl.getBytes(StandardCharsets.UTF_8));
 		DmnCompilationResult res = new DmnCompiler().compile(src);
