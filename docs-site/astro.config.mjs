@@ -307,12 +307,12 @@ export default defineConfig({
             {
               label: 'Architecture decisions (ADRs)',
               collapsed: true,
-              autogenerate: { directory: 'architecture/adr' },
+              items: [{ autogenerate: { directory: 'architecture/adr' } }],
             },
             {
               label: 'Detailed chapters',
               collapsed: true,
-              autogenerate: { directory: 'architecture/chapters' },
+              items: [{ autogenerate: { directory: 'architecture/chapters' } }],
             },
           ],
         },
