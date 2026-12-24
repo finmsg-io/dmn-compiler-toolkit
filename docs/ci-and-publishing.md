@@ -43,6 +43,7 @@ permissions, but repository environment protection is the external approval boun
 - weekly upstream OMG DMN TCK monitoring (`.github/workflows/tck-upstream-watch.yml`) that opens or updates a tracking issue whenever the upstream TCK repository advances beyond the pinned submodule;
 - for product/build changes on feature-branch pushes (`push` where ref ≠ `refs/heads/main`), fast reactor and formatting verification (`mvn --batch-mode -Pformat verify`, without the full TCK suite);
 - for product/build changes on pull requests to `main` and pushes to `main`, one Maven reactor verification combining Spotless, module tests, coverage floors (`tools/verify_coverage_floors.py`), MCP stdio smoke tests, VS Code extension TypeScript compilation, and the complete `-Dtck.backend=all -Dtck.requireFull=true` TCK suite, retaining accounting evidence;
+- for those same pull requests and pushes to `main`, the explicit `-Ptck,tck-duckdb` gate also runs all 3,439 DuckDB live JDBC TCK cases before merge or release;
 - a tracked-source drift check after the build.
 
 Documentation, prompts, repository tools and workflow-only changes run the Python
