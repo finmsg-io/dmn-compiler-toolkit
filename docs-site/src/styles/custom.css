@@ -26,6 +26,19 @@
   white-space: nowrap;
 }
 
+.sl-markdown-content tbody tr:hover {
+  background: color-mix(in srgb, var(--sl-color-accent) 6%, transparent);
+}
+
+.sl-link-card {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sl-link-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.12);
+}
+
 /* Mermaid diagram container */
 .mermaid-diagram {
   position: relative;
@@ -278,4 +291,186 @@
 
 :root[data-theme='dark'] #dmn-wasm-playground .dmn-pg-drop code {
   background: rgba(148, 163, 184, 0.16);
+}
+
+/* Header Print / Export PDF dropdown menu */
+.dmn-print-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 0.35rem;
+}
+
+.dmn-print-menu > summary {
+  list-style: none;
+}
+
+.dmn-print-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dmn-print-dropdown {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 11.5rem;
+  padding: 0.3rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+  display: grid;
+  gap: 0.2rem;
+  z-index: 50;
+}
+
+.dmn-print-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.42rem 0.65rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--sl-color-text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dmn-print-item:hover {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-accent);
+}
+
+.dmn-header-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.dmn-header-print-btn:hover {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-accent);
+}
+
+@media (max-width: 64rem) {
+  .dmn-header-print-btn span {
+    display: none;
+  }
+}
+
+/* Crisp Print / Save-as-PDF layout for every Starlight page */
+@page {
+  size: A4;
+  margin: 16mm 14mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --sl-color-bg: #ffffff;
+    --sl-color-bg-nav: #f8fafc;
+    --sl-color-bg-sidebar: #ffffff;
+    --sl-color-text: #0f172a;
+    --sl-color-white: #0f172a;
+    --sl-color-gray-1: #0f172a;
+    --sl-color-gray-2: #334155;
+    --sl-color-gray-3: #475569;
+    --sl-color-hairline-light: #cbd5e1;
+    --sl-color-accent: #0284c7;
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide Starlight navigation chrome and interactive overlays */
+  header.header,
+  nav.sidebar,
+  .sidebar-pane,
+  .right-sidebar-container,
+  starlight-toc,
+  mobile-starlight-toc,
+  .pagination-links,
+  footer .meta,
+  .edit-link,
+  .sl-banner,
+  .dmn-print-menu,
+  .dmn-header-print-actions,
+  .mermaid-zoom-trigger,
+  .mermaid-lightbox,
+  .expressive-code .copy {
+    display: none !important;
+  }
+
+  .main-frame,
+  .main-pane,
+  .content-panel,
+  .sl-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    border: none !important;
+  }
+
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  pre,
+  blockquote,
+  table,
+  tr,
+  img,
+  .mermaid-diagram,
+  .expressive-code {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .expressive-code .frame {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .expressive-code pre,
+  .sl-markdown-content pre {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow: visible !important;
+  }
+
+  .mermaid-diagram {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.75rem !important;
+  }
+
+  a {
+    color: #0f172a !important;
+    text-decoration: none;
+  }
 }

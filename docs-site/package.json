@@ -1,6 +1,6 @@
 {
   "name": "dmn-compiler-toolkit-docs",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,8 +12,8 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.32.6",
-    "astro": "^5.5.0",
-    "sharp": "^0.33.5"
+    "@astrojs/starlight": "^0.37.6",
+    "astro": "5.15.9",
+    "sharp": "^0.35.6"
   }
 }

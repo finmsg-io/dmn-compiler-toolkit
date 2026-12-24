@@ -38,8 +38,9 @@ permissions, but repository environment protection is the external approval boun
 
 `.github/workflows/ci.yml` runs on pushes to all branches (`**`) and pull requests to `main`, with only `contents: read`. It performs:
 
-- canonical facts, retained-evidence, maintained-link and publication/orphan checks (`tools/verify_documentation.py`), plus repository-tool tests (`tools/tests`);
-- strict MkDocs navigation/link verification (`mkdocs build --strict`, using `mkdocs.yml` as the navigation manifest, while the published GitHub Pages site is built with Astro Starlight via `.github/workflows/deploy-docs.yml`);
+- canonical facts, retained-evidence, maintained-link and publication/orphan checks (`tools/verify_documentation.py`), repository hygiene and version alignment (`tools/verify_repo_hygiene.py`), plus repository-tool tests (`tools/tests`);
+- Astro Starlight documentation build (`npm --prefix docs-site run build`, using `docs-site/astro.config.mjs` as the single navigation manifest for both CI verification and GitHub Pages deployment via `.github/workflows/deploy-docs.yml`, which also generates the live `tck-dashboard.html` report);
+- weekly upstream OMG DMN TCK monitoring (`.github/workflows/tck-upstream-watch.yml`) that opens or updates a tracking issue whenever the upstream TCK repository advances beyond the pinned submodule;
 - for product/build changes on feature-branch pushes (`push` where ref ≠ `refs/heads/main`), fast reactor and formatting verification (`mvn --batch-mode -Pformat verify`, without the full TCK suite);
 - for product/build changes on pull requests to `main` and pushes to `main`, one Maven reactor verification combining Spotless, module tests, coverage floors (`tools/verify_coverage_floors.py`), MCP stdio smoke tests, VS Code extension TypeScript compilation, and the complete `-Dtck.backend=all -Dtck.requireFull=true` TCK suite, retaining accounting evidence;
 - a tracked-source drift check after the build.

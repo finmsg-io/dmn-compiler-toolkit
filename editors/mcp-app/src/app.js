@@ -6,7 +6,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-const app = new App({ name: "dmn-workbench", version: "1.6.0" }, {});
+const app = new App({ name: "dmn-workbench", version: "1.7.0" }, {});
 
 let currentPath = "";
 let activeTab = "eval";
@@ -51,6 +51,8 @@ function showTab(name) {
     ["tabCheck", "panelCheck", "check"],
     ["tabDiff", "panelDiff", "diff"],
     ["tabConvert", "panelConvert", "convert"],
+    ["tabPreview", "panelPreview", "preview"],
+    ["tabImportKql", "panelImportKql", "importKql"],
   ]) {
     $(tabId).classList.toggle("active", key === name);
     $(panelId).hidden = key !== name;
@@ -782,6 +784,10 @@ $("tabEval").addEventListener("click", () => showTab("eval"));
 $("tabCheck").addEventListener("click", () => showTab("check"));
 $("tabDiff").addEventListener("click", () => showTab("diff"));
 $("tabConvert").addEventListener("click", () => showTab("convert"));
+$("tabPreview").addEventListener("click", () => {
+  showTab("preview");
+  runPreviewTarget();
+});
 
 $("btnToggleCode").addEventListener("click", () => {
   const wrap = $("decisionCodeWrap");
@@ -854,6 +860,121 @@ $("btnSaveConverted").addEventListener("click", () => runConvert(true));
 $("btnCompileIr").addEventListener("click", runCompileIr);
 $("btnExportXml").addEventListener("click", runExportXml);
 $("btnCopyConvert").addEventListener("click", () => copyText($("convertOut").textContent, $("btnCopyConvert")));
+$("btnRunPreview").addEventListener("click", runPreviewTarget);
+$("previewTarget").addEventListener("change", runPreviewTarget);
+$("previewMode").addEventListener("change", runPreviewTarget);
+$("btnCopyPreview").addEventListener("click", () => copyText($("previewOut").textContent, $("btnCopyPreview")));
+$("tabImportKql").addEventListener("click", () => showTab("importKql"));
+$("btnRunCounterfactual").addEventListener("click", runCounterfactual);
+$("btnRunImportKql").addEventListener("click", runImportKql);
+$("btnCopyImportKql").addEventListener("click", () => copyText($("importKqlOut").textContent, $("btnCopyImportKql")));
+
+async function runCounterfactual() {
+  if (!currentPath) return;
+  const decision = $("cfDecision").value.trim();
+  const desiredRaw = $("cfDesired").value.trim();
+  if (!decision || !desiredRaw) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = "Enter both Decision name and Desired JSON output (e.g. \"APPROVED\" or true).";
+    return;
+  }
+  let inputs = {};
+  let desiredOutput;
+  try {
+    inputs = JSON.parse($("evalInputs").value || "{}");
+    desiredOutput = JSON.parse(desiredRaw);
+  } catch (e) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = `Invalid JSON: ${e.message}`;
+    return;
+  }
+  const immutable = ($("cfImmutable").value || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  setStatus("Solving counterfactual...");
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_counterfactual",
+      arguments: { path: currentPath, decision, inputs, desiredOutput, immutable },
+    });
+    const data = parseToolPayload(res);
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = JSON.stringify(data, null, 2);
+    setStatus(data?.ok ? `Counterfactual: ${data.status}` : `Counterfactual: ${data?.status || "none"}`, data?.ok ? "ok" : "warn");
+  } catch (err) {
+    $("cfOut").hidden = false;
+    $("cfOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("Counterfactual error", "err");
+  }
+}
+
+async function runImportKql() {
+  const kql = $("importKqlInput").value.trim();
+  if (!kql) {
+    $("importKqlOut").textContent = "Paste a KQL query above first.";
+    return;
+  }
+  const modelName = $("importKqlModelName").value.trim() || "ImportedKqlPolicy";
+  setStatus("Lifting KQL to .decision...");
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_import_kql",
+      arguments: { kql, modelName },
+    });
+    const data = parseToolPayload(res);
+    if (data?.ok && data?.dsl) {
+      const diagCount = Array.isArray(data.diagnostics) ? data.diagnostics.length : 0;
+      $("importKqlMeta").textContent = `Lifted ${data.decisions?.length ?? 0} decision(s), ${diagCount} diagnostic(s).`;
+      $("importKqlOut").textContent = data.dsl;
+      setStatus("KQL lifted", "ok");
+    } else {
+      $("importKqlMeta").textContent = "KQL import reported errors.";
+      $("importKqlOut").textContent = JSON.stringify(data, null, 2);
+      setStatus("KQL import failed", "warn");
+    }
+  } catch (err) {
+    $("importKqlOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("KQL import error", "err");
+  }
+}
+
+async function runPreviewTarget() {
+  if (!currentPath) return;
+  const target = $("previewTarget").value || "kql";
+  const mode = $("previewMode").value || "tabular";
+  setStatus(`Previewing ${target}...`);
+  try {
+    const res = await app.callServerTool({
+      name: "dmn_preview_target",
+      arguments: { path: currentPath, target, mode },
+    });
+    const data = parseToolPayload(res);
+    const pill = $("previewPreflightPill");
+    if (data?.preflight) {
+      const compatible = Boolean(data.preflight.compatible);
+      pill.textContent = compatible
+        ? `Preflight OK (${target})`
+        : `Preflight: ${data.preflight.warningCount ?? 0} warning(s)`;
+      pill.className = `pill ${compatible ? "ok" : "warn"}`;
+    } else {
+      pill.textContent = "Preflight N/A";
+      pill.className = "pill";
+    }
+    if (data?.ok && data?.code) {
+      $("previewMeta").textContent = `${target.toUpperCase()} (${data.bytes ?? data.code.length} bytes, ${data.extension || ""})`;
+      $("previewOut").textContent = data.code;
+      setStatus(`Previewed ${target}`, "ok");
+    } else {
+      $("previewMeta").textContent = data?.cliCommand ? `CLI fallback: ${data.cliCommand}` : "Target preview unavailable";
+      $("previewOut").textContent = data?.error || JSON.stringify(data, null, 2);
+      setStatus("Preview info", "warn");
+    }
+  } catch (err) {
+    $("previewOut").textContent = `Error: ${err?.message || err}`;
+    setStatus("Preview error", "err");
+  }
+}
 
 $("btnAttach").addEventListener("click", async () => {
   const payload = {

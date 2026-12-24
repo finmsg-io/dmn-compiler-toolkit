@@ -153,7 +153,75 @@ def verify_parity(
             assert (j_xml_dir / fname).read_bytes() == (c_xml_dir / fname).read_bytes(), f"XML mismatch in {fname}"
         checks["export"] = {"exitCode": c_rc, "byteIdentical": True, "files": c_exp["files"]}
 
-        # 6. Negative exit codes (dmn.outcome/1): usage error (3) and compile/parse error (2)
+        # 6. synthesize --format json
+        tiered = REPO_ROOT / "examples" / "pattern-catalog" / "tiered-fee-schedule.decision"
+        j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["synthesize", str(tiered), "--format", "json"])
+        c_rc, c_out, c_err, _ = run_cli(candidate_cmd, ["synthesize", str(tiered), "--format", "json"], candidate_env)
+        assert j_rc == 0 and c_rc == 0, f"synthesize failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_err!r})"
+        j_syn = normalize_json_stdout(j_out)
+        c_syn = normalize_json_stdout(c_out)
+        assert j_syn == c_syn, f"synthesize JSON mismatch:\nJVM:  {j_syn}\nCAND: {c_syn}"
+        checks["synthesize"] = {"exitCode": c_rc, "scenarioCount": c_syn.get("scenarioCount", 0)}
+
+        # 7. init --target kql --format json
+        j_init_dir = tmp_path / "init-jvm"
+        c_init_dir = tmp_path / "init-cand"
+        j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["init", str(j_init_dir), "--name", "ParityApp", "--target", "kql", "--format", "json"])
+        c_rc, c_out, c_err, _ = run_cli(
+            candidate_cmd, ["init", str(c_init_dir), "--name", "ParityApp", "--target", "kql", "--format", "json"], candidate_env
+        )
+        assert j_rc == 0 and c_rc == 0, f"init failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_err!r})"
+        j_init = normalize_json_stdout(j_out)
+        c_init = normalize_json_stdout(c_out)
+        assert j_init["target"] == c_init["target"] == "kql"
+        assert j_init["createdFiles"] == c_init["createdFiles"], "init createdFiles mismatch"
+        checks["init"] = {"exitCode": c_rc, "target": c_init["target"], "files": len(c_init["createdFiles"])}
+
+        # 8. lint --format json
+        v1_file = c_init_dir / "model" / "policy-v1.decision"
+        v2_file = c_init_dir / "model" / "policy-v2.decision"
+        fix_file = c_init_dir / "fixtures" / "cases.fixture.json"
+        j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["lint", str(v1_file), "--format", "json"])
+        c_rc, c_out, c_err, _ = run_cli(candidate_cmd, ["lint", str(v1_file), "--format", "json"], candidate_env)
+        assert j_rc == c_rc, f"lint exit code mismatch: jvm={j_rc}, cand={c_rc}"
+        assert normalize_json_stdout(j_out) == normalize_json_stdout(c_out), "lint JSON mismatch"
+        checks["lint"] = {"exitCode": c_rc, "ok": True}
+
+        # 9. diff --dataset <fixture> --format json
+        j_rc, j_out, j_err, _ = run_cli(jvm_cmd, ["diff", str(v1_file), str(v2_file), "--dataset", str(fix_file), "--format", "json"])
+        c_rc, c_out, c_err, _ = run_cli(
+            candidate_cmd, ["diff", str(v1_file), str(v2_file), "--dataset", str(fix_file), "--format", "json"], candidate_env
+        )
+        assert j_rc == 0 and c_rc == 0, f"diff failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_err!r})"
+        j_diff = normalize_json_stdout(j_out)
+        c_diff = normalize_json_stdout(c_out)
+        assert j_diff == c_diff, f"diff JSON mismatch:\nJVM:  {j_diff}\nCAND: {c_diff}"
+        checks["diff"] = {"exitCode": c_rc, "totalCases": c_diff.get("totalCases"), "outputChangedCases": c_diff.get("outputChangedCases")}
+
+        # 10. counterfactual --format json
+        cf_args = [
+            "counterfactual",
+            str(v1_file),
+            "--decision",
+            "ApprovalAction",
+            "--target",
+            '"AUTO_APPROVE"',
+            "--input",
+            '{"Amount":15000,"CustomerTier":"STANDARD"}',
+            "--immutable",
+            "CustomerTier",
+            "--format",
+            "json",
+        ]
+        j_rc, j_out, j_err, _ = run_cli(jvm_cmd, cf_args)
+        c_rc, c_out, c_err, _ = run_cli(candidate_cmd, cf_args, candidate_env)
+        assert j_rc == 0 and c_rc == 0, f"counterfactual failed: jvm={j_rc} ({j_err!r}), cand={c_rc} ({c_err!r})"
+        j_cf = normalize_json_stdout(j_out)
+        c_cf = normalize_json_stdout(c_out)
+        assert j_cf == c_cf, f"counterfactual JSON mismatch:\nJVM:  {j_cf}\nCAND: {c_cf}"
+        checks["counterfactual"] = {"exitCode": c_rc, "status": c_cf.get("status")}
+
+        # 11. Negative exit codes (dmn.outcome/1): usage error (3) and compile/parse error (2)
         j_rc3, _, _, _ = run_cli(jvm_cmd, ["nonexistent-cmd"])
         c_rc3, _, _, _ = run_cli(candidate_cmd, ["nonexistent-cmd"], candidate_env)
         assert j_rc3 == 3 and c_rc3 == 3, f"Expected exit 3 for unknown cmd, got jvm={j_rc3}, cand={c_rc3}"

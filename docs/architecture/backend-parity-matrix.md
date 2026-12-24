@@ -15,6 +15,7 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 | Spark generator (`dmn-generator-sparksql`) | Native CTE queries with optional decision-level JVM fallback | Routing is chosen before execution. Native temporal SQL uses Spark `try_reflect` with generator-selected JDK factories; permitted model-selected literal Java calls have a separate policy check. |
 | Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,439 / 3,439` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
 | Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`) | In-process `FixedKeyProcessor` topology integration (`DmnKafkaStreamsTopology`, `DmnKafkaStreamsEvaluator`) executing `DmnRuntime` (with optional `evaluateWithTrace`) or Generated Java (`forFunction`) | Verified on `3,439 / 3,439` official TCK cases (`-Ptck,tck-kafka`, gated in `publish-release.yml`), 16-thread concurrency, and Testcontainers KRaft broker IT. Ships built-in Lossless JSON, Protobuf, and Avro (`logicalType: decimal`) codecs (`kafka-streams` and `avro` `provided`; zero `dmn-compiler` compile deps) with `dmn.outcome/1` envelopes, headers, and `DmnTombstonePolicy`. |
+| Microsoft KQL generator (`dmn-generator-kql`) | Pure zero-UDF Kusto Query Language tabular pipelines (`AllDecisions.kql`) and `.create-or-alter function` DDL (`CreateFunction.kql`) for Azure Data Explorer, Microsoft Fabric RTI, and Microsoft Sentinel | Zero Azure SDK compile dependencies; exact 128-bit `decimal(...)` literals; FEEL 3VL null logic; `3,439 / 3,439` (`100.00%`) native pure KQL lowering (`-Ptck,tck-kql`, `0` fallback); live Docker Kustainer execution parity vs `DmnRuntime` in CI; `DmnTargetPreflight` `"kql"` profile flags external Java / recursive BKMs. |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).
@@ -27,7 +28,7 @@ reflection (`ExternalJavaPolicy`, verified under 16-thread isolation in
 The interpreter and generated Java use JVM FEEL values. Spark schemas depend on
 the chosen plan: an ordinary column mapping is not a promise of lossless FEEL
 transport. Use the generated input schema, matching codec projections and result
-decoding described in the [Spark architecture](../sparksql-architecture.md).
+decoding described in the [Apache Spark SQL Developer Guide](../guides/spark-sql-developer-guide.md).
 
 | FEEL value | Interpreter / generated Java | Spark representation and boundary |
 | --- | --- | --- |
@@ -66,7 +67,7 @@ generated-Java parity/comparator regressions.
 
 The [public TCK record](../tck-conformance.md) owns current figures and provenance (pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d`, **3,439 cases**):
 
-- **All 8 backends pass 3,439 / 3,439 (100.00%)** (`27,512 / 27,512` total executions, `0` failures, `0` errors):
+- **All 11 backends pass 3,439 / 3,439 (100.00%)** (`37,829 / 37,829` total outcomes, `0` failures, `0` errors):
   - Standalone Rust (`dmnir -> rust`, dynamic API): **3,439 / 3,439 (100.00%)**
   - Portable DMNIR Java (`dmnir -> java`): **3,439 / 3,439 (100.00%)** (`73.31 s`)
   - Java Interpreter (`optimized-interpreter`): **3,439 / 3,439 (100.00%)** (`28.57 s`)
@@ -76,6 +77,8 @@ The [public TCK record](../tck-conformance.md) owns current figures and provenan
   - Generic gRPC (`optimized-generated-grpc`): **3,439 / 3,439 (100.00%)** (`3,439` RPCs, `101.2 s`)
   - Typed gRPC (`optimized-generated-typed-grpc`): **3,439 / 3,439 (100.00%)** (`3,542` RPCs, `0` unsupported, `905.6 s`)
   - Apache Kafka Streams `4.x` (`-Ptck,tck-kafka` / `KafkaStreamsTckExecutionTest`): **3,439 / 3,439 (100.00%)** (`20.15 s`, lossless JSON + `dmn.outcome/1` envelope & headers, gated in `publish-release.yml`)
+  - Microsoft KQL (`dmn-generator-kql`, `-Ptck,tck-kql` / `KqlTckExecutionTest`): **3,439 / 3,439 native pure KQL lowering (100.00%)** (**0 fallback**, `33.92 s`) + live Docker Kustainer execution parity vs `DmnRuntime` (`DmnKqlKustainerParityTest` in `Maven CI`)
+  - DuckDB SQL (`dmn-generator-duckdb`, `-Ptck,tck-duckdb` / `DuckDbTckExecutionTest`): **3,439 / 3,439 native pure DuckDB SQL lowering (100.00%)** (**0 fallback**, `21.81 s`) + live embedded `jdbc:duckdb:` execution parity & `read_json_auto` JSONL replay (`DmnDuckDbGeneratorTest`)
 - [Retained Spark native ledger](../assets/tck-accounting-sparksql-native.json): pinned TCK revision `83608b156ec261462f55d9826ea11bc44f3d9c7d` (`3,439` cases), Spark `4.2.0` and JDK `25`.
 
 This establishes self-verified conformance for that pinned inventory. Databricks,

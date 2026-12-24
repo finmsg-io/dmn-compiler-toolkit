@@ -9,6 +9,41 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-22
+
+### Added
+
+- **Microsoft KQL Pure Backend (`KQL-01`–`KQL-04`, `dmn-generator-kql`, [ADR-0029](docs/architecture/adr/adr-0029-microsoft-kql-backend.md)):**
+  - Added zero-Azure-SDK `io.finmsg.dmn:dmn-generator-kql` lowering Runtime IR into native Kusto tabular pipelines (`AllDecisions.kql`) and deployable `.create-or-alter function` DDL (`CreateFunction.kql`) for Azure Data Explorer (ADX), Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel.
+  - Preserves exact 128-bit `decimal(...)` arithmetic, FEEL three-valued null logic, balanced $O(\log N)$ RangeTree lowering, vectorized `in (...)` / `!in (...)` hash-set probes, and compile-time constant folding (`KqlConstantFolder`, `KqlNativeCodec`).
+  - Verified at **`3,439 / 3,439` (`100.00%`, `0` fallback)** native pure KQL lowering (`-Ptck,tck-kql` / `KqlTckExecutionTest`), live Docker Kustainer execution parity vs. `DmnRuntime` (`DmnKqlKustainerParityTest`), CI-verified Microsoft Sentinel example (`KqlSentinelExampleTest`), and [Microsoft KQL Developer Guide](docs/guides/kql-developer-guide.md).
+- **KQL-to-DMN Reverse Compiler & Rule Auditor (`IDEA-029`):**
+  - Added `DmnKqlImporter`, CLI `dmnc import <file.kql> --from kql [--verify-cpsat] [--out <file.decision>]`, and MCP tool `dmn_import_kql` lifting stateless KQL `let` scalar constants, `let` helper functions (`bkm` + `uses`), `datatable`, `extend`, `where`, `case(...)`, nested `iff(...)`, `in`/`!in`, and `between` rules into compiling `.decision` DSL while isolating stateful `summarize`/`join`/`make-series` operators into `upstreamFeaturePrepKql` with explicit `KQL_FEATURE_PREP_SPLIT` diagnostics.
+  - Verified against a 15-rule Microsoft Sentinel / ADX detection corpus (`DmnKqlImporterTest`) and bi-directional KQL round-trip equivalence (`DmnKqlRoundTripKustainerTest`: structural + `DmnRuntime` parity and live Docker Kustainer equivalence).
+- **Native DuckDB SQL Backend (`IDEA-023`, `dmn-generator-duckdb`):**
+  - Added zero-UDF, zero-compile-time-DuckDB-dependency `io.finmsg.dmn:dmn-generator-duckdb` (`DmnDuckDbGenerator`, `DuckDbExpressionEmitter`, `DuckDbConstantFolder`, `DuckDbNativeCodec`, `DuckDbTargetArtifactProvider`) emitting topologically chained CTEs (`AllDecisions.sql`) and `CREATE OR REPLACE VIEW` DDL (`DecisionsView.sql`) with `SqlRangeTreeOptimizer` binary trees and `dmnc compile --target duckdb`.
+  - Verified at **`3,439 / 3,439` (`100.00%`, `0` fallback)** native pure DuckDB SQL lowering and **`3,439 / 3,439` (`100.00%`, `0` skipped)** live embedded `jdbc:duckdb:` execution parity across all CL2/CL3 decisions, invocable BKMs, and error-result cases (`-Ptck,tck-duckdb` / `DuckDbTckExecutionTest`), plus live `read_json_auto` 10,000-row JSONL replay (`DmnDuckDbGeneratorTest`) and [DuckDB SQL Developer Guide](docs/guides/duckdb-sql-developer-guide.md).
+- **Optional Google OR-Tools CP-SAT Formal Verifier & Optimizer (`OR-01`–`OR-03`, `dmn-verifier-ortools`, [ADR-0030](docs/architecture/adr/adr-0030-ortools-cpsat-formal-verifier.md)):**
+  - Added zero-runtime-bloat `io.finmsg.dmn:dmn-verifier-ortools` (`ServiceLoader` SPIs: `DmnTableHealthVerifierProvider`, `DmnCounterfactualSolverProvider`, `DmnThresholdCalibratorProvider`).
+  - Delivers mathematical decision-table completeness/overlap/dead-rule proofs with runtime-verified counterexamples (`dmn_prove_table_health`, VS Code `✓ Prove Table Health` CodeLens), minimal counterfactual explanations (`dmnc counterfactual --solver cp-sat`, `dmn_counterfactual`), 100%-coverage DRG witness synthesis, dynamic fraud threshold calibration (`dmn_calibrate_thresholds`), and [Table Verification & Counterfactuals Guide](docs/guides/ortools-formal-verification-guide.md).
+- **Spark SQL & Flink SQL Performance Tuning (`SQL-OPT-01`–`SQL-OPT-03`):**
+  - Added shared CTE Common Subexpression Elimination (CSE), 64 KB Janino Whole-Stage CodeGen stage splitting, bounded `DECIMAL(18,s)` / `BIGINT` narrowing, and shared `SqlRangeTreeOptimizer` balanced binary range-tree lowering across Spark SQL, Flink SQL, KQL, and DuckDB SQL.
+- **Deterministic Multi-Target Load Generator & Flagship Banking Showcase (`DEVX-17`, `IDEA-019`):**
+  - Added `DmnLoadGenerator` (`dmnc loadgen --target kafka|spark|flink|kql|jsonl|grpc --distribution boundary|uniform|skewed --seed <S>`) and [Test Data & Load Generation Guide](docs/guides/test-data-generation-guide.md).
+  - Added live side-by-side KQL / Spark SQL / Flink SQL / DuckDB SQL preview (`dmn/previewTarget`, `dmn_preview_target`, VS Code `dmn.previewTargetCode`, MCP Workbench preview tab) and `dmnc init --target kafka|spark|flink|kql|rust|wasm`.
+  - Added turnkey ISO 20022 `pacs.008` Real-Time Payment Sanctions Screening & Compliance Triage showcase (`examples/sanctions-triage/`, verified in CI by `SanctionsTriageShowcaseTest`).
+- **Astro Starlight Information Architecture, Print-to-PDF & Continuous Hygiene (`DOC-UX-02`, `DOC-UX-03`):**
+  - Retired MkDocs; standardized CI on Astro Starlight (`docs-site/`, upgraded to Astro `5.15.9` + Starlight `0.37.6`) with a 7-group task-based navigation, [Choose Your Path](docs/choose-your-path.md), [Standards & External Resources](docs/standards-and-resources.md), standalone reference pages ([CLI Commands](docs/reference/cli-commands.md), [Diagnostics & Result Formats](docs/reference/diagnostics-and-results.md), [Deployment & Security](docs/reference/deployment-and-security.md)), consolidated header **Print / PDF** menu (single page + full `/print-all/` handbook), live `tck-dashboard.html` GitHub Pages publishing, `tools/verify_repo_hygiene.py`, and weekly OMG TCK upstream monitor (`.github/workflows/tck-upstream-watch.yml`).
+
+### Changed
+
+- **All Capabilities Graduated to `Established (1.7.0)` (`GRAD-01`–`GRAD-03`):**
+  - **WebAssembly (`wasm32`):** Frozen `wasm_abi` v1 contract (`dmn_abi_version() == 1`) verified across 11 compiled `.wasm` models in mandatory Node.js CI (`rust-ci.yml`).
+  - **Bounded MCP Server & DMN Workbench:** Expanded to **17** workspace-sandboxed tools (adding `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_counterfactual`, `dmn_import_kql`), locked by `DmnMcpGoldenContractTest` + Playwright Chromium E2E (`workbench.spec.mjs`), and upgraded Workbench UI with **What-If / Counterfactual**, **Import KQL**, and **DuckDB SQL** preview.
+  - **GraalVM Native `dmnc` CLI:** 11-command zero-JDK parity verified across Linux/macOS/Windows (`verify_dmnc_parity.py`) with SHA-256-checksummed 3-OS release archives attached in `publish-release.yml`.
+- **11-Backend TCK Conformance Evidence:** **10** backends pass `3,439 / 3,439` (`100.00%`) live execution (`34,390 / 34,390` outcomes, including **DuckDB SQL** live on embedded `jdbc:duckdb:`); **Microsoft KQL** lowers `3,439 / 3,439` (`100.00%`) with live Docker Kustainer forward and round-trip parity tests. Added `-Ptck,tck-kql` and `-Ptck,tck-duckdb` gates to `publish-release.yml`.
+- Release reactor (`21` modules), `dmn-generator-rust`, `editors/vscode`, `editors/mcp-app`, `docs-site`, and `dmnc` CLI versions bumped to `1.7.0`.
+
 ## [1.6.0] — 2026-12-19
 
 ### Added

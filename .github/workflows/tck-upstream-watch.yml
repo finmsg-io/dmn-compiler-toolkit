@@ -1,0 +1,83 @@
+name: OMG DMN TCK Upstream Watch
+
+on:
+  schedule:
+    # Weekly Monday 07:00 UTC
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-tck-upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository metadata
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Compare pinned TCK submodule against upstream
+        id: check
+        shell: bash
+        run: |
+          SUBMODULE_PATH="dmn-tck-runner/src/test/resources/tck-official"
+          PINNED_SHA="$(git ls-tree HEAD "$SUBMODULE_PATH" | awk '{print $3}')"
+          UPSTREAM_URL="$(git config -f .gitmodules --get "submodule.${SUBMODULE_PATH}.url")"
+          UPSTREAM_SHA="$(git ls-remote "$UPSTREAM_URL" HEAD | awk '{print $1}')"
+
+          echo "pinned=$PINNED_SHA" >> "$GITHUB_OUTPUT"
+          echo "upstream=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
+          echo "url=$UPSTREAM_URL" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$PINNED_SHA" ] || [ -z "$UPSTREAM_SHA" ]; then
+            echo "Failed to resolve pinned ($PINNED_SHA) or upstream ($UPSTREAM_SHA) TCK SHA." >&2
+            exit 1
+          fi
+
+          if [ "$PINNED_SHA" = "$UPSTREAM_SHA" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "OMG DMN TCK submodule is up to date at $PINNED_SHA."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "OMG DMN TCK upstream moved: $PINNED_SHA -> $UPSTREAM_SHA"
+          fi
+
+      - name: Open or update tracking issue when upstream TCK advances
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED: ${{ steps.check.outputs.pinned }}
+          UPSTREAM: ${{ steps.check.outputs.upstream }}
+          UPSTREAM_URL: ${{ steps.check.outputs.url }}
+        shell: bash
+        run: |
+          TITLE="OMG DMN TCK upstream update available (${UPSTREAM:0:12})"
+          REPO_SLUG="${UPSTREAM_URL%.git}"
+          BODY=$(cat <<EOF
+          Upstream OMG DMN TCK (\`$UPSTREAM_URL\`) has advanced beyond the pinned submodule revision.
+
+          - **Pinned SHA:** \`$PINNED\`
+          - **Upstream HEAD:** \`$UPSTREAM\`
+          - **Upstream diff:** ${REPO_SLUG}/compare/${PINNED}...${UPSTREAM}
+
+          ### Update checklist
+          1. Bump the submodule:
+             \`\`\`bash
+             git -C dmn-tck-runner/src/test/resources/tck-official fetch origin
+             git -C dmn-tck-runner/src/test/resources/tck-official checkout $UPSTREAM
+             \`\`\`
+          2. Run full TCK verification across all backends (\`-Ptck -Dtck.backend=all\`, Flink, Kafka, KQL, Rust) and refresh the TCK ratchet baseline + \`docs/tck-conformance.md\`.
+          EOF
+          )
+
+          EXISTING=$(gh issue list --state open --search "OMG DMN TCK upstream update available in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --title "$TITLE" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

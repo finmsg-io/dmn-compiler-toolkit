@@ -5,8 +5,8 @@ target/
 *.class
 dependency-reduced-pom.xml
 
-# Generated MkDocs static site output
-site/
+# Generated TCK HTML dashboard (reproducible via tools/generate_tck_dashboard.py)
+docs/tck-dashboard.html
 
 # Release zip archives
 zips/

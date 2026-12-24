@@ -17,6 +17,7 @@ public final class DmnLspServer {
 	public static final String CMD_EXPORT_DMN_XML = "dmn.exportDmnXml";
 	public static final String CMD_CONVERT_TO_DECISION = "dmn.convertToDecision";
 	public static final String CMD_GET_DRG_GRAPH = "dmn.getDrgGraph";
+	public static final String CMD_PROVE_TABLE_HEALTH = "dmn.proveTableHealth";
 
 	private final InputStream in;
 	private final OutputStream out;
@@ -124,6 +125,8 @@ public final class DmnLspServer {
 			case "dmn/explainOverlaps" -> handleExplainOverlaps(id, params);
 			case "dmn/counterfactual" -> handleCounterfactual(id, params);
 			case "dmn/traceReplay" -> handleTraceReplay(id, params);
+			case "dmn/proveTableHealth" -> handleProveTableHealth(id, params);
+			case "dmn/previewTarget" -> handlePreviewTarget(id, params);
 			case "workspace/executeCommand" -> handleExecuteCommand(id, params);
 			default -> {
 				if (id != null) {
@@ -513,6 +516,15 @@ public final class DmnLspServer {
 						: workspace.explainOverlaps(uri, () -> isCancelled(id)));
 	}
 
+	private void handleProveTableHealth(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		String decision = params != null && params.get("decision") instanceof String s ? s : null;
+		sendResult(id,
+				uri == null
+						? Map.of("ok", false, "error", "Missing document URI")
+						: workspace.proveTableHealth(uri, decision, () -> isCancelled(id)));
+	}
+
 	@SuppressWarnings("unchecked")
 	private void handleSignatureHelp(Object id, Map<String, Object> params) throws IOException {
 		String uri = extractUri(params);
@@ -590,6 +602,18 @@ public final class DmnLspServer {
 		}
 		Map<String, Object> inputs = params.get("inputs") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
 		sendResult(id, workspace.traceReplay(uri, inputs, () -> isCancelled(id)));
+	}
+
+	private void handlePreviewTarget(Object id, Map<String, Object> params) throws IOException {
+		String uri = extractUri(params);
+		if (uri == null) {
+			sendResult(id, Map.of("ok", false, "error", "Missing document URI"));
+			return;
+		}
+		String target = params != null && params.get("target") instanceof String s ? s : "kql";
+		String mode = params != null && params.get("mode") instanceof String s ? s : null;
+		String inputTable = params != null && params.get("inputTable") instanceof String s ? s : null;
+		sendResult(id, workspace.previewTarget(uri, target, mode, inputTable, () -> isCancelled(id)));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -758,7 +782,7 @@ public final class DmnLspServer {
 
 		Map<String, Object> serverInfo = new LinkedHashMap<>();
 		serverInfo.put("name", "dmn-lsp");
-		serverInfo.put("version", "1.6.0");
+		serverInfo.put("version", "1.7.0");
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("capabilities", capabilities);

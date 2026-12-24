@@ -265,5 +265,5 @@ mvn -Ptck -Ptck-flink -pl dmn-tck-runner -Dtest=OfficialTckSuiteTest test
 - **See also:**
   - [Java Developer Guide](developer-guide.md)
   - [Performance & Benchmarks Guide](performance-and-benchmarks.md)
-  - [Spark SQL Architecture](../sparksql-architecture.md)
+  - [Apache Spark SQL Developer Guide](spark-sql-developer-guide.md)
   - [TCK Conformance Record](../tck-conformance.md)

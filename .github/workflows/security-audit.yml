@@ -1,0 +1,58 @@
+name: Security & dependency audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/security-audit.yml"
+      - "pom.xml"
+      - "**/pom.xml"
+      - "editors/vscode/package*.json"
+      - "editors/mcp-app/package*.json"
+      - "docs-site/package*.json"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  npm-audit:
+    name: npm production dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Audit VS Code extension runtime dependencies (blocking high/critical)
+        run: npm --prefix editors/vscode audit --omit=dev --audit-level=high
+
+      - name: Audit MCP Workbench runtime dependencies (blocking high/critical)
+        run: npm --prefix editors/mcp-app audit --omit=dev --audit-level=high
+
+      - name: Audit docs-site build dependencies (advisory — static site generator only)
+        continue-on-error: true
+        run: npm --prefix docs-site audit --omit=dev --audit-level=high
+
+  dependency-review:
+    name: Pull request dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check newly introduced dependency advisories
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

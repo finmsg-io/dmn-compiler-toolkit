@@ -2,7 +2,7 @@
   "name": "dmn-decision-dsl",
   "displayName": "DMN Decision DSL (.decision)",
   "description": "Syntax highlighting, live compiler diagnostics, comment-safe formatting, hover, cross-file go-to-definition, read-only DRG preview, completions, compile/export commands, and Test Explorer for FinMsg .decision DMN models (backed by dmn-lsp).",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "finmsg-io",
   "license": "Apache-2.0",
   "repository": {
@@ -74,6 +74,15 @@
         "title": "DMN: Explain Hit-Policy Overlaps"
       },
       {
+        "command": "dmn.proveTableHealth",
+        "title": "DMN: Prove Table Health (CP-SAT)"
+      },
+      {
+        "command": "dmn.previewTargetCode",
+        "title": "DMN: Preview KQL / Spark SQL / Flink SQL",
+        "icon": "$(code)"
+      },
+      {
         "command": "dmn.searchDecisionSymbols",
         "title": "DMN: Search Decisions, Inputs & Tests"
       },
@@ -96,6 +105,11 @@
         },
         {
           "command": "dmn.showDrgPreview",
+          "when": "resourceLangId == decision",
+          "group": "navigation"
+        },
+        {
+          "command": "dmn.previewTargetCode",
           "when": "resourceLangId == decision",
           "group": "navigation"
         }
@@ -134,9 +148,9 @@
         },
         "dmn.targetProfile": {
           "type": "string",
-          "enum": ["", "java", "rust", "wasm", "sparksql", "flinksql", "dmnir"],
+          "enum": ["", "java", "rust", "wasm", "sparksql", "flinksql", "kql", "dmnir"],
           "default": "",
-          "description": "Optional pinned target profile for non-blocking editor preflight diagnostics (e.g., rust, wasm, sparksql, flinksql)."
+          "description": "Optional pinned target profile for non-blocking editor preflight diagnostics (e.g., rust, wasm, sparksql, flinksql, kql)."
         }
       }
     }

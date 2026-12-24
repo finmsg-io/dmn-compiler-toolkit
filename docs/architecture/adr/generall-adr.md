@@ -66,6 +66,8 @@ ADRs provide historical context, improve maintainability, and help future contri
 | [ADR-0026](adr-0026-structured-portable-dmnir.md) | One authoritative structured portable DMNIR |
 | [ADR-0027](adr-0027-dmnir-v1-compatibility-and-canonical-digest.md) | DMNIR `v1` wire compatibility, evolution policy, and canonical-wire digest |
 | [ADR-0028](adr-0028-release-1-5-capability-and-topology-decision.md) | Release `1.5.0` capability selection and repository topology decision gate |
+| [ADR-0029](adr-0029-microsoft-kql-backend.md) | Microsoft KQL backend (Azure Data Explorer, Microsoft Fabric & Microsoft Sentinel) |
+| [ADR-0030](adr-0030-ortools-cpsat-formal-verifier.md) | Formal decision-table verification & counterfactual solving via Google OR-Tools CP-SAT |
 
 ---
 
@@ -105,7 +107,7 @@ References
 <a id="contents-section-5"></a>
 ## Future ADRs
 
-Unnumbered future topics (such as incremental compilation strategy, runtime caching, bytecode versus source generation, and GraalVM native image sidecar topology) will be allocated sequential IDs starting from `ADR-0029` when formal architectural decisions are made. Do not reuse retired or previously accepted ADR numbers.
+Unnumbered future topics (such as incremental compilation strategy, runtime caching, bytecode versus source generation, and GraalVM native image sidecar topology) will be allocated sequential IDs starting from `ADR-0031` when formal architectural decisions are made. Do not reuse retired or previously accepted ADR numbers.
 
 ---
 

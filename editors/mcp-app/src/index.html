@@ -259,6 +259,8 @@
       <button id="tabCheck" type="button">Diagnostics &amp; Tests</button>
       <button id="tabDiff" type="button">Policy Diff</button>
       <button id="tabConvert" type="button">Convert &amp; Export</button>
+      <button id="tabPreview" type="button">KQL / SQL Preview</button>
+      <button id="tabImportKql" type="button">Import KQL</button>
     </div>
 
     <section id="panelEval" class="card">
@@ -294,6 +296,18 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+      <div id="evalCounterfactualSection" style="display:grid;gap:6px;border-top:1px solid var(--border);padding-top:8px;">
+        <div class="bar">
+          <strong>What-If / Counterfactual (<code>dmn_counterfactual</code>)</strong>
+          <div class="group">
+            <input id="cfDecision" type="text" placeholder="Decision name" style="width:150px;" />
+            <input id="cfDesired" type="text" placeholder='Desired JSON (e.g. "APPROVED")' style="width:185px;" />
+            <input id="cfImmutable" type="text" placeholder="Immutable fields (csv)" style="width:155px;" />
+            <button id="btnRunCounterfactual" type="button">Explain What-If</button>
+          </div>
+        </div>
+        <pre id="cfOut" hidden></pre>
       </div>
     </section>
 
@@ -365,6 +379,47 @@
         </div>
       </div>
       <pre id="convertOut">Select an action above to convert to .decision, compile DMNIR v1, or export DMN XML.</pre>
+    </section>
+
+    <section id="panelPreview" class="card" hidden>
+      <div class="bar">
+        <div class="group">
+          <strong>Live Target Preview (<code>dmn_preview_target</code>)</strong>
+          <span id="previewPreflightPill" class="pill">Ready</span>
+        </div>
+        <div class="group">
+          <select id="previewTarget" title="Target backend">
+            <option value="kql">Microsoft KQL (ADX / Fabric / Sentinel)</option>
+            <option value="sparksql">Apache Spark SQL (Pure CTE)</option>
+            <option value="flinksql">Apache Flink SQL (Pure CTE)</option>
+            <option value="duckdb">DuckDB SQL (Pure CTE)</option>
+          </select>
+          <select id="previewMode" title="Output mode">
+            <option value="tabular">Default / Tabular</option>
+            <option value="function">KQL Stored Function</option>
+            <option value="compact">Flink Compact DECIMAL(18,s)</option>
+            <option value="ddl">Flink Schema DDL</option>
+          </select>
+          <button id="btnRunPreview" class="primary" type="button">Preview Code</button>
+          <button id="btnCopyPreview" type="button">Copy</button>
+        </div>
+      </div>
+      <div id="previewMeta" class="muted">Select a target backend and click Preview Code to inspect generated KQL / Spark SQL / Flink SQL / DuckDB SQL.</div>
+      <pre id="previewOut" style="max-height:420px;">No target preview generated yet.</pre>
+    </section>
+
+    <section id="panelImportKql" class="card" hidden>
+      <div class="bar">
+        <strong>KQL-to-DMN Reverse Compiler (<code>dmn_import_kql</code>)</strong>
+        <div class="group">
+          <input id="importKqlModelName" type="text" placeholder="Model name (e.g. SentinelTriage)" style="width:190px;" />
+          <button id="btnRunImportKql" class="primary" type="button">Lift KQL to .decision</button>
+          <button id="btnCopyImportKql" type="button">Copy DSL</button>
+        </div>
+      </div>
+      <textarea id="importKqlInput" style="min-height:110px;" placeholder='datatable(Amount: decimal, Country: string)&#10;| extend RiskTier = case(Amount > 50000 and Country in ("KP","IR"), "CRITICAL", "LOW")'></textarea>
+      <div id="importKqlMeta" class="muted">Paste a Sentinel / ADX KQL query to lift stateless decision rules into .decision DSL and isolate stateful summarize/join operators.</div>
+      <pre id="importKqlOut" style="max-height:360px;">No KQL imported yet.</pre>
     </section>
   </div>
   <!--__APP_BUNDLE__-->

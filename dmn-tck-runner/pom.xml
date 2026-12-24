@@ -6,7 +6,7 @@
   <parent>
     <groupId>io.finmsg.dmn</groupId>
     <artifactId>dmn-compiler-toolkit</artifactId>
-    <version>1.6.0</version>
+    <version>1.7.0</version>
   </parent>
   <artifactId>dmn-tck-runner</artifactId>
   <name>DMN TCK Runner</name>
@@ -67,6 +67,29 @@
       <groupId>io.finmsg.dmn</groupId>
       <artifactId>dmn-generator-flinksql</artifactId>
       <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-generator-kql</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.finmsg.dmn</groupId>
+      <artifactId>dmn-generator-duckdb</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <version>${duckdb.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -211,6 +234,24 @@
         <tck.modelVariant>optimized</tck.modelVariant>
         <tck.requireFull>true</tck.requireFull>
         <tck.backend>kafka</tck.backend>
+      </properties>
+    </profile>
+    <profile>
+      <id>tck-kql</id>
+      <properties>
+        <tck.skip>false</tck.skip>
+        <tck.modelVariant>optimized</tck.modelVariant>
+        <tck.requireFull>true</tck.requireFull>
+        <tck.backend>kql</tck.backend>
+      </properties>
+    </profile>
+    <profile>
+      <id>tck-duckdb</id>
+      <properties>
+        <tck.skip>false</tck.skip>
+        <tck.modelVariant>optimized</tck.modelVariant>
+        <tck.requireFull>true</tck.requireFull>
+        <tck.backend>duckdb</tck.backend>
       </properties>
     </profile>
     <profile>

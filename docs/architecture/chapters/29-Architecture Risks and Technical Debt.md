@@ -21,7 +21,7 @@ The project monitors eight core architectural risks:
 
 | Risk ID | Architectural Risk Description | Severity | Concrete Mitigation & Guardrail |
 | --- | --- | --- | --- |
-| **RSK-001** | **Interpreter vs Generator Semantic Divergence**: Discrepancies in FEEL evaluation semantics across execution backends. | High | 8-backend `3,439 / 3,439` official OMG DMN TCK ratchet (`tools/verify_tck_ratchet.py`) and release Flink TCK gate. |
+| **RSK-001** | **Interpreter vs Generator Semantic Divergence**: Discrepancies in FEEL evaluation semantics across execution backends. | High | 9-backend `3,439 / 3,439` official OMG DMN TCK ratchet (`tools/verify_tck_ratchet.py`, `-Ptck,tck-kafka`, and release Flink TCK gate). |
 | **RSK-002** | **Complex Import Graph Resolution Cycles**: Multi-file DMN models containing cyclic or unresolvable namespace references. | Medium | Bounded transitive loader (`DmnModelLoader`) and cycle detection in `dmn-compiler` and `dmn-semantic-analysis`. |
 | **RSK-003** | **Unbounded Hostile XML / FEEL Payloads**: Memory exhaustion via nested entity expansion or recursive expressions. | High | VTD-XML entity expansion disabled; recursion depth limits in ANTLR FEEL parser. |
 | **RSK-004** | **Premature Runtime IR Serialization Lock-in**: Exposing volatile internal IR over network or disk boundaries. | Medium | **ADR-0025**: Runtime IR remains strictly process-local and non-serializable until schema stabilizes. |
@@ -47,7 +47,7 @@ flowchart TD
     end
 
     subgraph Mitigation["3. Active Mitigation Implementation"]
-        TODO["Assign to Module TODOs (docs/todos/)"]
+        TODO["Assign to Active Release Work Package"]
         DEV["Implement Defensive Code & Controls"]
     end
 
@@ -69,7 +69,7 @@ flowchart TD
 
 Technical debt items are not left to accumulate in unstructured backlogs. Instead, they are systematically resolved through canonical project planning channels:
 
-- **Module-Specific TODOs**: Local refactorings, lowering pass cleanups, and test additions are tracked in [`docs/todos/index.md`](../../todos/index.md).
+- **Release Work Packages**: Local refactorings, lowering pass cleanups, and test additions are tracked in the active release work package under `prompts/details/` and the [Roadmap](../../roadmap.md).
 - **Milestone Roadmap**: High-impact architectural improvements and generator optimizations are sequenced in the [Roadmap](../../roadmap.md).
 - **Continuous Evidence**: A technical debt item is marked closed only when accompanied by passing unit tests, JMH benchmark data, or an accepted ADR.
 

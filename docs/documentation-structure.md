@@ -29,7 +29,7 @@ flowchart TB
     subgraph Entry["Top-Level Entry & Reference"]
         E1["index.md — Overview & asset entry"]
         E2["getting-started.md — First build & usage"]
-        E3["tck-conformance.md — 8-backend TCK record"]
+        E3["tck-conformance.md — 11-backend TCK record"]
         E4["modules.md — Reactor & crate catalog"]
         E5["roadmap.md — Release history"]
         E6["glossary.md — Normative terminology"]
@@ -39,7 +39,7 @@ flowchart TB
         G1["modeler-guide.md & dsl.md"]
         G2["developer-guide.md & graalvm-native-guide.md"]
         G3["rust-generator-guide.md & webassembly-guide.md"]
-        G4["flink-sql-developer-guide.md & sparksql-architecture.md"]
+        G4["spark-sql-developer-guide.md & flink-sql-developer-guide.md"]
         G5["architect-guide.md & performance-and-benchmarks.md"]
         G6["lsp-and-vscode-guide.md & mcp-server-tutorial.md"]
     end
@@ -54,7 +54,6 @@ flowchart TB
     subgraph Internal["Contributor & Governance"]
         I1["dev/ — Delivery method & style"]
         I2["documentation-structure.md — Ownership rules"]
-        I3["todos/ — Module TODO catalogs (repo-only)"]
     end
 ```
 
@@ -71,7 +70,7 @@ sort correctly and existing references remain stable.
 | What is implemented now? | Code, tests, then `index.md`/`modules.md` summaries |
 | What is the delivery sequence? | `development-plan.md` |
 | Which broad capabilities remain? | `roadmap.md` |
-| What remains inside one module? | `todos/<module>.md` |
+| What remains inside one release? | `prompts/details/release-<ver>-work-package.md` |
 | Why was an architectural choice made? | `architecture/adr/adr-NNNN-title.md` |
 | What does a project term mean? | `glossary.md` |
 

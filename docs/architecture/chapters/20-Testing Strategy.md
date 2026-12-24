@@ -72,8 +72,8 @@ The primary correctness oracle for the entire toolkit is the pinned official OMG
 flowchart TD
     Root["Official OMG DMN TCK Suite (3,439 cases)"] --> CL2["Compliance Level 2 official test models (CL2)"]
     Root --> CL3["Compliance Level 3 official test models (CL3)"]
-    Root --> Parity["100.00% 8-backend value parity<br/>(Interpreter, Direct/Portable Java, Rust, Spark SQL, Flink SQL, Generic & Typed gRPC)"]
+    Root --> Parity["100.00% 9-backend value parity<br/>(Interpreter, Direct/Portable Java, Rust, Spark SQL, Flink SQL, Kafka Streams, Generic & Typed gRPC)"]
 ```
 
-- **8-backend TCK pass rate:** **3,439 / 3,439 (100.00%)** on each of all 8 backends (`27,512 / 27,512` passing outcomes, `0` failures, `0` errors, `0` skipped, `0` SQL fallbacks), locked by `tools/verify_tck_ratchet.py` and the release Flink TCK gate.
+- **9-backend TCK pass rate:** **3,439 / 3,439 (100.00%)** on each of all 9 backends (`30,951 / 30,951` passing outcomes, `0` failures, `0` errors, `0` skipped, `0` SQL fallbacks), locked by `tools/verify_tck_ratchet.py`, `-Ptck,tck-kafka`, and the release Flink TCK gate.
 - **Additional verification layers:** `10,317 / 10,317` DMNIR → DMN `1.3`/`1.5`/`1.6` XML round-trip executions, mandatory Node.js `wasm_abi` CI & Playwright browser E2E, `FeelContinuousFuzzTest`, 16-thread concurrency & `ExternalJavaPolicy` isolation tests, calibrated JaCoCo coverage floors, live MCP stdio harness, and CI-tested adoption/Flink streaming examples. See the [TCK conformance record](../../tck-conformance.md).

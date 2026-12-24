@@ -25,12 +25,29 @@ public final class DmnCounterfactualSearcher {
 		COUNTERFACTUAL_FOUND, ALREADY_SATISFIED, NOT_FOUND_WITHIN_BUDGET, UNSUPPORTED_TARGET
 	}
 
+	/**
+	 * Explicit optimality / solver-termination classification surfaced across Java,
+	 * CLI JSON, and MCP tool envelopes (never conflating heuristic or time-bounded
+	 * feasible results with solver-proven optimality).
+	 */
+	public enum SolverStatus {
+		OPTIMAL, FEASIBLE, INFEASIBLE, TIMEOUT, HEURISTIC, UNSUPPORTED
+	}
+
 	public record FieldChange(String field, Object fromValue, Object toValue) {
 	}
 
-	public record CounterfactualResult(Status status, String targetDecision, Object baselineOutput,
-			Object desiredOutput, List<FieldChange> changedFields, Map<String, Object> counterfactualInputs,
-			int evaluatedCandidates, String explanation) {
+	public record CounterfactualResult(Status status, SolverStatus solverStatus, String targetDecision,
+			Object baselineOutput, Object desiredOutput, List<FieldChange> changedFields,
+			Map<String, Object> counterfactualInputs, int evaluatedCandidates, String explanation) {
+
+		public CounterfactualResult(Status status, String targetDecision, Object baselineOutput, Object desiredOutput,
+				List<FieldChange> changedFields, Map<String, Object> counterfactualInputs, int evaluatedCandidates,
+				String explanation) {
+			this(status, status == Status.UNSUPPORTED_TARGET ? SolverStatus.UNSUPPORTED : SolverStatus.HEURISTIC,
+					targetDecision, baselineOutput, desiredOutput, changedFields, counterfactualInputs,
+					evaluatedCandidates, explanation);
+		}
 	}
 
 	private DmnCounterfactualSearcher() {
@@ -39,6 +56,13 @@ public final class DmnCounterfactualSearcher {
 	public static CounterfactualResult search(DmnSource source, DmnModelResolver resolver,
 			Map<String, Object> baseInputs, String targetDecision, Object desiredOutput, Set<String> immutableFields,
 			int maxEvaluations) {
+		return search(source, resolver, baseInputs, targetDecision, desiredOutput, immutableFields, maxEvaluations,
+				"heuristic");
+	}
+
+	public static CounterfactualResult search(DmnSource source, DmnModelResolver resolver,
+			Map<String, Object> baseInputs, String targetDecision, Object desiredOutput, Set<String> immutableFields,
+			int maxEvaluations, String solverId) {
 		Objects.requireNonNull(source, "source");
 		Objects.requireNonNull(resolver, "resolver");
 		int budget = maxEvaluations <= 0 ? DEFAULT_BUDGET : Math.min(maxEvaluations, 1000);
@@ -54,6 +78,18 @@ public final class DmnCounterfactualSearcher {
 		if (targetDecision == null || !model.decisionSlots().containsKey(targetDecision)) {
 			return new CounterfactualResult(Status.UNSUPPORTED_TARGET, targetDecision, null, desiredOutput, List.of(),
 					null, 0, "Unknown decision '" + targetDecision + "'. Available: " + model.decisionSlots().keySet());
+		}
+
+		if (solverId != null && !solverId.isBlank() && !"heuristic".equalsIgnoreCase(solverId.trim())) {
+			String wanted = solverId.trim();
+			for (DmnCounterfactualSolverProvider provider : ServiceLoader.load(DmnCounterfactualSolverProvider.class)) {
+				if (wanted.equalsIgnoreCase(provider.solverId())) {
+					return provider.solve(model, baseline, targetDecision, desiredOutput, immutable, budget);
+				}
+			}
+			return new CounterfactualResult(Status.UNSUPPORTED_TARGET, targetDecision, null, desiredOutput, List.of(),
+					null, 0, "Unknown or unavailable counterfactual solver '" + wanted
+							+ "'. Add optional module io.finmsg.dmn:dmn-verifier-ortools to the classpath for --solver cp-sat.");
 		}
 
 		Object baseOut = model.evaluateDecision(targetDecision, baseline);

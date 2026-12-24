@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.finmsg.dmn</groupId>
+        <artifactId>dmn-compiler-toolkit</artifactId>
+        <version>1.7.0</version>
+    </parent>
+    <artifactId>dmn-verifier-ortools</artifactId>
+    <name>DMN Verifier OR-Tools</name>
+    <description>Optional formal DMN decision-table verifier (completeness, overlap, and dead-rule proofs with counterexample witnesses) powered by Google OR-Tools CP-SAT</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.finmsg.dmn</groupId>
+            <artifactId>dmn-runtime-ir</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.finmsg.dmn</groupId>
+            <artifactId>dmn-compiler</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.ortools</groupId>
+            <artifactId>ortools-java</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.finmsg.dmn</groupId>
+            <artifactId>dmn-runtime</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

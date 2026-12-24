@@ -1,6 +1,7 @@
 package io.finmsg.dmn.generator.flinksql;
 
 import io.finmsg.dmn.ir.*;
+import io.finmsg.dmn.ir.sql.SqlCteOptimizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -387,22 +388,50 @@ public final class DmnFlinkSqlGenerator {
 				sb.append("  )");
 				prevCte = unnestCte;
 			}
-			String nextCte = "cte_" + step++;
-			sb.append(",\n  ").append(nextCte).append(" AS (\n");
-			sb.append("    SELECT\n");
-			sb.append("      ").append(prevCte).append(".*");
-			for (RuntimeDecision d : layer) {
-				String alias = FlinkSqlTypeMapper.quoteIdentifier(slotNames.get(d.resultSlot()));
-				sb.append(",\n      ").append(decisionSql.get(d.id())).append(" AS ").append(alias);
-				emittedIds.add(d.id());
+			// SQL-OPT-01: Partition large topological layers into bounded Janino
+			// Whole-Stage CodeGen stages (~12 KB SQL budget) and hoist repeated
+			// subexpressions into compact pre-stage CSE CTEs.
+			List<List<RuntimeDecision>> boundedStages = SqlCteOptimizer.partitionByCodegenBudget(layer,
+					d -> decisionSql.getOrDefault(d.id(), "").length(),
+					SqlCteOptimizer.DEFAULT_JANINO_STAGE_CHAR_BUDGET);
+			for (int sIdx = 0; sIdx < boundedStages.size(); sIdx++) {
+				List<RuntimeDecision> stageDecisions = boundedStages.get(sIdx);
+				Map<String, String> stageExprs = new LinkedHashMap<>();
+				for (RuntimeDecision d : stageDecisions) {
+					stageExprs.put(slotNames.get(d.resultSlot()), decisionSql.get(d.id()));
+				}
+				SqlCteOptimizer.CseResult cse = SqlCteOptimizer.extractCommonSubexpressions(stageExprs, step);
+				if (cse.hasHoisted()) {
+					String cseCte = "cte_" + step++;
+					sb.append(",\n  ").append(cseCte).append(" AS (\n");
+					sb.append("    SELECT\n");
+					sb.append("      ").append(prevCte).append(".*");
+					for (var hoisted : cse.hoistedColumns().entrySet()) {
+						sb.append(",\n      ").append(hoisted.getValue()).append(" AS ")
+								.append(FlinkSqlTypeMapper.quoteIdentifier(hoisted.getKey()));
+					}
+					sb.append("\n    FROM ").append(prevCte).append("\n  )");
+					prevCte = cseCte;
+				}
+				String nextCte = "cte_" + step++;
+				sb.append(",\n  ").append(nextCte).append(" AS (\n");
+				sb.append("    SELECT\n");
+				sb.append("      ").append(prevCte).append(".*");
+				for (RuntimeDecision d : stageDecisions) {
+					String rawName = slotNames.get(d.resultSlot());
+					String alias = FlinkSqlTypeMapper.quoteIdentifier(rawName);
+					sb.append(",\n      ").append(cse.rewrittenExpressions().get(rawName)).append(" AS ").append(alias);
+					emittedIds.add(d.id());
+				}
+				sb.append("\n    FROM ").append(prevCte);
+				boolean hasMoreStages = (sIdx + 1 < boundedStages.size()) || (remaining.size() > layer.size());
+				if (hasMoreStages && step >= 3) {
+					sb.append(" CROSS JOIN UNNEST(ARRAY[1]) AS `_f_").append(step).append("`(`_v_").append(step)
+							.append("`)");
+				}
+				sb.append("\n  )");
+				prevCte = nextCte;
 			}
-			sb.append("\n    FROM ").append(prevCte);
-			if (remaining.size() > layer.size() && step >= 3) {
-				sb.append(" CROSS JOIN UNNEST(ARRAY[1]) AS `_f_").append(step).append("`(`_v_").append(step)
-						.append("`)");
-			}
-			sb.append("\n  )");
-			prevCte = nextCte;
 			remaining.removeAll(layer);
 		}
 

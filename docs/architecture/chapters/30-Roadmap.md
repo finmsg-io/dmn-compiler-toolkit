@@ -14,7 +14,7 @@ This chapter intentionally does not duplicate the project's changing delivery ch
 Use the following canonical planning documents:
 
 - the [roadmap](../../roadmap.md) for the concise implemented/remaining capability checklist;
-- the [module TODOs](../../todos/index.md) for current module-local work;
+- the active release work package under `prompts/details/` for current module-local work;
 
 Architecture chapters define boundaries and intent. Accepted [architecture decisions](../adr/generall-adr.md) explain why durable choices were made. When implementation status changes, update the canonical planning document instead of adding another roadmap copy here.
 

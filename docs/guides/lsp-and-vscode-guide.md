@@ -9,9 +9,10 @@ This guide covers both **users** authoring `.decision` models in VS Code and **d
 The VS Code extension (`editors/vscode`) is intentionally a thin client. It **never** duplicates FEEL parsing, DSL parsing, type checking, formatting, or test execution in TypeScript. Every language feature is served over stdio JSON-RPC 2.0 (LSP 3.17) by the pure-Java `dmn-lsp` server backed directly by `dmn-compiler`, `dmn-frontend-dsl`, `DmnDslFormatter`, and `DmnDslTestRunner`.
 
 ```mermaid
+%%{init: {'theme':'neutral'}}%%
 flowchart LR
     VSCode["VS Code Extension (editors/vscode) — TextMate + Thin LSP Client + TestController"]
-    LSP["dmn-lsp Server (dmn-lsp-1.5.2-server.jar) — LSP 3.17 stdio JSON-RPC 2.0"]
+    LSP["dmn-lsp Server (dmn-lsp-1.7.0-server.jar) — LSP 3.17 stdio JSON-RPC 2.0"]
     Compiler["dmn-compiler + dmn-frontend-dsl — OverlayDmnModelResolver + DmnDslFormatter + DmnDslTestRunner"]
     VSCode <-->|Content-Length JSON-RPC| LSP
     LSP --> Compiler
@@ -57,6 +58,7 @@ Alternatively, run the one-command installer script (`./scripts/install-vscode-p
 | `dmn.serverJar` | `""` (auto-discovered) | Explicit path to `dmn-lsp-*-server.jar`; if blank, checks bundled JAR and workspace `dmn-lsp/target/` |
 | `dmn.serverBinary` | `""` | Optional path to a GraalVM native `dmn-lsp` executable (takes precedence over `dmn.serverJar`, no JDK required) |
 | `dmn.jvmArgs` | `["-Xmx256m"]` | Bounded JVM arguments passed when launching `dmn-lsp` |
+| `dmn.targetProfile` | `""` | Optional target profile (`java`, `rust`, `wasm`, `sparksql`, `flinksql`, `kql`, `dmnir`) for non-blocking editor preflight diagnostics |
 
 ### Supported Editor Features
 
@@ -83,6 +85,8 @@ Alternatively, run the one-command installer script (`./scripts/install-vscode-p
    - **Compile DMNIR v1 (`DMN: Compile DMNIR v1` / `dmn.compileDmnIr`):** Compiles the active `.decision` model (including unsaved overlays) to a canonical `.dmnir` v1.0 artifact and reports byte size and SHA-256 digest.
    - **Export DMN XML (`DMN: Export DMN 1.6 XML` / `dmn.exportDmnXml`):** Exports standards-conforming DMN 1.6 / 1.5 / 1.3 XML via `DmnIrScalarDmnExporter`.
    - **Convert DMN / DMNIR to `.decision` (`DMN: Convert DMN / DMNIR to .decision` / `dmn.convertToDecision`):** Converts `.dmn` XML or portable `.dmnir` v1.0 artifacts (single-file or multi-model bundles) into canonical `.decision` DSL file(s) via `DmnDslEmitter` and opens the resulting `.decision` file. Available via the Command Palette and the Explorer right-click menu on `.dmn` and `.dmnir` files.
+   - **Live KQL / Spark SQL / Flink SQL Preview (`DMN: Preview KQL / Spark SQL / Flink SQL` / `dmn.previewTargetCode`):** Opens a side-by-side live preview pane backed by `dmn/previewTarget` that switches between Microsoft KQL, Apache Spark SQL, and Apache Flink SQL with target preflight status and auto-refreshes on save.
+   - **Formal Table Health Proof (`✓ Prove Table Health` CodeLens / `dmn.proveTableHealth`):** When optional `dmn-verifier-ortools` is on the classpath, runs exact Google OR-Tools CP-SAT completeness, overlap, and dead-rule proofs with 1-click **"Insert Witness Tests"**.
 
 ---
 
@@ -109,7 +113,7 @@ mvn -pl dmn-lsp -am -Dtest=DmnLspServerTest -DfailIfNoTests=false test
 
 ### Explicitly Deferred Scope
 
-Graphical two-way DMN editing, persisted diagram layout, step debugging, and automated rule-overlap proofs remain intentionally out of scope.
+Graphical two-way DMN editing and persisted diagram layout remain intentionally out of scope so `.decision` text stays the clean, diffable single source of truth. Formal completeness/overlap/dead-rule proofs are now provided via the optional `dmn-verifier-ortools` module (see [Formal Verification & Counterfactual Solving Guide](ortools-formal-verification-guide.md)).
 
 ---
 
@@ -125,7 +129,7 @@ The exact same `dmn-lsp-*-server.jar` also runs as a zero-dependency **Model Con
       "args": [
         "-Xmx256m",
         "-jar",
-        "/path/to/dmn-lsp-1.5.2-server.jar",
+        "/path/to/dmn-lsp-1.7.0-server.jar",
         "--mcp",
         "--workspace",
         "/path/to/your/decision-repo"

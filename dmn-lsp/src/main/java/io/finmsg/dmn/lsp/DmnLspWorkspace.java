@@ -9,6 +9,7 @@ import io.finmsg.dmn.compiler.fixture.DmnBoundaryStepper;
 import io.finmsg.dmn.compiler.fixture.DmnCounterfactualSearcher;
 import io.finmsg.dmn.compiler.fixture.DmnInputSchema;
 import io.finmsg.dmn.compiler.fixture.DmnPayloadSanitizer;
+import io.finmsg.dmn.compiler.fixture.DmnTableHealthVerifierProvider;
 import io.finmsg.dmn.compiler.fixture.DmnTargetPreflight;
 import io.finmsg.dmn.compiler.fixture.DmnTargetedSynthesizer;
 import io.finmsg.dmn.compiler.fixture.DmnTraceReplay;
@@ -733,6 +734,18 @@ public final class DmnLspWorkspace {
 		}
 		SourceLineIndex index = new SourceLineIndex(doc.text());
 		List<Map<String, Object>> lenses = new ArrayList<>();
+		for (var dec : model.decisions()) {
+			if (dec.table().isPresent()) {
+				Map<String, Object> cmd = new LinkedHashMap<>();
+				cmd.put("title", "✓ Prove Table Health");
+				cmd.put("command", DmnLspServer.CMD_PROVE_TABLE_HEALTH);
+				cmd.put("arguments", List.of(uri, dec.name()));
+				Map<String, Object> lens = new LinkedHashMap<>();
+				lens.put("range", toRangeMap(index.toLspRange(dec.span())));
+				lens.put("command", cmd);
+				lenses.add(lens);
+			}
+		}
 		for (var test : model.tests()) {
 			Map<String, Object> cmd = new LinkedHashMap<>();
 			cmd.put("title", "▶ Run Test");
@@ -1331,6 +1344,25 @@ public final class DmnLspWorkspace {
 		return out;
 	}
 
+	public Map<String, Object> proveTableHealth(String uri, String decisionName, BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null || cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult comp = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (!comp.isSuccess()) {
+			return Map.of("ok", false, "error", "Model failed to compile: " + comp.diagnostics());
+		}
+		DmnCompiledModel compiled = comp.compiledModel().orElseThrow();
+		for (DmnTableHealthVerifierProvider provider : java.util.ServiceLoader
+				.load(DmnTableHealthVerifierProvider.class)) {
+			return provider.proveTableHealth(compiled, decisionName);
+		}
+		return Map.of("ok", false, "available", false, "error",
+				"No formal table-health verifier provider on classpath. Add io.finmsg.dmn:dmn-verifier-ortools to enable CP-SAT proofs.");
+	}
+
 	/**
 	 * LSP {@code textDocument/signatureHelp} ({@code R16-21}): resolves local or
 	 * imported BKM call signature at cursor position.
@@ -1641,6 +1673,23 @@ public final class DmnLspWorkspace {
 		out.put("frames", frames);
 		out.put("finalOutputs", DmnValueCodec.toExactJsonObject(session.finalOutputs()));
 		return out;
+	}
+
+	public Map<String, Object> previewTarget(String uri, String target, String mode, String inputTable,
+			BooleanSupplier cancelled) {
+		DocumentState doc = documents.get(uri);
+		if (doc == null) {
+			return Map.of("ok", false, "error", "Document is not open in dmn-lsp: " + uri);
+		}
+		DmnSource src = new DmnSource(DmnSourceId.of(uri), doc.text().getBytes(StandardCharsets.UTF_8));
+		DmnCompilationResult compiled = compiler.compile(src, resolverFor(uri), DmnCompilerOptions.optimized());
+		if (cancelled.getAsBoolean()) {
+			return Map.of("ok", false, "error", "Cancelled");
+		}
+		if (!compiled.isSuccess()) {
+			return Map.of("ok", false, "error", compiled.diagnostics().getFirst().message());
+		}
+		return DmnTargetPreviewHelper.preview(compiled.compiledModel().orElseThrow(), target, mode, inputTable);
 	}
 
 	private DmnModelResolver resolverFor(String uri) {

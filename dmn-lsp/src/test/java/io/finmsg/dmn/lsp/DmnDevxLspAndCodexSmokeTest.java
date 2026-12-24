@@ -152,9 +152,9 @@ class DmnDevxLspAndCodexSmokeTest {
 		Map<String, Object> initRes = (Map<String, Object>) JsonCodec.parseObject(lines[0]).get("result");
 		assertEquals("2025-03-26", initRes.get("protocolVersion"));
 
-		// 2. tools/list discovers all 12 tools
+		// 2. tools/list discovers all 17 tools
 		List<?> tools = (List<?>) ((Map<String, Object>) JsonCodec.parseObject(lines[1]).get("result")).get("tools");
-		assertEquals(12, tools.size());
+		assertEquals(17, tools.size());
 
 		// 3. dmn_check passes
 		Map<String, Object> checkRes = (Map<String, Object>) ((Map<String, Object>) JsonCodec.parseObject(lines[2])
@@ -292,5 +292,12 @@ class DmnDevxLspAndCodexSmokeTest {
 		assertEquals(Boolean.TRUE, replay.get("ok"));
 		assertEquals("TRACE_REPLAY", replay.get("mode"));
 		assertEquals(1, ((Number) replay.get("totalSteps")).intValue());
+
+		// DEVX-17: dmn/previewTarget returns preflight compatibility + live code (or
+		// clear classpath hint when generator JAR is not attached)
+		Map<String, Object> preview = ws.previewTarget(uri, "kql", "tabular", "InputEvents", () -> false);
+		assertEquals("kql", preview.get("target"));
+		assertNotNull(preview.get("preflight"));
+		assertEquals(Boolean.TRUE, ((Map<String, Object>) preview.get("preflight")).get("compatible"));
 	}
 }

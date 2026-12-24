@@ -86,6 +86,10 @@ jobs:
           java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" export "$EX" --out "$TMP_OUT/xml" --dmn-version 1.6 --format json
           XML_EX=$(ls "$TMP_OUT/xml"/*.dmn | head -n 1)
           java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" check "$XML_EX" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" init "$TMP_OUT/scaffold" --name TraceApp --target kql --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" lint "$TMP_OUT/scaffold/model/policy-v1.decision" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" diff "$TMP_OUT/scaffold/model/policy-v1.decision" "$TMP_OUT/scaffold/model/policy-v2.decision" --dataset "$TMP_OUT/scaffold/fixtures/cases.fixture.json" --format json > /dev/null
+          java -agentlib:native-image-agent=config-merge-dir="$AGENT_DIR" -jar "$CLI_JAR" counterfactual "$TMP_OUT/scaffold/model/policy-v1.decision" --decision ApprovalAction --target '"AUTO_APPROVE"' --input '{"Amount":15000,"CustomerTier":"STANDARD"}' --immutable CustomerTier --format json > /dev/null
 
       - name: Compile standalone native dmnc executable
         shell: bash

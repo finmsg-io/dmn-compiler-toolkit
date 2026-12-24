@@ -14,24 +14,35 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'DMN Compiler Toolkit',
-      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams & gRPC.',
+      description: 'High-performance compiler infrastructure for DMN 1.3/1.5/1.6 — Java, Rust, WebAssembly, Spark SQL, Flink SQL, Microsoft KQL, DuckDB SQL, Kafka Streams & gRPC.',
       logo: {
         src: './src/assets/finmsg-logo.svg',
         replacesTitle: false,
       },
-      social: {
-        github: 'https://github.com/finmsg-io/dmn-compiler-toolkit',
-      },
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/finmsg-io/dmn-compiler-toolkit' },
+      ],
       editLink: {
         baseUrl: 'https://github.com/finmsg-io/dmn-compiler-toolkit/edit/main/docs/',
       },
       customCss: ['./src/styles/custom.css'],
+      components: {
+        SocialIcons: './src/components/HeaderPrintActions.astro',
+      },
       expressiveCode: {
         shiki: {
           langs: [decisionGrammar],
         },
       },
       head: [
+        {
+          tag: 'meta',
+          attrs: { property: 'og:image', content: 'https://finmsg-io.github.io/dmn-compiler-toolkit/finmsg-logo.png' },
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'twitter:card', content: 'summary_large_image' },
+        },
         {
           tag: 'script',
           attrs: { type: 'module' },
@@ -144,8 +155,8 @@ export default defineConfig({
               return overlay;
             }
 
-            async function renderAllMermaid(mermaid, containers) {
-              const isDark = document.documentElement.dataset.theme === 'dark';
+            async function renderAllMermaid(mermaid, containers, forceLight = false) {
+              const isDark = !forceLight && document.documentElement.dataset.theme === 'dark';
               mermaid.initialize({
                 startOnLoad: false,
                 theme: isDark ? 'dark' : 'neutral',
@@ -188,10 +199,25 @@ export default defineConfig({
               }
               if (!wrappers.length) return;
               await renderAllMermaid(mermaid, wrappers);
+              window.__dmnMermaidState = { mermaid, wrappers };
               new MutationObserver(() => {
                 renderAllMermaid(mermaid, wrappers);
               }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             }
+
+            window.dmnPrintPage = async function () {
+              const state = window.__dmnMermaidState;
+              const wasDark = document.documentElement.dataset.theme === 'dark';
+              if (state && wasDark && state.wrappers.length) {
+                await renderAllMermaid(state.mermaid, state.wrappers, true);
+                const restore = () => {
+                  renderAllMermaid(state.mermaid, state.wrappers, false);
+                  window.removeEventListener('afterprint', restore);
+                };
+                window.addEventListener('afterprint', restore);
+              }
+              window.print();
+            };
 
             if (document.readyState === 'loading') {
               document.addEventListener('DOMContentLoaded', initMermaid);
@@ -203,88 +229,114 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: 'Start Here',
+          label: 'Start here',
           items: [
             { label: 'Overview', slug: 'index' },
-            { label: 'Getting Started', slug: 'getting-started' },
-            { label: 'Performance & Benchmarks', slug: 'guides/performance-and-benchmarks' },
-            { label: 'Live WASM Playground', slug: 'playground' },
-            { label: 'TCK Conformance', slug: 'tck-conformance' },
-            { label: 'Compatibility Matrix', slug: 'architecture/backend-parity-matrix' },
-            { label: 'Capability Maturity', slug: 'capabilities' },
+            { label: 'Choose your path', slug: 'choose-your-path' },
+            { label: 'Quickstart', slug: 'getting-started' },
+            { label: 'Try the playground', slug: 'playground' },
           ],
         },
         {
-          label: 'Business & Engineering Leadership',
+          label: 'Evaluate the toolkit',
           items: [
-            { label: 'Business & IT Sponsors', slug: 'guides/business-value-and-sponsors' },
-            { label: 'Engineering Managers', slug: 'guides/engineering-manager-guide' },
+            { label: 'Assets & evidence', slug: 'architecture/toolkit-assets-and-differentiators' },
+            { label: 'Supported targets & compatibility', slug: 'architecture/backend-parity-matrix' },
+            { label: 'Capability maturity', slug: 'capabilities' },
+            { label: 'DMN conformance', slug: 'tck-conformance' },
+            { label: 'Performance & methodology', slug: 'guides/performance-and-benchmarks' },
+            { label: 'Business & IT sponsors', slug: 'guides/business-value-and-sponsors' },
+            { label: 'Engineering managers', slug: 'guides/engineering-manager-guide' },
           ],
         },
         {
-          label: 'User Guides',
+          label: 'Author & validate decisions',
           items: [
-            { label: 'User Manual', slug: 'guides/user-manual' },
-            { label: 'Authoring & Delivery Tutorial', slug: 'guides/decision-authoring-tutorial' },
-            { label: 'DMN Modeler & Analyst Guide', slug: 'guides/modeler-guide' },
-            { label: 'VS Code Plugin Tutorial', slug: 'guides/vscode-plugin-tutorial' },
-            { label: 'Java Developer Guide', slug: 'guides/developer-guide' },
-            { label: 'Apache Kafka Streams Guide', slug: 'guides/kafka-streams-developer-guide' },
-            { label: 'Apache Spark SQL Guide', slug: 'guides/spark-sql-developer-guide' },
-            { label: 'Apache Flink SQL Guide', slug: 'guides/flink-sql-developer-guide' },
-            { label: 'Standalone Rust Guide', slug: 'guides/rust-generator-guide' },
-            { label: 'WebAssembly Browser Tutorial', slug: 'guides/wasm-browser-tutorial' },
+            { label: 'Authoring tutorial', slug: 'guides/decision-authoring-tutorial' },
+            { label: 'Modeler & analyst guide', slug: 'guides/modeler-guide' },
+            { label: '.decision language', slug: 'dsl' },
+            { label: 'VS Code tutorial', slug: 'guides/vscode-plugin-tutorial' },
+            { label: 'Test data & load generation', slug: 'guides/test-data-generation-guide' },
+            { label: 'Table verification & counterfactuals', slug: 'guides/ortools-formal-verification-guide' },
+            { label: 'Compare decision versions', link: '/reference/cli-commands/#generate-datasets--replay-policy-diffs' },
+            { label: 'Import KQL rules', link: '/reference/cli-commands/#import-legacy-kql--audit-table-health' },
           ],
         },
         {
-          label: 'Authoring, CLI & AI Tools',
+          label: 'Build & integrate',
+          collapsed: true,
           items: [
-            { label: 'Authoring DSL (.decision)', slug: 'dsl' },
-            { label: 'GraalVM Native & dmnc CLI', slug: 'guides/graalvm-native-guide' },
-            { label: 'LSP & VS Code Extension', slug: 'guides/lsp-and-vscode-guide' },
-            { label: 'MCP Server & Workbench', slug: 'guides/mcp-server-tutorial' },
-            { label: 'Codex Plain-MCP Setup', slug: 'guides/codex-mcp-setup' },
-            { label: 'Decision DevX Contracts (v1)', slug: 'specs/decision-devx-contracts-v1' },
-          ],
-        },
-        {
-          label: 'Systems, Data & Streaming Reference',
-          items: [
-            { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
-            { label: 'WebAssembly (wasm32)', slug: 'guides/webassembly-guide' },
-            { label: 'Spark SQL Architecture', slug: 'sparksql-architecture' },
-          ],
-        },
-        {
-          label: 'Architects & Reference',
-          items: [
-            { label: 'Enterprise Architect Guide', slug: 'guides/architect-guide' },
-            { label: 'Architecture Overview', slug: 'architecture' },
-            { label: 'Architecture Specification', slug: 'architecture/architecture-spec' },
-            { label: 'Toolkit Assets & Evidence', slug: 'architecture/toolkit-assets-and-differentiators' },
-            { label: 'Glossary', slug: 'glossary' },
+            { label: 'CLI & native installation', slug: 'guides/graalvm-native-guide' },
+            { label: 'Java', slug: 'guides/developer-guide' },
+            { label: 'Rust & Arrow', slug: 'guides/rust-generator-guide' },
             {
-              label: 'Architecture Decisions (ADRs)',
+              label: 'WebAssembly',
+              collapsed: true,
+              items: [
+                { label: 'WebAssembly guide', slug: 'guides/webassembly-guide' },
+                { label: 'Browser tutorial', slug: 'guides/wasm-browser-tutorial' },
+              ],
+            },
+            { label: 'Spark SQL', slug: 'guides/spark-sql-developer-guide' },
+            { label: 'Flink SQL', slug: 'guides/flink-sql-developer-guide' },
+            { label: 'Microsoft KQL', slug: 'guides/kql-developer-guide' },
+            { label: 'DuckDB SQL', slug: 'guides/duckdb-sql-developer-guide' },
+            { label: 'Kafka Streams', slug: 'guides/kafka-streams-developer-guide' },
+            { label: 'gRPC', link: '/architecture/backend-parity-matrix/' },
+            { label: 'LSP & VS Code extension', slug: 'guides/lsp-and-vscode-guide' },
+            {
+              label: 'MCP & workbench',
+              collapsed: true,
+              items: [
+                { label: 'MCP server & workbench', slug: 'guides/mcp-server-tutorial' },
+                { label: 'Codex setup', slug: 'guides/codex-mcp-setup' },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Architecture & contracts',
+          collapsed: true,
+          items: [
+            { label: 'Enterprise architect guide', slug: 'guides/architect-guide' },
+            { label: 'Architecture overview', slug: 'architecture' },
+            { label: 'Portable DMNIR (v1.0)', slug: 'dmnir' },
+            { label: 'Deployment & security', slug: 'reference/deployment-and-security' },
+            { label: 'Architecture specification', slug: 'architecture/architecture-spec' },
+            { label: 'Interface contracts (DevX v1)', slug: 'specs/decision-devx-contracts-v1' },
+            {
+              label: 'Architecture decisions (ADRs)',
               collapsed: true,
               autogenerate: { directory: 'architecture/adr' },
             },
             {
-              label: 'Architecture Chapters',
+              label: 'Detailed chapters',
               collapsed: true,
               autogenerate: { directory: 'architecture/chapters' },
             },
           ],
         },
         {
-          label: 'Project & Development',
+          label: 'Reference',
           collapsed: true,
           items: [
-            { label: 'Maven Modules', slug: 'modules' },
-            { label: 'Documentation Structure', slug: 'documentation-structure' },
-            { label: 'Style Guide', slug: 'dev/style' },
-            { label: 'Spec-Driven Development', slug: 'dev/evidence-backed-spec-driven-development' },
-            { label: 'CI and Publishing', slug: 'ci-and-publishing' },
+            { label: 'CLI commands', slug: 'reference/cli-commands' },
+            { label: 'Diagnostics & result formats', slug: 'reference/diagnostics-and-results' },
+            { label: 'End-to-end authoring & CLI manual', slug: 'guides/user-manual' },
+            { label: 'Module catalogue', slug: 'modules' },
+            { label: 'Glossary', slug: 'glossary' },
+            { label: 'Standards & external resources', slug: 'standards-and-resources' },
+          ],
+        },
+        {
+          label: 'Project & contribution',
+          collapsed: true,
+          items: [
             { label: 'Roadmap', slug: 'roadmap' },
+            { label: 'Build, CI & releases', slug: 'ci-and-publishing' },
+            { label: 'Style guide', slug: 'dev/style' },
+            { label: 'Spec-driven development', slug: 'dev/evidence-backed-spec-driven-development' },
+            { label: 'Documentation maintenance', slug: 'documentation-structure' },
           ],
         },
       ],

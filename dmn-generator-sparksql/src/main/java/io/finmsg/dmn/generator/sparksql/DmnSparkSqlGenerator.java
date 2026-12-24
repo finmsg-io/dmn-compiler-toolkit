@@ -1,6 +1,7 @@
 package io.finmsg.dmn.generator.sparksql;
 
 import io.finmsg.dmn.ir.*;
+import io.finmsg.dmn.ir.sql.SqlCteOptimizer;
 import java.util.*;
 import org.apache.spark.sql.types.StructType;
 
@@ -171,6 +172,53 @@ public final class DmnSparkSqlGenerator {
 		return new DmnSparkSqlGeneratorResult(sqlFiles, javaSources, inputSchema, udfs, capabilities);
 	}
 
+	/**
+	 * Emits a decision CTE stage with {@code SQL-OPT-01} Common Subexpression
+	 * Elimination (CSE), hoisting repeated parenthesized subexpressions into a
+	 * pre-stage {@code _cse_<slot>} CTE and dropping temporary helper columns in
+	 * the subsequent {@code _cte_<slot>} projection.
+	 */
+	private static String appendDecisionCteWithCse(StringBuilder sb, String currentTable, List<String> currentCols,
+			int resultSlot, String decName, String exprCode) {
+		List<String> projectedCols = new ArrayList<>();
+		for (String col : currentCols) {
+			if (!col.equalsIgnoreCase(decName)) {
+				projectedCols.add("`" + col + "`");
+			}
+		}
+		String colsPrefix = projectedCols.isEmpty() ? "" : String.join(", ", projectedCols) + ",\n    ";
+		String sourceTable = currentTable;
+		String finalExpr = exprCode;
+
+		SqlCteOptimizer.CseResult cse = SqlCteOptimizer.extractCommonSubexpressions(Map.of(decName, exprCode),
+				resultSlot);
+		if (cse.hasHoisted()) {
+			String cseTable = "_cse_" + resultSlot;
+			String allColsPrefix = currentCols.isEmpty()
+					? ""
+					: String.join(", ", currentCols.stream().map(c -> "`" + c + "`").toList()) + ",\n    ";
+			sb.append(",\n").append(cseTable).append(" AS (\n");
+			sb.append("  SELECT ").append(allColsPrefix);
+			List<String> hoistedDecls = new ArrayList<>();
+			for (var entry : cse.hoistedColumns().entrySet()) {
+				hoistedDecls.add("(" + entry.getValue() + ") AS `" + entry.getKey() + "`");
+			}
+			sb.append(String.join(",\n    ", hoistedDecls)).append("\n");
+			sb.append("  FROM ").append(currentTable).append("\n");
+			sb.append(")");
+			sourceTable = cseTable;
+			finalExpr = cse.rewrittenExpressions().get(decName);
+		}
+
+		String cteName = "_cte_" + resultSlot;
+		sb.append(",\n").append(cteName).append(" AS (\n");
+		sb.append("  SELECT ").append(colsPrefix);
+		sb.append("(").append(finalExpr).append(") AS `").append(decName).append("`\n");
+		sb.append("  FROM ").append(sourceTable).append("\n");
+		sb.append(")");
+		return cteName;
+	}
+
 	private static String modelKey(RuntimeModel model) {
 		try {
 			return HexFormat.of().formatHex(
@@ -247,26 +295,10 @@ public final class DmnSparkSqlGenerator {
 			String decName = slotNames.get(dec.resultSlot()).replace("`", "");
 			String exprCode = emitDecisionExpr(dec, slotNames, bkmBySlot, model, calendarSlots, stringSlots,
 					positionSlots, numericFilters, temporalTables, joins, sorts, products, arithmetic);
-			String cteName = "_cte_" + dec.resultSlot();
-
-			List<String> projectedCols = new ArrayList<>();
-			for (String col : currentCols) {
-				if (!col.equalsIgnoreCase(decName)) {
-					projectedCols.add("`" + col + "`");
-				}
-			}
-			String colsPrefix = projectedCols.isEmpty() ? "" : String.join(", ", projectedCols) + ",\n    ";
-
-			sb.append(",\n").append(cteName).append(" AS (\n");
-			sb.append("  SELECT ").append(colsPrefix);
-			sb.append("(").append(exprCode).append(") AS `").append(decName).append("`\n");
-			sb.append("  FROM ").append(currentTable).append("\n");
-			sb.append(")");
-
+			currentTable = appendDecisionCteWithCse(sb, currentTable, currentCols, dec.resultSlot(), decName, exprCode);
 			if (!currentCols.contains(decName)) {
 				currentCols.add(decName);
 			}
-			currentTable = cteName;
 		}
 
 		String finalName = slotNames.get(targetDecision.resultSlot());
@@ -333,29 +365,13 @@ public final class DmnSparkSqlGenerator {
 					? fallbackExpressions.get(dec.id())
 					: emitDecisionExpr(dec, slotNames, bkmBySlot, model, calendarSlots, stringSlots, positionSlots,
 							numericFilters, temporalTables, joins, sorts, products, arithmetic);
-			String cteName = "_cte_" + dec.resultSlot();
-
-			List<String> projectedCols = new ArrayList<>();
-			for (String col : currentCols) {
-				if (!col.equalsIgnoreCase(decName)) {
-					projectedCols.add("`" + col + "`");
-				}
-			}
-			String colsPrefix = projectedCols.isEmpty() ? "" : String.join(", ", projectedCols) + ",\n    ";
-
-			sb.append(",\n").append(cteName).append(" AS (\n");
-			sb.append("  SELECT ").append(colsPrefix);
-			sb.append("(").append(exprCode).append(") AS `").append(decName).append("`\n");
-			sb.append("  FROM ").append(currentTable).append("\n");
-			sb.append(")");
-
+			currentTable = appendDecisionCteWithCse(sb, currentTable, currentCols, dec.resultSlot(), decName, exprCode);
 			if (!currentCols.contains(decName)) {
 				currentCols.add(decName);
 			}
 			if (!allDecisionColNames.contains(decName)) {
 				allDecisionColNames.add(decName);
 			}
-			currentTable = cteName;
 		}
 
 		sb.append("\nSELECT ");

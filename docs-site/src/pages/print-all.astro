@@ -1,0 +1,726 @@
+---
+import { getCollection, render } from 'astro:content';
+import printManifest from '../generated/print-manifest.json';
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+const allDocs = await getCollection('docs');
+
+const bySlug = new Map();
+for (const doc of allDocs) {
+  const normalized = doc.id.replace(/\.(md|mdx)$/i, '');
+  bySlug.set(normalized, doc);
+}
+
+const renderedSections = [];
+let totalChapters = 0;
+
+for (const section of printManifest.sections) {
+  const chapters = [];
+  for (const item of section.items) {
+    const entry = bySlug.get(item.slug);
+    if (!entry) continue;
+    const { Content } = await render(entry);
+    totalChapters += 1;
+    chapters.push({
+      slug: item.slug,
+      anchorId: `doc-${item.slug.replace(/[^a-z0-9]+/gi, '-')}`,
+      label: item.label || entry.data.title || item.slug,
+      title: entry.data.title || item.title || item.label || item.slug,
+      subgroup: item.subgroup || '',
+      Content,
+    });
+  }
+  if (chapters.length > 0) {
+    renderedSections.push({
+      id: section.id,
+      label: section.label,
+      chapters,
+    });
+  }
+}
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>DMN Compiler Toolkit v{printManifest.version} — Complete Documentation (Print / PDF)</title>
+    <style>
+      :root {
+        --ink: #0f172a;
+        --ink-muted: #475569;
+        --border: #cbd5e1;
+        --surface: #f8fafc;
+        --accent: #0284c7;
+        --accent-soft: #e0f2fe;
+        --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+
+      /* Sticky on-screen print toolbar (hidden in PDF) */
+      .dmn-print-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: #0f172a;
+        color: #f8fafc;
+        border-bottom: 1px solid #1e293b;
+        padding: 0.75rem 1.25rem;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.2);
+      }
+
+      .dmn-print-toolbar-row {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .dmn-print-toolbar-title {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+
+      .dmn-print-toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .dmn-tb-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 0.45rem;
+        border: 1px solid #334155;
+        background: #1e293b;
+        color: #f8fafc;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .dmn-tb-btn:hover {
+        border-color: #38bdf8;
+        background: #0f172a;
+      }
+
+      .dmn-tb-btn--primary {
+        background: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+      }
+
+      .dmn-tb-btn--primary:hover {
+        background: #0369a1;
+        border-color: #0369a1;
+      }
+
+      .dmn-print-filters {
+        max-width: 1120px;
+        margin: 0.6rem auto 0;
+        padding-top: 0.6rem;
+        border-top: 1px solid #1e293b;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        font-size: 0.8rem;
+        color: #cbd5e1;
+      }
+
+      .dmn-print-filters label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        cursor: pointer;
+      }
+
+      .dmn-print-status {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: #7dd3fc;
+      }
+
+      /* Main document container */
+      .dmn-book {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 4rem;
+      }
+
+      /* Cover page */
+      .dmn-print-cover {
+        padding: 3rem 0 2.5rem;
+        border-bottom: 2px solid var(--border);
+        margin-bottom: 2rem;
+      }
+
+      .dmn-cover-logo {
+        width: 84px;
+        height: auto;
+        margin-bottom: 1.25rem;
+      }
+
+      .dmn-cover-kicker {
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 0.5rem;
+      }
+
+      .dmn-cover-title {
+        font-size: 2.35rem;
+        line-height: 1.15;
+        margin: 0 0 0.75rem;
+        color: var(--ink);
+      }
+
+      .dmn-cover-subtitle {
+        font-size: 1.05rem;
+        color: var(--ink-muted);
+        margin: 0 0 1.5rem;
+        max-width: 68ch;
+      }
+
+      .dmn-cover-meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 0.75rem;
+        padding: 1rem 1.15rem;
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        background: var(--surface);
+        font-size: 0.88rem;
+      }
+
+      .dmn-cover-meta strong {
+        display: block;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-muted);
+      }
+
+      /* Table of Contents */
+      .dmn-book-toc {
+        padding-bottom: 1.5rem;
+        margin-bottom: 2rem;
+        border-bottom: 2px solid var(--border);
+      }
+
+      .dmn-book-toc h2 {
+        margin-top: 0;
+        font-size: 1.5rem;
+      }
+
+      .dmn-toc-section {
+        margin-bottom: 1rem;
+      }
+
+      .dmn-toc-section h3 {
+        font-size: 0.95rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+        margin: 0.75rem 0 0.35rem;
+      }
+
+      .dmn-toc-section ul {
+        margin: 0;
+        padding-left: 1.2rem;
+        columns: 2;
+        column-gap: 2rem;
+      }
+
+      .dmn-toc-section li {
+        break-inside: avoid;
+        margin-bottom: 0.2rem;
+        font-size: 0.88rem;
+      }
+
+      .dmn-toc-section a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .dmn-toc-section a:hover {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+
+      /* Sections & Chapters */
+      .dmn-print-section-banner {
+        margin: 2.5rem 0 1rem;
+        padding: 0.75rem 1rem;
+        background: var(--accent-soft);
+        border-left: 4px solid var(--accent);
+        border-radius: 0.35rem;
+      }
+
+      .dmn-print-section-banner span {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+      }
+
+      .dmn-print-section-banner h2 {
+        margin: 0.15rem 0 0;
+        font-size: 1.45rem;
+        color: var(--ink);
+      }
+
+      .dmn-print-chapter {
+        padding-top: 1rem;
+        margin-bottom: 2.25rem;
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 1.75rem;
+      }
+
+      .dmn-chapter-header {
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid var(--border);
+      }
+
+      .dmn-chapter-kicker {
+        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        color: var(--ink-muted);
+      }
+
+      .dmn-chapter-title {
+        margin: 0.2rem 0 0;
+        font-size: 1.7rem;
+        line-height: 1.25;
+        color: var(--ink);
+      }
+
+      .dmn-chapter-body h1,
+      .dmn-chapter-body h2,
+      .dmn-chapter-body h3,
+      .dmn-chapter-body h4 {
+        color: var(--ink);
+        margin-top: 1.35rem;
+        margin-bottom: 0.5rem;
+        line-height: 1.3;
+      }
+
+      .dmn-chapter-body a {
+        color: var(--accent);
+      }
+
+      .dmn-chapter-body table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.85rem;
+      }
+
+      .dmn-chapter-body th,
+      .dmn-chapter-body td {
+        border: 1px solid var(--border);
+        padding: 0.4rem 0.55rem;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .dmn-chapter-body th {
+        background: var(--surface);
+        font-weight: 600;
+      }
+
+      .dmn-chapter-body pre {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border: 1px solid var(--border);
+        border-radius: 0.45rem;
+        padding: 0.75rem 0.9rem;
+        overflow-x: auto;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        line-height: 1.45;
+      }
+
+      .dmn-chapter-body code {
+        font-family: var(--font-mono);
+        font-size: 0.86em;
+      }
+
+      .dmn-chapter-body :not(pre) > code {
+        background: #f1f5f9;
+        padding: 0.1rem 0.3rem;
+        border-radius: 0.25rem;
+      }
+
+      .dmn-chapter-body blockquote {
+        margin: 1rem 0;
+        padding: 0.5rem 1rem;
+        border-left: 3px solid var(--accent);
+        background: var(--surface);
+      }
+
+      .dmn-chapter-body img {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* Hide Starlight badge strips or interactive UI buttons inside chapters */
+      .dmn-chapter-body .expressive-code .copy,
+      .dmn-chapter-body .mermaid-zoom-trigger {
+        display: none !important;
+      }
+
+      .mermaid-diagram {
+        display: flex;
+        justify-content: center;
+        margin: 1rem 0;
+        padding: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: #ffffff;
+      }
+
+      .mermaid-diagram svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .is-hidden-section {
+        display: none !important;
+      }
+
+      @page {
+        size: A4;
+        margin: 16mm 14mm;
+      }
+
+      @media print {
+        body {
+          font-size: 10.5pt;
+          line-height: 1.48;
+          color: #000000;
+          background: #ffffff;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        .dmn-print-toolbar {
+          display: none !important;
+        }
+
+        .dmn-book {
+          max-width: none;
+          padding: 0;
+        }
+
+        .dmn-print-cover {
+          break-after: page;
+          page-break-after: always;
+          border-bottom: none;
+          padding-top: 1.5rem;
+        }
+
+        .dmn-book-toc {
+          break-after: page;
+          page-break-after: always;
+          border-bottom: none;
+        }
+
+        .dmn-print-section-banner {
+          break-before: page;
+          page-break-before: always;
+          break-after: avoid;
+        }
+
+        .dmn-print-chapter {
+          break-before: page;
+          page-break-before: always;
+          border-bottom: none;
+          padding-bottom: 0;
+          margin-bottom: 0;
+        }
+
+        .dmn-print-section > .dmn-print-chapter:first-of-type {
+          break-before: auto;
+          page-break-before: auto;
+        }
+
+        h1, h2, h3, h4, .dmn-chapter-header {
+          break-after: avoid;
+          page-break-after: avoid;
+        }
+
+        pre, blockquote, table, tr, img, .mermaid-diagram {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+
+        pre, pre code, .expressive-code pre {
+          white-space: pre-wrap !important;
+          word-break: break-word !important;
+          overflow: visible !important;
+        }
+
+        a {
+          color: #0f172a;
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="dmn-print-toolbar" role="region" aria-label="Full documentation print controls">
+      <div class="dmn-print-toolbar-row">
+        <div class="dmn-print-toolbar-title">
+          <span>DMN Compiler Toolkit v{printManifest.version} — Complete Documentation PDF</span>
+        </div>
+        <div class="dmn-print-toolbar-actions">
+          <button type="button" id="dmn-print-book-btn" class="dmn-tb-btn dmn-tb-btn--primary">
+            Print / Save Complete PDF
+          </button>
+          <button type="button" id="dmn-select-all-btn" class="dmn-tb-btn">All Sections</button>
+          <button type="button" id="dmn-select-core-btn" class="dmn-tb-btn">Core Guides Only</button>
+          <a href={`${basePath}/`} class="dmn-tb-btn">← Back to Docs</a>
+        </div>
+      </div>
+      <div class="dmn-print-filters">
+        <span>Include sections:</span>
+        {renderedSections.map((sec) => (
+          <label>
+            <input
+              type="checkbox"
+              data-section-toggle={sec.id}
+              checked
+            />
+            <span>{sec.label} ({sec.chapters.length})</span>
+          </label>
+        ))}
+        <span class="dmn-print-status" id="dmn-print-status">
+          {totalChapters} chapters ready
+        </span>
+      </div>
+    </div>
+
+    <main class="dmn-book">
+      <section class="dmn-print-cover">
+        <img
+          src={`${basePath}/assets/finmsg-logo.svg`}
+          alt="DMN Compiler Toolkit"
+          class="dmn-cover-logo"
+        />
+        <p class="dmn-cover-kicker">Complete Documentation Handbook</p>
+        <h1 class="dmn-cover-title">DMN Compiler Toolkit</h1>
+        <p class="dmn-cover-subtitle">
+          High-performance compiler infrastructure for DMN 1.3 / 1.5 / 1.6 targeting Java, Rust,
+          WebAssembly, Apache Spark SQL, Apache Flink SQL, Microsoft KQL, Apache Kafka Streams, and gRPC.
+        </p>
+        <div class="dmn-cover-meta">
+          <div>
+            <strong>Version</strong>
+            <span>v{printManifest.version}</span>
+          </div>
+          <div>
+            <strong>Generated</strong>
+            <span>{printManifest.generatedDate}</span>
+          </div>
+          <div>
+            <strong>Sections / Chapters</strong>
+            <span id="dmn-cover-count">{renderedSections.length} sections · {totalChapters} chapters</span>
+          </div>
+          <div>
+            <strong>Source</strong>
+            <span>finmsg-io/dmn-compiler-toolkit</span>
+          </div>
+        </div>
+      </section>
+
+      <nav class="dmn-book-toc" aria-label="Table of Contents">
+        <h2>Table of Contents</h2>
+        {renderedSections.map((sec) => (
+          <div class="dmn-toc-section" data-section-block={sec.id}>
+            <h3>{sec.label}</h3>
+            <ul>
+              {sec.chapters.map((ch) => (
+                <li>
+                  <a href={`#${ch.anchorId}`}>{ch.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {renderedSections.map((sec) => (
+        <section class="dmn-print-section" data-section-block={sec.id}>
+          <div class="dmn-print-section-banner">
+            <span>Section</span>
+            <h2>{sec.label}</h2>
+          </div>
+          {sec.chapters.map((ch) => {
+            const ChapterContent = ch.Content;
+            return (
+              <article class="dmn-print-chapter" id={ch.anchorId} data-doc-slug={ch.slug}>
+                <header class="dmn-chapter-header">
+                  <div class="dmn-chapter-kicker">
+                    {sec.label}{ch.subgroup ? ` / ${ch.subgroup}` : ''} · {ch.slug}
+                  </div>
+                  <h1 class="dmn-chapter-title">{ch.title}</h1>
+                </header>
+                <div class="dmn-chapter-body">
+                  <ChapterContent />
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      ))}
+    </main>
+
+    <script is:inline define:vars={{ basePath }}>
+      (function () {
+        const statusEl = document.getElementById('dmn-print-status');
+        const coverCountEl = document.getElementById('dmn-cover-count');
+        const printBtn = document.getElementById('dmn-print-book-btn');
+        const selectAllBtn = document.getElementById('dmn-select-all-btn');
+        const selectCoreBtn = document.getElementById('dmn-select-core-btn');
+        const checkboxes = Array.from(document.querySelectorAll('[data-section-toggle]'));
+
+        // Rewrite internal cross-doc links to in-book #doc-... anchors so PDF links work offline
+        const slugToAnchor = new Map();
+        document.querySelectorAll('[data-doc-slug]').forEach((el) => {
+          slugToAnchor.set(el.getAttribute('data-doc-slug'), el.id);
+        });
+        document.querySelectorAll('.dmn-chapter-body a[href]').forEach((a) => {
+          const href = a.getAttribute('href') || '';
+          if (!href.startsWith(basePath + '/')) return;
+          const rel = href.slice(basePath.length + 1).split('#')[0].replace(/\/+$/, '') || 'index';
+          const anchor = slugToAnchor.get(rel);
+          if (anchor) {
+            a.setAttribute('href', '#' + anchor);
+          }
+        });
+
+        function updateSectionVisibility() {
+          let activeSections = 0;
+          let activeChapters = 0;
+          for (const cb of checkboxes) {
+            const secId = cb.getAttribute('data-section-toggle');
+            const blocks = document.querySelectorAll(`[data-section-block="${secId}"]`);
+            blocks.forEach((b) => b.classList.toggle('is-hidden-section', !cb.checked));
+            if (cb.checked) {
+              activeSections++;
+              const secEl = document.querySelector(`.dmn-print-section[data-section-block="${secId}"]`);
+              if (secEl) activeChapters += secEl.querySelectorAll('.dmn-print-chapter').length;
+            }
+          }
+          if (statusEl) statusEl.textContent = `${activeChapters} chapters selected`;
+          if (coverCountEl) coverCountEl.textContent = `${activeSections} sections · ${activeChapters} chapters`;
+        }
+
+        checkboxes.forEach((cb) => cb.addEventListener('change', updateSectionVisibility));
+
+        if (selectAllBtn) {
+          selectAllBtn.addEventListener('click', () => {
+            checkboxes.forEach((cb) => (cb.checked = true));
+            updateSectionVisibility();
+          });
+        }
+        if (selectCoreBtn) {
+          const coreIds = new Set(['start-here', 'business-engineering-leadership', 'user-guides', 'authoring-cli-ai-tools']);
+          selectCoreBtn.addEventListener('click', () => {
+            checkboxes.forEach((cb) => {
+              cb.checked = coreIds.has(cb.getAttribute('data-section-toggle'));
+            });
+            updateSectionVisibility();
+          });
+        }
+
+        // Render Mermaid diagrams in crisp neutral light theme before printing
+        let mermaidReady = Promise.resolve();
+        async function renderBookMermaid() {
+          const blocks = Array.from(document.querySelectorAll('pre[data-language="mermaid"], pre > code.language-mermaid'));
+          if (!blocks.length) return;
+          if (statusEl) statusEl.textContent = `Rendering ${blocks.length} Mermaid diagrams...`;
+          try {
+            const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+            mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' });
+            let idx = 0;
+            for (const node of blocks) {
+              const pre = node.tagName === 'PRE' ? node : node.closest('pre');
+              if (!pre) continue;
+              const container = pre.closest('.expressive-code') || pre;
+              const lines = Array.from(pre.querySelectorAll('.ec-line'));
+              const source = (lines.length ? lines.map((l) => l.textContent ?? '').join('\n') : pre.textContent || '').trim();
+              if (!source) continue;
+              try {
+                const { svg } = await mermaid.render('book-mermaid-' + ++idx, source);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'mermaid-diagram';
+                wrapper.innerHTML = svg;
+                container.replaceWith(wrapper);
+              } catch (err) {
+                console.warn('Mermaid render skipped for diagram', idx, err);
+              }
+            }
+          } catch (err) {
+            console.warn('Mermaid CDN unavailable; keeping raw diagram blocks', err);
+          }
+          updateSectionVisibility();
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => {
+            mermaidReady = renderBookMermaid();
+          });
+        } else {
+          mermaidReady = renderBookMermaid();
+        }
+
+        if (printBtn) {
+          printBtn.addEventListener('click', async () => {
+            printBtn.disabled = true;
+            printBtn.textContent = 'Preparing PDF...';
+            try {
+              await mermaidReady;
+            } finally {
+              printBtn.disabled = false;
+              printBtn.textContent = 'Print / Save Complete PDF';
+              window.print();
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

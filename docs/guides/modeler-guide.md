@@ -6,7 +6,7 @@ This guide explains supported DMN 1.5 concepts, FEEL expressions, decision table
 
 ## 1. Supported DMN 1.5 Specification Scope
 
-The **DMN Compiler Toolkit** achieves **100.00% strict self-verified conformance** across all **3,439** pinned official OMG DMN TCK test cases (Compliance Levels 2 and 3) across all 8 execution backends:
+The **DMN Compiler Toolkit** achieves **100.00% strict self-verified conformance** across all **3,439** pinned official OMG DMN TCK test cases (Compliance Levels 2 and 3) across all **11 execution backends**:
 
 | Compliance Level | Scope | Conformance Rate |
 |---|---|---|

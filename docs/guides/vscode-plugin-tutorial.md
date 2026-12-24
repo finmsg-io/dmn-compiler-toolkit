@@ -1,8 +1,8 @@
-# VS Code Plugin Tutorial: Install & Try Out `.decision` Authoring
+# VS Code Plugin Tutorial: Install & Try Out `.decision` Authoring (`v1.7.0`)
 
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-21 (`v1.7.0`)
 
-This hands-on tutorial walks you through building, installing, configuring, and testing the **`DMN Decision DSL (.decision)`** VS Code extension (`editors/vscode`), backed by the pure-Java `dmn-lsp` language server.
+This hands-on tutorial walks you through building, installing, configuring, and using the **`DMN Decision DSL (.decision)`** VS Code extension (`editors/vscode`), backed by the pure-Java `dmn-lsp` (`1.7.0`) language server.
 
 For architecture internals and MCP server setup, see the [LSP (`dmn-lsp`) & VS Code Extension Guide](lsp-and-vscode-guide.md).
 
@@ -84,7 +84,7 @@ Pop-Location
 
 ---
 
-## 3. Install the Extension in VS Code
+## 4. Install the Extension in VS Code
 
 Choose either **Option A** (install a packaged `.vsix` into your regular VS Code) or **Option B** (fast `F5` Extension Development Host for iterating on the plugin).
 
@@ -106,7 +106,7 @@ Then reload VS Code (`Ctrl+Shift+P` / `Cmd+Shift+P` → **Developer: Reload Wind
 
 ---
 
-## 4. Configure Settings (Optional)
+## 5. Configure Settings (Optional)
 
 Open **Settings** (`Ctrl+,` / `Cmd+,`) and search for **`dmn`**:
 
@@ -116,10 +116,11 @@ Open **Settings** (`Ctrl+,` / `Cmd+,`) and search for **`dmn`**:
 | `dmn.jvmArgs` | `["-Xmx256m"]` | Adjust JVM heap or flags for `dmn-lsp-*-server.jar` |
 | `dmn.serverJar` | `""` (auto-discovers bundled or `dmn-lsp/target/`) | Point to a specific `dmn-lsp-*-server.jar` |
 | `dmn.serverBinary` | `""` | Point to a GraalVM native `dmn-lsp` executable (takes precedence over JAR, zero JDK required) |
+| `dmn.targetProfile` | `""` | Pin a target (`java`, `rust`, `wasm`, `sparksql`, `flinksql`, `kql`, `dmnir`) for non-blocking editor preflight warnings |
 
 ---
 
-## 5. Step-by-Step Feature Walkthrough
+## 6. Step-by-Step Feature Walkthrough
 
 Open **`examples/data-quality-adoption/payment-quality-check.decision`** (or **`examples/pattern-catalog/payment-routing-and-fees.decision`**) in VS Code and try each feature below.
 
@@ -185,9 +186,21 @@ Open the Command Palette (**`Ctrl+Shift+P`** / **`Cmd+Shift+P`**) and try:
 4. Click **Save Reviewed Case (WorkspaceEdit)** to append a reviewed inline `test "..." { given ... expect ... }` block via native VS Code `WorkspaceEdit` (fully undoable with `Ctrl+Z` / `Cmd+Z`).
 5. Click **Duplicate & Compare** to compare two input variants side by side, or click **Pin Baseline (Threshold Diff)**, edit a rule threshold in the `.decision` editor, and click **Compare vs. Pinned Baseline** to highlight exact output and rule-selection deltas.
 
+### Step 11 — Live Side-by-Side KQL / Spark SQL / Flink SQL Preview
+
+1. Click the **`<>` (DMN: Preview KQL / Spark SQL / Flink SQL)** icon in the editor title bar (or run **`DMN: Preview KQL / Spark SQL / Flink SQL`** from the Command Palette).
+2. A side-by-side preview pane opens beside your `.decision` file with **Microsoft KQL**, **Spark SQL**, and **Flink SQL** target tabs and a live `DmnTargetPreflight` compatibility badge.
+3. Edit and save your `.decision` file (`Ctrl+S` / `Cmd+S`) — the preview pane automatically refreshes with the latest compiled SQL/KQL, ready to copy. *(Attach the corresponding `dmn-generator-kql`, `dmn-generator-sparksql`, or `dmn-generator-flinksql` JAR on the `dmn-lsp` classpath to render full code; without it, the pane displays the preflight status and exact `dmnc compile` command.)*
+
+### Step 12 — Formal Table Health Proof (OR-Tools CP-SAT CodeLens)
+
+1. When optional `dmn-verifier-ortools` is on the `dmn-lsp` classpath, click the **`✓ Prove Table Health`** CodeLens directly above any `decision ... table { ... }` block (or run **`DMN: Prove Table Health (CP-SAT)`**).
+2. Inspect the exact CP-SAT completeness, overlap-freedom, and dead/shadowed-rule proof summary.
+3. If gaps or overlaps exist, click **"Insert Witness Tests"** to append executable `test "..."` blocks straight into your `.decision` file, then click **`▶ Run Test`** to confirm your fix.
+
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |

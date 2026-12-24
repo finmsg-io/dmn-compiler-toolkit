@@ -98,18 +98,16 @@ def main() -> int:
 
     living_pages = [
         ROOT / "README.md",
-        ROOT / "TCK_SPARKSQL_STATUS.md",
         ROOT / "docs" / "index.md",
         ROOT / "docs" / "modules.md",
         ROOT / "docs" / "tck-conformance.md",
-        ROOT / "docs" / "sparksql-architecture.md",
-        ROOT / "docs" / "todos" / "index.md",
+        ROOT / "docs" / "guides" / "spark-sql-developer-guide.md",
         ROOT / "dmn-runtime" / "README.md",
         ROOT / "dmn-generator-sparksql" / "README.md",
         ROOT / "dmn-grpc" / "README.md",
         ROOT / "dmn-tck-runner" / "README.md",
     ]
-    current_tck_pages = set(living_pages) - {ROOT / "docs" / "todos" / "index.md"}
+    current_tck_pages = set(living_pages)
     forbidden = re.compile(r"\bTCK certified\b|\bOMG certified\b", re.IGNORECASE)
     stale_tck = re.compile(
         r"\b(?:3,391|3,407|3,611)\b"

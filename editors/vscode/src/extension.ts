@@ -736,6 +736,43 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       await tryDecision.show(doc);
     }),
+    vscode.commands.registerCommand("dmn.proveTableHealth", async (argUri?: string, decisionName?: string) => {
+      const editor = vscode.window.activeTextEditor;
+      const doc = editor?.document;
+      const uri = typeof argUri === "string" && argUri.length > 0 ? argUri : doc?.uri.toString();
+      if (!uri) {
+        vscode.window.showWarningMessage("Open a .decision file to prove decision-table health.");
+        return;
+      }
+      const params: Record<string, unknown> = { textDocument: { uri } };
+      if (typeof decisionName === "string" && decisionName.length > 0) {
+        params.decision = decisionName;
+      }
+      const res = await client?.request("dmn/proveTableHealth", params);
+      if (!res?.ok) {
+        vscode.window.showWarningMessage(String(res?.error || "Table health proof unavailable."));
+        return;
+      }
+      const tables: any[] = res.tables || [];
+      const summaryLines = tables.map((t) => {
+        const gaps = (t.gapWitnesses || []).length;
+        const overlaps = (t.overlapWitnesses || []).length;
+        const dead = (t.deadRules || []).length;
+        const badge = t.healthy ? "HEALTHY" : "ISSUES FOUND";
+        return `${t.decision} (${t.hitPolicy}): ${badge} — complete=${t.completenessStatus}, gaps=${gaps}, overlaps=${overlaps}, deadRules=${dead} (${t.solveTimeMs}ms)`;
+      });
+      const summary = summaryLines.join(" | ") || "No decision tables found.";
+      const rendered: string = typeof res.renderedWitnessTests === "string" ? res.renderedWitnessTests : "";
+      if (rendered.length > 0 && editor && doc && doc.uri.toString() === uri) {
+        const choice = await vscode.window.showInformationMessage(summary, "Insert Witness Tests");
+        if (choice === "Insert Witness Tests") {
+          const endPos = doc.lineAt(doc.lineCount - 1).range.end;
+          await editor.edit((eb) => eb.insert(endPos, "\n" + rendered + "\n"));
+        }
+      } else {
+        vscode.window.showInformationMessage(summary);
+      }
+    }),
     vscode.commands.registerCommand("dmn.explainOverlaps", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "decision") {
@@ -877,6 +914,82 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       } catch (err: any) {
         vscode.window.showErrorMessage(`Convert to .decision failed: ${err?.message ?? err}`);
       }
+    }),
+    vscode.commands.registerCommand("dmn.previewTargetCode", async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== "decision") {
+        vscode.window.showWarningMessage("Open a .decision file to preview generated KQL / Spark SQL / Flink SQL.");
+        return;
+      }
+      const panel = vscode.window.createWebviewPanel(
+        "dmnTargetPreview",
+        `DMN Preview: ${path.basename(doc.fileName)}`,
+        vscode.ViewColumn.Beside,
+        { enableScripts: true }
+      );
+      let activeTarget = "kql";
+      let activeMode = "tabular";
+
+      const renderPreview = async () => {
+        try {
+          const res = await client?.request("dmn/previewTarget", {
+            textDocument: { uri: doc.uri.toString() },
+            target: activeTarget,
+            mode: activeMode
+          });
+          const preflight = res?.preflight;
+          const badge = preflight
+            ? preflight.compatible
+              ? `<span style="color:#22c55e;">Preflight OK</span>`
+              : `<span style="color:#f59e0b;">Preflight: ${preflight.warningCount ?? 0} warning(s)</span>`
+            : "";
+          const codeText = String(res?.ok && res?.code ? res.code : res?.error || "No preview available.");
+          const escaped = codeText
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+          panel.webview.html = `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); padding: 12px; margin: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+button { padding: 4px 10px; border-radius: 4px; border: 1px solid var(--vscode-panel-border); background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); cursor: pointer; }
+button.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+pre { padding: 10px; border-radius: 6px; border: 1px solid var(--vscode-panel-border); background: var(--vscode-textCodeBlock-background); overflow: auto; font-family: var(--vscode-editor-font-family); font-size: 12px; white-space: pre; }
+</style></head><body>
+<div class="bar">
+  <div>
+    <button class="${activeTarget === "kql" ? "active" : ""}" onclick="pick('kql')">Microsoft KQL</button>
+    <button class="${activeTarget === "sparksql" ? "active" : ""}" onclick="pick('sparksql')">Spark SQL</button>
+    <button class="${activeTarget === "flinksql" ? "active" : ""}" onclick="pick('flinksql')">Flink SQL</button>
+  </div>
+  <div>${badge} <button onclick="copyCode()">Copy</button></div>
+</div>
+<pre id="code">${escaped}</pre>
+<script>
+const vscode = acquireVsCodeApi();
+function pick(target) { vscode.postMessage({ type: 'target', target }); }
+function copyCode() { navigator.clipboard.writeText(document.getElementById('code').textContent || ''); }
+</script></body></html>`;
+        } catch (err: any) {
+          panel.webview.html = `<pre>Preview failed: ${String(err?.message ?? err)}</pre>`;
+        }
+      };
+
+      panel.webview.onDidReceiveMessage(async (msg) => {
+        if (msg?.type === "target" && typeof msg.target === "string") {
+          activeTarget = msg.target;
+          await renderPreview();
+        }
+      });
+
+      const saveSub = vscode.workspace.onDidSaveTextDocument(async (saved) => {
+        if (saved.uri.toString() === doc.uri.toString()) {
+          await renderPreview();
+        }
+      });
+      panel.onDidDispose(() => saveSub.dispose());
+
+      await renderPreview();
     })
   );
 }

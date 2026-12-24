@@ -9,6 +9,7 @@ const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const SOURCE_DOCS = path.join(REPO_ROOT, 'docs');
 const TARGET_DOCS = path.join(SITE_ROOT, 'src', 'content', 'docs');
 const TARGET_ASSETS = path.join(SITE_ROOT, 'src', 'assets');
+const TARGET_GENERATED = path.join(SITE_ROOT, 'src', 'generated');
 const TARGET_PUBLIC = path.join(SITE_ROOT, 'public');
 const BASE_PATH = '/dmn-compiler-toolkit';
 
@@ -147,13 +148,125 @@ function rewriteLinks(content, sourceRelPosix, fileMap) {
   return out.join('\n');
 }
 
+function extractSidebarConfig() {
+  const cfgPath = path.join(SITE_ROOT, 'astro.config.mjs');
+  const text = fs.readFileSync(cfgPath, 'utf8');
+  const startIdx = text.indexOf('sidebar:');
+  if (startIdx < 0) return [];
+  const arrayStart = text.indexOf('[', startIdx);
+  if (arrayStart < 0) return [];
+  let depth = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inTemplate = false;
+  let escaped = false;
+  let arrayEnd = -1;
+  for (let i = arrayStart; i < text.length; i++) {
+    const ch = text[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (!inDouble && !inTemplate && ch === "'") {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (!inSingle && !inTemplate && ch === '"') {
+      inDouble = !inDouble;
+      continue;
+    }
+    if (!inSingle && !inDouble && ch === '`') {
+      inTemplate = !inTemplate;
+      continue;
+    }
+    if (inSingle || inDouble || inTemplate) continue;
+    if (ch === '[') depth++;
+    else if (ch === ']') {
+      depth--;
+      if (depth === 0) {
+        arrayEnd = i;
+        break;
+      }
+    }
+  }
+  if (arrayEnd < 0) return [];
+  const literal = text.slice(arrayStart, arrayEnd + 1);
+  // Safe evaluation of our own static sidebar array literal in astro.config.mjs
+  return new Function(`return (${literal});`)();
+}
+
+function buildPrintManifest(slugTitles) {
+  const pkgPath = path.join(SITE_ROOT, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const sidebar = extractSidebarConfig();
+  const allSlugs = Array.from(slugTitles.keys()).sort((a, b) => a.localeCompare(b));
+  const seen = new Set();
+  const excludedSlugs = new Set(['playground']);
+
+  function collectItems(entries, out) {
+    for (const entry of entries || []) {
+      if (entry.slug) {
+        const slug = String(entry.slug).replace(/^\/+|\/+$/g, '');
+        if (!excludedSlugs.has(slug) && !seen.has(slug) && slugTitles.has(slug)) {
+          seen.add(slug);
+          out.push({
+            slug,
+            label: entry.label || slugTitles.get(slug),
+            title: slugTitles.get(slug),
+          });
+        }
+      } else if (entry.autogenerate && entry.autogenerate.directory) {
+        const prefix = `${String(entry.autogenerate.directory).replace(/^\/+|\/+$/g, '')}/`;
+        for (const slug of allSlugs) {
+          if (slug.startsWith(prefix) && !excludedSlugs.has(slug) && !seen.has(slug)) {
+            seen.add(slug);
+            out.push({
+              slug,
+              label: slugTitles.get(slug),
+              title: slugTitles.get(slug),
+              subgroup: entry.label || '',
+            });
+          }
+        }
+      } else if (Array.isArray(entry.items)) {
+        collectItems(entry.items, out);
+      }
+    }
+  }
+
+  const sections = [];
+  for (const group of sidebar) {
+    const items = [];
+    collectItems(group.items || [group], items);
+    if (items.length > 0) {
+      sections.push({
+        id: toSlugSegment(group.label || `section-${sections.length + 1}`),
+        label: group.label || 'Documentation',
+        items,
+      });
+    }
+  }
+
+  return {
+    version: pkg.version || '1.7.0',
+    generatedDate: new Date().toISOString().slice(0, 10),
+    sections,
+  };
+}
+
 function main() {
   fs.rmSync(TARGET_DOCS, { recursive: true, force: true });
   fs.rmSync(TARGET_ASSETS, { recursive: true, force: true });
+  fs.rmSync(TARGET_GENERATED, { recursive: true, force: true });
   fs.rmSync(TARGET_PUBLIC, { recursive: true, force: true });
 
   fs.mkdirSync(TARGET_DOCS, { recursive: true });
   fs.mkdirSync(TARGET_ASSETS, { recursive: true });
+  fs.mkdirSync(TARGET_GENERATED, { recursive: true });
   fs.mkdirSync(TARGET_PUBLIC, { recursive: true });
 
   // Logo for Starlight config
@@ -168,6 +281,7 @@ function main() {
 
   const files = walkMarkdown(SOURCE_DOCS);
   const fileMap = new Map();
+  const slugTitles = new Map();
   for (const f of files) {
     fileMap.set(f.rel, toTargetRelPath(f.rel));
   }
@@ -187,6 +301,8 @@ function main() {
     }
 
     const title = extractTitle(raw, f.rel);
+    const slugKey = targetRel.replace(/\.(md|mdx)$/, '');
+    slugTitles.set(slugKey, title);
     let body = stripLeadingH1(raw);
     body = stripGeneratedToc(body);
     body = rewriteLinks(body, f.rel, fileMap);
@@ -217,74 +333,46 @@ function main() {
       frontmatter = [
         '---',
         `title: ${yamlEscape(title)}`,
-        'description: Open-source, multi-backend compiler for DMN 1.3 / 1.5 / 1.6 targeting Java, Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams, and gRPC.',
+        'description: Open-source, multi-backend compiler for DMN 1.3 / 1.5 / 1.6 targeting Java, Rust, WebAssembly, Spark SQL, Flink SQL, DuckDB SQL, Microsoft KQL, Kafka Streams, and gRPC.',
         'hero:',
         '  title: DMN Compiler Toolkit',
-        '  tagline: Compile DMN 1.3 / 1.5 / 1.6 XML and .decision DSL once into verified Java, standalone Rust, WebAssembly, Spark SQL, Flink SQL, Kafka Streams, or gRPC — grounded in 3,439 / 3,439 official OMG TCK conformance.',
+        '  tagline: Compile DMN 1.3 / 1.5 / 1.6 XML and .decision DSL once into portable DMNIR v1.0 or native Java, Rust, WebAssembly, SQL, KQL, Kafka Streams, and gRPC targets.',
         '  image:',
         '    file: ../../assets/finmsg-logo.svg',
         '  actions:',
-        '    - text: Get Started',
+        '    - text: Quickstart',
         `      link: ${BASE_PATH}/getting-started/`,
         '      icon: right-arrow',
         '      variant: primary',
-        '    - text: Live WASM Playground',
+        '    - text: Try the Playground',
         `      link: ${BASE_PATH}/playground/`,
         '      icon: laptop',
         '      variant: secondary',
-        '    - text: TCK Conformance',
-        `      link: ${BASE_PATH}/tck-conformance/`,
-        '      icon: approve-check',
-        '      variant: secondary',
-        '    - text: Performance & Benchmarks',
-        `      link: ${BASE_PATH}/guides/performance-and-benchmarks/`,
+        '    - text: Evaluate the Toolkit',
+        `      link: ${BASE_PATH}/architecture/toolkit-assets-and-differentiators/`,
         '      icon: open-book',
         '      variant: secondary',
         '---',
       ].join('\n');
 
-      const badgeAndAssetPanels = [
+      const assetCardsAndPersonas = [
         "import { CardGrid, LinkCard } from '@astrojs/starlight/components';",
-        '',
-        '<div class="dmn-badge-strip not-content">',
-        '  <a href="https://central.sonatype.com/artifact/io.finmsg.dmn/dmn-compiler" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/maven-central/v/io.finmsg.dmn/dmn-compiler.svg?color=0284c7&label=Maven%20Central" alt="Maven Central" /></a>',
-        `  <a href="${BASE_PATH}/tck-conformance/"><img src="https://img.shields.io/badge/OMG%20DMN%20TCK-100%25%20(8%20Backends)-16a34a" alt="OMG DMN TCK 100% across 8 backends" /></a>`,
-        `  <a href="${BASE_PATH}/guides/performance-and-benchmarks/"><img src="https://img.shields.io/badge/Performance-69M%2B%20ops%2Fs%20Rust%20%7C%2013.7M%20Java-0ea5e9" alt="High Performance" /></a>`,
-        `  <a href="${BASE_PATH}/guides/developer-guide/"><img src="https://img.shields.io/badge/Java-25%2B-f89820?logo=openjdk&logoColor=white" alt="Java 25+" /></a>`,
-        `  <a href="${BASE_PATH}/guides/rust-generator-guide/"><img src="https://img.shields.io/badge/Rust-Zero--Crate%20%2B%20WASM-dea584?logo=rust&logoColor=black" alt="Rust and WebAssembly" /></a>`,
-        `  <a href="${BASE_PATH}/guides/flink-sql-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Flink%20SQL-100%25%20Native-e6526f?logo=apacheflink&logoColor=white" alt="Apache Flink SQL" /></a>`,
-        `  <a href="${BASE_PATH}/guides/kafka-streams-developer-guide/"><img src="https://img.shields.io/badge/Apache%20Kafka%20Streams-4.x%20Lossless-231f20?logo=apachekafka&logoColor=white" alt="Apache Kafka Streams 4.x" /></a>`,
-        `  <a href="${BASE_PATH}/sparksql-architecture/"><img src="https://img.shields.io/badge/Apache%20Spark%20SQL-100%25%20Native-e25a1c?logo=apachespark&logoColor=white" alt="Apache Spark SQL" /></a>`,
-        `  <a href="${BASE_PATH}/architecture/backend-parity-matrix/"><img src="https://img.shields.io/badge/gRPC-Generic%20%26%20Typed-244c5a?logo=grpc&logoColor=white" alt="gRPC" /></a>`,
-        '  <a href="https://github.com/finmsg-io/dmn-compiler-toolkit/blob/main/LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0284c7" alt="License: Apache 2.0" /></a>',
-        '</div>',
         '',
         '## Key Assets',
         '',
         '<CardGrid>',
-        `  <LinkCard title="TCK Compliance" description="3,439 / 3,439 (100.00%) official OMG DMN TCK cases verified across all 8 execution backends (27,512 / 27,512 outcomes)." href="${BASE_PATH}/tck-conformance/" />`,
-        `  <LinkCard title="Performance Benchmark Results" description="Verified cross-provider JMH, standalone Rust (68.99M–263.2M ops/s), Arrow FFI, Spark SQL, and Flink SQL benchmarks." href="${BASE_PATH}/guides/performance-and-benchmarks/" />`,
-        `  <LinkCard title="WebAssembly Playground" description="Execute zero-dependency .wasm DMN models live in your browser with interactive inputs, benchmarks, and artifact downloads." href="${BASE_PATH}/playground/" />`,
-        `  <LinkCard title="Compatibility Matrix" description="Exact backend capabilities, execution semantics, and parity boundaries across JVM, Rust, WASM, Spark, Flink, and gRPC." href="${BASE_PATH}/architecture/backend-parity-matrix/" />`,
+        `  <LinkCard title="Portable Artifacts (DMNIR v1.0)" description="Frozen Protobuf IR with bit-for-bit Java ↔ Rust SHA-256 parity and lossless DMN 1.3 / 1.5 / 1.6 XML export." href="${BASE_PATH}/dmnir/" />`,
+        `  <LinkCard title="11 Execution Targets" description="Java, standalone Rust, WebAssembly, Spark SQL, Flink SQL, DuckDB SQL, Microsoft KQL, Kafka Streams 4.x, and gRPC." href="${BASE_PATH}/architecture/backend-parity-matrix/" />`,
+        `  <LinkCard title="Authoring & Diff Workflow" description=".decision DSL with inline tests, policy replay diff, KQL reverse import, VS Code extension, and 17-tool MCP server." href="${BASE_PATH}/guides/decision-authoring-tutorial/" />`,
+        `  <LinkCard title="Verification & Conformance" description="3,439-case OMG DMN TCK evidence and optional OR-Tools CP-SAT table proofs and counterfactual solving." href="${BASE_PATH}/tck-conformance/" />`,
         '</CardGrid>',
         '',
-        '## Choose Your Path',
-        '',
-        '<CardGrid>',
-        `  <LinkCard title="DMN Modeler & Analyst" description="Author readable .decision models with inline tests, scenario synthesis, and VS Code support." href="${BASE_PATH}/guides/modeler-guide/" />`,
-        `  <LinkCard title="Java & JVM Developer" description="Embed the compiler, interpreter, or generated Java classes; run dmnc on JVM or GraalVM Native." href="${BASE_PATH}/guides/developer-guide/" />`,
-        `  <LinkCard title="Rust & WebAssembly Developer" description="Compile portable DMNIR v1.0 into zero-dependency Rust crates, Arrow FFI, or browser/edge .wasm." href="${BASE_PATH}/guides/rust-generator-guide/" />`,
-        `  <LinkCard title="Data & Streaming Engineer" description="Run DMN in Apache Kafka Streams 4.x, or compile into pure-CTE Apache Spark SQL and Apache Flink SQL with zero UDFs." href="${BASE_PATH}/guides/kafka-streams-developer-guide/" />`,
-        `  <LinkCard title="Enterprise Architect" description="Review architecture specs, ADRs, backend parity boundaries, and TCK conformance evidence." href="${BASE_PATH}/guides/architect-guide/" />`,
-        `  <LinkCard title="IDE & AI Tooling Integrator" description="Connect VS Code (dmn-lsp) or agentic workflows via the workspace-sandboxed MCP server." href="${BASE_PATH}/guides/mcp-server-tutorial/" />`,
-        `  <LinkCard title="Decision Authoring & Delivery Tutorial" description="End-to-end walkthrough: scaffold, author in VS Code & Antigravity MCP, test, diff, compile DMNIR, and run in Java, Generated Java & gRPC." href="${BASE_PATH}/guides/decision-authoring-tutorial/" />`,
-        '</CardGrid>',
       ].join('\n');
 
-      // Replace the plain-Markdown Choose Your Path table with badges, Key Assets panels, and persona LinkCards
+      // Prepend the 4 Key Asset LinkCards before the compact Choose Your Path section
       outBody = outBody.replace(
-        /## Choose Your Path[\s\S]*?(?=\n---\n)/,
-        badgeAndAssetPanels
+        '## Choose Your Path',
+        `${assetCardsAndPersonas}## Choose Your Path`
       );
     } else if (f.rel === 'playground.md') {
       frontmatter = [
@@ -302,7 +390,16 @@ function main() {
     fs.writeFileSync(outFull, `${frontmatter}\n\n${outBody}`, 'utf8');
   }
 
-  console.log(`Synced ${files.length} Markdown docs and static assets to docs-site/`);
+  const manifest = buildPrintManifest(slugTitles);
+  fs.writeFileSync(
+    path.join(TARGET_GENERATED, 'print-manifest.json'),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  );
+  const totalChapters = manifest.sections.reduce((acc, sec) => acc + sec.items.length, 0);
+  console.log(
+    `Synced ${files.length} Markdown docs, print manifest (${manifest.sections.length} sections, ${totalChapters} chapters), and static assets to docs-site/`
+  );
 }
 
 main();
