@@ -195,6 +195,50 @@ class DmnFlinkSqlGeneratorIntegrationTest {
 		assertThat((BigDecimal) decoded).isEqualByComparingTo("55"); // 1+4+9+16+25
 	}
 
+	@Test
+	void literalForLoopPreservesOrderDuplicatesAndNullsWithParallelExecution() throws Exception {
+		String dsl = """
+				model OrderedLoop
+				namespace "urn:flink:ordered-loop"
+				type Numbers list<number>
+				input Value: number
+				decision Multiples: Numbers
+				  requires Value
+				  = for x in [2, 3, 4, 5] return x * Value
+				decision WithNulls: Numbers
+				  requires Value
+				  = for x in [5, 2, 5, 3] return if x = 2 then null else x * Value
+				""";
+		DmnCompilationResult compiled = new DmnCompiler()
+				.compile(new DmnSource(DmnSourceId.of("memory:ordered-loop.decision"), dsl.getBytes()));
+		assertThat(compiled.hasErrors()).isFalse();
+		var generated = new DmnFlinkSqlGenerator().generate(compiled.optimizedRuntimeModel().orElseThrow(),
+				DmnFlinkSqlGeneratorOptions.pureCte("ordered_inputs", slotNames(compiled)));
+		assertThat(generated.allNative()).isTrue();
+		assertThat(generated.allDecisionsSql()).doesNotContain("ARRAY_AGG");
+		TableEnvironment env = TableEnvironment.create(EnvironmentSettings.inBatchMode());
+		env.getConfig().set("parallelism.default", "4");
+		env.createTemporaryView("ordered_inputs",
+				env.fromValues(DataTypes.ROW(DataTypes.FIELD("Value", DataTypes.DECIMAL(38, 10))),
+						Row.of(new BigDecimal("10")), Row.of(new BigDecimal("-3")), Row.of(BigDecimal.ZERO)));
+		List<Row> rows = collect(env, generated.allDecisionsSql());
+		assertThat(rows).hasSize(3);
+		for (Row row : rows) {
+			BigDecimal value = (BigDecimal) row.getField("Value");
+			Object[] multiples = (Object[]) row.getField("Multiples");
+			assertThat(multiples).hasSize(4);
+			for (int i = 0; i < multiples.length; i++) {
+				assertThat((BigDecimal) multiples[i]).isEqualByComparingTo(value.multiply(BigDecimal.valueOf(i + 2)));
+			}
+			Object[] withNulls = (Object[]) row.getField("WithNulls");
+			assertThat(withNulls).hasSize(4);
+			assertThat((BigDecimal) withNulls[0]).isEqualByComparingTo(value.multiply(BigDecimal.valueOf(5)));
+			assertThat(withNulls[1]).isNull();
+			assertThat((BigDecimal) withNulls[2]).isEqualByComparingTo(value.multiply(BigDecimal.valueOf(5)));
+			assertThat((BigDecimal) withNulls[3]).isEqualByComparingTo(value.multiply(BigDecimal.valueOf(3)));
+		}
+	}
+
 	private static BigDecimal toDecimal(Object value) {
 		if (value instanceof BigDecimal bd) {
 			return bd;
