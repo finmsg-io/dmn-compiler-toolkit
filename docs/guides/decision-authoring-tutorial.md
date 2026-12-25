@@ -133,7 +133,7 @@ test "Borderline standard payment requires manual review" {
 
 ---
 
-## 3. Use the Antigravity MCP Plugin & DMN Workbench App (`15` Tools)
+## 3. Use the Antigravity MCP Plugin & DMN Workbench App (`17` Tools)
 
 The same `dmn-lsp-1.7.0-server.jar` runs as a workspace-sandboxed, read-only-by-default **Model Context Protocol (`2025-03-26`)** server (`--mcp`) with an embedded interactive **DMN Workbench MCP App** (`ui://dmn/workbench.html`).
 
@@ -171,7 +171,7 @@ Configure `~/.gemini/config/plugins/dmn-workbench/mcp_config.json` (include `dmn
 
 *(Add `"--allow-write"` only if you want MCP tools to write `.dmnir`, `.dmn` XML, or `.decision` files inside `--workspace`. For Codex or other plain-MCP hosts, see [Codex Plain-MCP Setup](codex-mcp-setup.md).)*
 
-### 3.2 Example Prompts Across All 15 MCP Tools
+### 3.2 Example Prompts Across All 17 MCP Tools
 
 - **Visual Workbench:** *"Open the DMN Workbench on `model/policy-v1.decision`"* (`dmn_workbench` — includes DRG viewer, Evaluator, Diagnostics/Tests, Policy Diff, Convert & Export, and the **KQL / SQL Preview** tab).
 - **Live target preview:** *"Preview `model/policy-v1.decision` as a Microsoft KQL stored function"* (`dmn_preview_target`).

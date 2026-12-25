@@ -1,11 +1,11 @@
 # Roadmap
 
-Last reviewed: 2026-12-22
+Last reviewed: 2026-12-25
 
 <!-- generated-toc:start -->
 ## Table of contents
 
-- [`v1.7.0` (Ready for Release) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish](#v170)
+- [`v1.7.0` (Released) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish](#v170)
 - [`v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance](#v160)
 - [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
 - [`v1.5.1` — Release Evidence Hardening, Astro Starlight Docs & Playground Polish](#v151)
@@ -18,7 +18,7 @@ Last reviewed: 2026-12-22
 <!-- generated-toc:end -->
 
 <a id="v170"></a>
-## `v1.7.0` (Ready for Release) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish
+## `v1.7.0` (Released) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish
 
 - [x] **Microsoft KQL Backend (`KQL-01`–`KQL-04`, [ADR-0029](architecture/adr/adr-0029-microsoft-kql-backend.md)):** Pure-KQL generator (`dmn-generator-kql`) for Azure Data Explorer, Microsoft Fabric Real-Time Intelligence, and Microsoft Sentinel (`128-bit decimal`, `.create-or-alter function`, `DmnTargetPreflight`, `dmnc compile --target kql`, `3,439 / 3,439` native pure KQL lowering, live Docker Kustainer parity on CI, Sentinel example & [Microsoft KQL Developer Guide](guides/kql-developer-guide.md))
 - [x] **KQL-to-DMN Reverse Compiler & Rule Auditor (`IDEA-029` MVP):** `DmnKqlImporter`, `dmnc import --from kql --verify-cpsat`, and MCP tool `dmn_import_kql` lifting stateless KQL `case`/`iff`/`extend`/`where`/`in`/`between` rules into compiling `.decision` models while isolating stateful `summarize`/`join` stages

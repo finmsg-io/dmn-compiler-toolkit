@@ -35,6 +35,9 @@ permissions:
 
 jobs:
   build-dmnc:
+    # Release tags (v*) already build, verify, and publish all 3-OS dmnc archives in publish-release.yml.
+    # Skip here on tag pushes to avoid competing for hosted macOS arm64 runners simultaneously.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     strategy:
       fail-fast: false
       matrix:

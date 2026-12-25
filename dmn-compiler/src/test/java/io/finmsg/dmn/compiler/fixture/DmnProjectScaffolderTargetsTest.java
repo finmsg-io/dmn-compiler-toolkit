@@ -23,7 +23,7 @@ class DmnProjectScaffolderTargetsTest {
 	void scaffoldsAllSupportedTargetsViaCli(@TempDir Path tmp) throws Exception {
 		Map<String, String> expectedFileByTarget = Map.of("kafka", "kafka/DecisionEnrichmentTopology.java", "spark",
 				"spark/run-spark-sql.py", "flink", "flink/run-flink-sql.sql", "kql", "kql/deploy-kql-function.kql",
-				"rust", "rust/Cargo.toml", "wasm", "web/run-wasm.mjs");
+				"duckdb", "duckdb/run-duckdb.sql", "rust", "rust/Cargo.toml", "wasm", "web/run-wasm.mjs");
 
 		for (var entry : expectedFileByTarget.entrySet()) {
 			String target = entry.getKey();

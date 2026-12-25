@@ -258,8 +258,8 @@ export default defineConfig({
             { label: 'VS Code tutorial', slug: 'guides/vscode-plugin-tutorial' },
             { label: 'Test data & load generation', slug: 'guides/test-data-generation-guide' },
             { label: 'Table verification & counterfactuals', slug: 'guides/ortools-formal-verification-guide' },
-            { label: 'Compare decision versions', link: '/reference/cli-commands/#generate-datasets--replay-policy-diffs' },
-            { label: 'Import KQL rules', link: '/reference/cli-commands/#import-legacy-kql--audit-table-health' },
+            { label: 'Compare decision versions', link: '/guides/test-data-generation-guide/#7-comparing-decision-versions-and-ci-regression-gates' },
+            { label: 'Import KQL rules', link: '/guides/kql-developer-guide/#7-importing-legacy-kql-rules' },
           ],
         },
         {

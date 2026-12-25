@@ -159,9 +159,9 @@ Supported `--distribution` profiles:
 
 ---
 
-## 7. Using Generated Data in CI Regression Gates
+## 7. Comparing Decision Versions and CI Regression Gates
 
-Once generated, run your inline tests and `fixture/v1` suites automatically on every commit:
+Once generated, run your inline tests and `fixture/v1` suites automatically on every commit, and compare baseline vs. candidate policy revisions with `dmnc diff` (or MCP tool `dmn_diff_policy`):
 
 ```bash
 # Run all inline tests (or only tests affected by a changed decision)
@@ -173,7 +173,17 @@ dmnc diff model/policy-v1.decision model/policy-v2.decision \
   --dataset fixtures/cases.fixture.json \
   --format pr-md \
   --fail-on-output-change
+
+# Emit machine-readable JSON evidence and a deterministic replay bundle, gating on trace drift
+dmnc diff model/policy-v1.decision model/policy-v2.decision \
+  --dataset fixtures/cases.fixture.json \
+  --format json \
+  --evidence build/diff-evidence.json \
+  --bundle-out build/replay-bundle.json \
+  --fail-on-trace-change
 ```
+
+`dmnc diff` evaluates both revisions with FEEL-aware equality, separating output changes, runtime errors, and trace-only rule-selection deltas. See [CLI Commands Reference](../reference/cli-commands.md) and [Diagnostics & Result Formats](../reference/diagnostics-and-results.md) for exit codes and JSON schemas.
 
 ---
 

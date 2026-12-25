@@ -127,3 +127,23 @@ DmnKqlGeneratorResult result = new DmnKqlGenerator().generate(compiled.optimized
 - **Official OMG DMN TCK lowering (`-Ptck,tck-kql`):** `3,439 / 3,439 (100.00%)` native pure KQL lowering (`0` fallback) verified by `KqlTckExecutionTest`.
 - **Live Docker Kustainer execution parity:** `DmnKqlKustainerParityTest` boots `mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest` via Testcontainers on Docker-enabled hosts and GitHub Actions Ubuntu CI, executing both `TABULAR_QUERY` and `.create-or-alter function` `STORED_FUNCTION` over HTTP `/v1/rest/mgmt` and `/v2/rest/query` and asserting exact 128-bit `BigDecimal` / `string` / `bool` parity against `DmnRuntime`.
 - **End-to-end Sentinel example:** see `examples/kql-sentinel-enrichment/` (CI-verified by `KqlSentinelExampleTest`).
+
+---
+
+## 7. Importing Legacy KQL Rules
+
+To audit or modernize existing Microsoft Sentinel, ADX, or Fabric KQL detection rules, reverse-compile stateless KQL logic into `.decision` DSL with `dmnc import --from kql` (or MCP tool `dmn_import_kql`):
+
+```bash
+dmnc import sentinel-alert.kql \
+  --from kql \
+  --model SentinelAlert \
+  --out sentinel-alert.decision \
+  --verify-cpsat \
+  --format json
+```
+
+- **Stateless rule lifting (`DmnKqlImporter`):** Lifts `let` scalar constants, `let` helper functions (`bkm` + `uses`), `datatable`, `extend`, `where`, `case(...)`, nested `iff(...)`, `in`/`!in`, and `between` expressions into compiling `.decision` models.
+- **Stateful stage isolation:** Stateful aggregation and join operators (`summarize`, `join`, `make-series`) are automatically isolated into `upstreamFeaturePrepKql` with explicit `KQL_FEATURE_PREP_SPLIT` diagnostics rather than silently dropped.
+- **Formal table auditing (`--verify-cpsat`):** When `dmn-verifier-ortools` is on the classpath, `--verify-cpsat` immediately proves completeness, overlaps, and unreachable rules on the lifted decision tables.
+- **Verified round-trip equivalence:** Tested across a 15-rule Sentinel/ADX corpus (`DmnKqlImporterTest`) and bi-directional KQL → `.decision` → KQL equivalence against live Docker Kustainer (`DmnKqlRoundTripKustainerTest`). See [CLI Commands Reference](../reference/cli-commands.md) and [Table Verification & Counterfactuals](ortools-formal-verification-guide.md).

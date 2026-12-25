@@ -2,13 +2,13 @@
 
 ## Architecture Specification
 
-**Version 3.2 — Release `1.6.0` implementation architecture (`100.00%` self-verified TCK conformance across all 9 backends)**
+**Version 3.3 — Release `1.7.0` implementation architecture (`100.00%` self-verified TCK conformance across 11 backends)**
 
 Related normative material:
 
 - [Glossary](../glossary.md) — shared terminology and acronyms.
-- [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0029`) and their rationale.
-- [TCK conformance record](../tck-conformance.md) — pinned `3,439`-case 9-backend verification evidence (`30,951 / 30,951` outcomes).
+- [ADR guide and index](adr/generall-adr.md) — accepted decisions (`ADR-0001` through `ADR-0030`) and their rationale.
+- [TCK conformance record](../tck-conformance.md) — pinned `3,439`-case 11-backend verification evidence (`34,390 / 34,390` live execution outcomes across 10 backends + `3,439 / 3,439` pure KQL lowering with live Docker Kustainer parity).
 
 ### Portable Representation (`DMNIR v1.0`)
 
@@ -21,7 +21,7 @@ Per [ADR-0026](adr/adr-0026-structured-portable-dmnir.md) and [ADR-0027](adr/adr
 
 ## Document status
 
-Last reviewed: **2026-12-20** (reflecting `v1.6.0`).
+Last reviewed: **2026-12-25** (reflecting `v1.7.0`).
 
 Status labels:
 

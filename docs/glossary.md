@@ -354,7 +354,7 @@ Pure-Java, zero-external-LSP-framework Language Server (`dmn-lsp-*-server.jar`) 
 
 #### MCP Server (`dmn-lsp --mcp`)
 
-Workspace-sandboxed **Model Context Protocol (`2025-03-26`)** stdio server embedded in `dmn-lsp-*-server.jar`. Exposes **15 golden-contract-locked tools** (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_diff_policy`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_workbench`), read-only by default with strict `SANDBOX_VIOLATION` path containment. See [MCP Server & Workbench Tutorial](guides/mcp-server-tutorial.md).
+Workspace-sandboxed **Model Context Protocol (`2025-03-26`)** stdio server embedded in `dmn-lsp-*-server.jar`. Exposes **17 golden-contract-locked tools** (`dmn_check`, `dmn_format`, `dmn_test`, `dmn_evaluate`, `dmn_diff_policy`, `dmn_drg_graph`, `dmn_compile_dmnir`, `dmn_export_dmn_xml`, `dmn_synthesize_scenarios`, `dmn_convert_to_decision`, `dmn_list_models`, `dmn_prove_table_health`, `dmn_calibrate_thresholds`, `dmn_preview_target`, `dmn_counterfactual`, `dmn_import_kql`, `dmn_workbench`), read-only by default with strict `SANDBOX_VIOLATION` path containment. See [MCP Server & Workbench Tutorial](guides/mcp-server-tutorial.md).
 
 #### Model Validator
 

@@ -1,6 +1,6 @@
 # Backend Capability and Parity Matrix
 
-Status: implementation-aligned reference. Reviewed: 2026-12-10 (pinned TCK `83608b156ec261462f55d9826ea11bc44f3d9c7d`, 3,439 cases).
+Status: implementation-aligned reference. Reviewed: 2026-12-25 (`v1.7.0`, pinned TCK `83608b156ec261462f55d9826ea11bc44f3d9c7d`, 3,439 cases).
 This page describes representations, verified behavior and capability boundaries;
 it does not turn aggregate TCK results into guarantees for every possible model.
 
@@ -16,6 +16,7 @@ it does not turn aggregate TCK results into guarantees for every possible model.
 | Flink SQL generator (`dmn-generator-flinksql`) | Pure-CTE Apache Flink `2.3.1` Table API / SQL queries for bounded batch and append-only streaming enrichment, with optional lossless `FlinkSqlDecisionFunction` / `FlinkSqlModelFunction` | Verified on `3,439 / 3,439` native TCK cases (`-Ptck-flink`, `0` fallback) and 3-tier pure-CTE throughput benchmarks (`HashEx=0`); requires explicit `-Ptck-flink` selection (gated in `publish-release.yml`). |
 | Apache Kafka Streams `4.x` (`dmn-integration-kafka-streams`) | In-process `FixedKeyProcessor` topology integration (`DmnKafkaStreamsTopology`, `DmnKafkaStreamsEvaluator`) executing `DmnRuntime` (with optional `evaluateWithTrace`) or Generated Java (`forFunction`) | Verified on `3,439 / 3,439` official TCK cases (`-Ptck,tck-kafka`, gated in `publish-release.yml`), 16-thread concurrency, and Testcontainers KRaft broker IT. Ships built-in Lossless JSON, Protobuf, and Avro (`logicalType: decimal`) codecs (`kafka-streams` and `avro` `provided`; zero `dmn-compiler` compile deps) with `dmn.outcome/1` envelopes, headers, and `DmnTombstonePolicy`. |
 | Microsoft KQL generator (`dmn-generator-kql`) | Pure zero-UDF Kusto Query Language tabular pipelines (`AllDecisions.kql`) and `.create-or-alter function` DDL (`CreateFunction.kql`) for Azure Data Explorer, Microsoft Fabric RTI, and Microsoft Sentinel | Zero Azure SDK compile dependencies; exact 128-bit `decimal(...)` literals; FEEL 3VL null logic; `3,439 / 3,439` (`100.00%`) native pure KQL lowering (`-Ptck,tck-kql`, `0` fallback); live Docker Kustainer execution parity vs `DmnRuntime` in CI; `DmnTargetPreflight` `"kql"` profile flags external Java / recursive BKMs. |
+| DuckDB SQL generator (`dmn-generator-duckdb`) | Pure zero-UDF DuckDB SQL topologically chained CTEs (`AllDecisions.sql`) and `CREATE OR REPLACE VIEW` DDL (`DecisionsView.sql`) for local Parquet/JSONL batch replay and embedded analytics | Zero compile-time DuckDB dependencies (`duckdb_jdbc` test-scoped); exact `DECIMAL` arithmetic, `SqlRangeTreeOptimizer` binary trees, and FEEL 3VL null logic; `3,439 / 3,439` (`100.00%`) native pure DuckDB SQL lowering and live embedded `jdbc:duckdb:` execution parity (`-Ptck,tck-duckdb`, `0` fallback, `0` skipped). |
 | Optimizer (`dmn-optimizer`) | Compile-time IR transformations, not a separate execution backend | Bounded folding and simplification; backend conformance is measured after optimization. |
 
 Module responsibilities are described in the [module catalog](../modules.md).

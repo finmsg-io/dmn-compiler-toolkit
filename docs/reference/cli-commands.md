@@ -33,7 +33,7 @@ All subcommands support human-readable output (`--format text`, default) and mac
 
 | Subcommand | Exact Usage | Purpose |
 | --- | --- | --- |
-| `init` | `dmnc init <dir> [--name <project>] [--target dmnir\|kafka\|spark\|flink\|kql\|rust\|wasm]` | Scaffold a project layout for a target runtime |
+| `init` | `dmnc init <dir> [--name <project>] [--target dmnir\|kafka\|spark\|flink\|kql\|duckdb\|rust\|wasm]` | Scaffold a project layout for a target runtime |
 | `doctor` | `dmnc doctor [--format text\|json]` | Check local toolchain readiness (JDK, Cargo, optional plugins) |
 | `check` | `dmnc check <file> [--strict] [-I <dir>]` | Parse, type-check, and compile DMN XML or `.decision` models |
 | `format` | `dmnc format <file.decision> [--write\|--check]` | Canonically format `.decision` files (comment-preserving) |

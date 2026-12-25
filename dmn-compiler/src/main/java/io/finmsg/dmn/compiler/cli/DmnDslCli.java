@@ -1346,12 +1346,12 @@ public final class DmnDslCli {
 				targetDir = Path.of(a);
 			} else {
 				return usageError("init", json,
-						"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|rust|wasm]");
+						"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|duckdb|rust|wasm]");
 			}
 		}
 		if (targetDir == null) {
 			return usageError("init", json,
-					"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|rust|wasm]");
+					"Usage: dmnc init <dir> [--name <project>] [--target dmnir|kafka|spark|flink|kql|duckdb|rust|wasm]");
 		}
 		DmnProjectScaffolder.InitResult res;
 		try {

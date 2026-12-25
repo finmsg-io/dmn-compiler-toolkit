@@ -13,8 +13,8 @@ import java.util.*;
  */
 public final class DmnProjectScaffolder {
 
-	public static final Set<String> SUPPORTED_INIT_TARGETS = Set.of("dmnir", "kafka", "spark", "flink", "kql", "rust",
-			"wasm");
+	public static final Set<String> SUPPORTED_INIT_TARGETS = Set.of("dmnir", "kafka", "spark", "flink", "kql", "duckdb",
+			"rust", "wasm");
 
 	public record InitResult(Path rootDir, String target, List<String> createdFiles) {
 		public InitResult(Path rootDir, List<String> createdFiles) {
@@ -43,6 +43,7 @@ public final class DmnProjectScaffolder {
 		return switch (lower) {
 			case "sparksql", "spark-sql" -> "spark";
 			case "flinksql", "flink-sql" -> "flink";
+			case "duckdbsql", "duckdb-sql" -> "duckdb";
 			case "kafka-streams", "kafkastreams" -> "kafka";
 			case "wasm32", "webassembly" -> "wasm";
 			default -> lower;
@@ -54,7 +55,7 @@ public final class DmnProjectScaffolder {
 		String target = normalizeInitTarget(rawTarget);
 		if (!SUPPORTED_INIT_TARGETS.contains(target)) {
 			throw new IllegalArgumentException("Unsupported --target '" + rawTarget
-					+ "'. Supported targets: dmnir, kafka, spark, flink, kql, rust, wasm");
+					+ "'. Supported targets: dmnir, kafka, spark, flink, kql, duckdb, rust, wasm");
 		}
 		String safeName = (projectName == null || projectName.isBlank()) ? "DecisionPolicy" : projectName.trim();
 		Files.createDirectories(targetDir.resolve("model"));
@@ -115,7 +116,7 @@ public final class DmnProjectScaffolder {
 		};
 		String profileOut = switch (target) {
 			case "kql" -> "build/policy-v1.kql";
-			case "spark", "flink" -> "build/policy-v1.sql";
+			case "spark", "flink", "duckdb" -> "build/policy-v1.sql";
 			default -> "build/policy-v1.dmnir";
 		};
 
@@ -144,6 +145,9 @@ public final class DmnProjectScaffolder {
 			case "kql" -> """
 					# Microsoft KQL (ADX / Fabric / Sentinel) starter: kql/deploy-kql-function.kql
 					dmnc compile model/policy-v1.decision --target kql --mode function --out build/policy-v1.kql""";
+			case "duckdb" -> """
+					# Embedded DuckDB SQL pure-CTE starter: duckdb/run-duckdb.sql
+					dmnc compile model/policy-v1.decision --target duckdb --out build/policy-v1.sql""";
 			case "rust" -> """
 					# Standalone zero-crate Rust starter: rust/Cargo.toml + rust/src/main.rs
 					dmnc compile model/policy-v1.decision --out build/policy-v1.dmnir
@@ -245,6 +249,23 @@ public final class DmnProjectScaffolder {
 								"""
 								.formatted(safeName, safeName),
 						created);
+			}
+			case "duckdb" -> {
+				Files.createDirectories(targetDir.resolve("duckdb"));
+				writeIfAbsent(targetDir, "duckdb/run-duckdb.sql", """
+						-- Starter DuckDB SQL script for %s (FinMsg DMN Toolkit %s)
+						-- 1) Compile: dmnc compile model/policy-v1.decision --target duckdb --out build/policy-v1.sql
+						-- 2) Run:     duckdb < duckdb/run-duckdb.sql
+						CREATE OR REPLACE TEMP TABLE input_data AS
+						SELECT * FROM (VALUES
+						  (5000::DECIMAL(18,2),  'STANDARD'),
+						  (15000::DECIMAL(18,2), 'STANDARD'),
+						  (60000::DECIMAL(18,2), 'VIP')
+						) AS t(Amount, CustomerTier);
+
+						-- Evaluate the compiled pure-CTE SQL from build/policy-v1.sql against input_data
+						-- (or replace input_data with read_json_auto('events.jsonl') / read_parquet('events.parquet')).
+						""".formatted(safeName, DmnDslCli.CLI_VERSION), created);
 			}
 			case "rust" -> {
 				Files.createDirectories(targetDir.resolve("rust/src"));
