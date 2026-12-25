@@ -1022,6 +1022,18 @@ final class FlinkSqlExpressionEmitter {
 			return registerUnnest(fromClause.toString(), aggExpr, null);
 		}
 		RuntimeIteration it = forExpr.iterations().get(0);
+		// ARRAY_AGG over UNNEST has no ordering guarantee. Emit bounded literal
+		// iterations directly, as for constant ranges, retaining duplicates and nulls.
+		if (it.end().isEmpty() && it.source() instanceof RuntimeListExpression list && !list.elements().isEmpty()
+				&& list.elements().size() <= 64) {
+			StringJoiner elems = new StringJoiner(", ", "ARRAY[", "]");
+			for (RuntimeExpression element : list.elements()) {
+				Map<Integer, String> iterLocals = new HashMap<>(localBindings);
+				iterLocals.put(it.localSlot(), emitExpression(element, localBindings));
+				elems.add(emitExpression(forExpr.result(), iterLocals));
+			}
+			return elems.toString();
+		}
 		if (it.end().isPresent()) {
 			if (it.source() instanceof RuntimeConstant startC && it.end().get() instanceof RuntimeConstant endC
 					&& startC.kind() == RuntimeConstantKind.NUMBER && endC.kind() == RuntimeConstantKind.NUMBER) {

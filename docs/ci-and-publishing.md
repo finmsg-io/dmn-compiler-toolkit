@@ -43,7 +43,7 @@ permissions, but repository environment protection is the external approval boun
 - weekly upstream OMG DMN TCK monitoring (`.github/workflows/tck-upstream-watch.yml`) that opens or updates a tracking issue whenever the upstream TCK repository advances beyond the pinned submodule;
 - for product/build changes on feature-branch pushes (`push` where ref ≠ `refs/heads/main`), fast reactor and formatting verification (`mvn --batch-mode -Pformat verify`, without the full TCK suite);
 - for product/build changes on pull requests to `main` and pushes to `main`, one Maven reactor verification combining Spotless, module tests, coverage floors (`tools/verify_coverage_floors.py`), MCP stdio smoke tests, VS Code extension TypeScript compilation, and the complete `-Dtck.backend=all -Dtck.requireFull=true` TCK suite, retaining accounting evidence;
-- for those same pull requests and pushes to `main`, the explicit `-Ptck,tck-duckdb` gate also runs all 3,439 DuckDB live JDBC TCK cases before merge or release;
+- for those same pull requests and pushes to `main`, the explicit Flink SQL, Kafka Streams, Microsoft KQL, and DuckDB SQL TCK gates use the same commands as release verification, including all 3,439 DuckDB live JDBC cases;
 - a tracked-source drift check after the build.
 
 Documentation, prompts, repository tools and workflow-only changes run the Python
@@ -52,11 +52,13 @@ POMs, product sources, tests and missing diff information require full verificat
 Renames are expanded to deletion/addition so moving a product file into docs cannot
 hide its removal. Newer commits cancel obsolete runs on the same ref.
 
-A product CI run builds the reactor once instead of four times. All configured
+A product PR or main CI run performs one full reactor verification followed by
+targeted backend gates. All configured
 backends under `-Dtck.backend=all` execute all 3,439 official cases; filters and
-compilation rejection are not accepted as passes. Apache Flink SQL (`-Ptck-flink`)
-and Apache Kafka Streams `4.x` (`-Ptck,tck-kafka`) are additionally gated in
-`publish-release.yml`, and standalone Rust / WebAssembly (`dmn-generator-rust`) is
+compilation rejection are not accepted as passes. The explicit Flink SQL, Kafka
+Streams, KQL, and DuckDB gates run in both `ci.yml` and `publish-release.yml`;
+their commands are checked for parity by repository tooling tests.
+Standalone Rust / WebAssembly (`dmn-generator-rust`) is
 verified in `.github/workflows/rust-ci.yml`. Release verification similarly combines
 packaging and TCK checks into one clean build.
 Signing/publication remains a separate protected job rebuilding the verified tag.

@@ -11,6 +11,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Flink SQL now emits bounded literal-list `for` loops as ordered arrays, preserving source order, duplicates, and null results without relying on unordered parallel `ARRAY_AGG`. PR and main CI now run the same explicit Flink SQL, Kafka Streams, KQL, and DuckDB TCK gates as release verification.
+
+### Fixed
+
 - **DuckDB `distinct values` ordering:** the first `v1.7.0` Linux release run reached `3,438 / 3,439` live `jdbc:duckdb:` TCK parity because `LIST_DISTINCT` does not guarantee element order. `distinct values` now keeps first-occurrence order and a single `null` at its first position, matching the Java runtime (`DmnDuckDbGeneratorTest.distinctValuesPreservesFirstOccurrenceOrderAndNulls`). `3,439 / 3,439` was reproduced locally with the fix; Linux CI confirmation is pending. The `union` built-in uses the same first-position idiom and still drops `null` (not covered by the TCK).
 
 ## [1.7.0] — 2026-12-22

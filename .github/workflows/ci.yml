@@ -81,6 +81,18 @@ jobs:
         if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         run: mvn --batch-mode -Pformat,tck -Dtck.backend=all -Dtck.requireFull=true -Dtck.timeoutSeconds=120 verify
 
+      - name: Verify complete Apache Flink SQL TCK gate before merge
+        if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        run: mvn --batch-mode -Ptck,tck-flink -pl dmn-tck-runner -am -Dtest=OfficialTckSuiteTest -DfailIfNoTests=false -Dtck.requireFull=true test
+
+      - name: Verify complete Apache Kafka Streams TCK gate before merge
+        if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        run: mvn --batch-mode -Ptck,tck-kafka -pl dmn-tck-runner -am -Dtest=KafkaStreamsTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Verify complete Microsoft KQL TCK gate before merge
+        if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        run: mvn --batch-mode -Ptck,tck-kql -pl dmn-tck-runner -am -Dtest=KqlTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
+
       - name: Verify complete DuckDB SQL TCK gate before merge
         if: steps.impact.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         run: mvn --batch-mode -Ptck,tck-duckdb -pl dmn-tck-runner -am -Dtest=DuckDbTckExecutionTest -Dsurefire.failIfNoSpecifiedTests=false test
