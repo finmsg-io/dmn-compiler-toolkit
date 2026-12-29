@@ -1,10 +1,11 @@
 # Roadmap
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-29
 
 <!-- generated-toc:start -->
 ## Table of contents
 
+- [`v1.8.0` (Planned) — Ecosystem Packaging & Enterprise Adoption](#v180)
 - [`v1.7.0` (Released) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish](#v170)
 - [`v1.6.0` — Apache Kafka Streams 4.x Integration & OMG DMN TCK 3,439 Conformance](#v160)
 - [`v1.5.2` — Adoption Workflow, Explainability, Policy Replay & Unified Decision DevX](#v152)
@@ -16,6 +17,16 @@ Last reviewed: 2026-12-25
 - [`v1.1.0` — Spark SQL & gRPC Backends](#v110)
 - [`v1.0.0` — Compiler Foundation, 100% Java TCK & Static Optimizer](#v100)
 <!-- generated-toc:end -->
+
+<a id="v180"></a>
+## `v1.8.0` (Planned) — Ecosystem Packaging & Enterprise Adoption
+
+- [x] **P0 — Conformance & Release Hardening:** Finish post-`1.7.0` DuckDB `distinct values` ordering (`3,439 / 3,439` live `jdbc:duckdb:` parity) and Flink SQL ordered literal-list `for` loop fixes; align PR, `main`, and release TCK gates (Flink SQL, Kafka Streams, KQL, DuckDB) with Linux CI confirmation and regression coverage for ordering, duplicates, and nulls
+- [ ] **P1 — dbt Packaging MVP (`IDEA-032`, `dmn-packaging-dbt`):** Start with **DuckDB** for local adoption and add **Spark SQL** packaging; emit single-model SQL, `{{ source() }}` / `{{ ref() }}` bindings, `_models.yml` schema metadata with canonical `DMNIR v1.0` SHA-256 digest provenance, and fixture-derived dbt 1.8+ unit tests passing pinned `dbt build` in CI (including decimal, null, and policy-error cases). *(Multi-model DRG packaging and additional warehouse dialects deferred.)*
+- [ ] **P1 — IntelliJ Platform Plugin MVP (`IDEA-028`, `editors/intellij`):** Community & Ultimate IntelliJ plugin via **LSP4IJ** driving out-of-process `dmn-lsp` with `.decision` highlighting, live diagnostics, navigation/rename, formatting, inline `test` runner (`SMTestRunner`), compile/export/convert actions, offline read-only DRD preview, installable plugin ZIP, and reliable server startup/restart. *(Full VS Code workbench parity and graphical editing deferred.)*
+- [ ] **P1 (Pilot-Gated) — Dapr Integration MVP (`IDEA-033`, `dmn-integration-dapr`):** Conditional on concrete adopter demand; native gRPC deployment templates plus a thin Pub/Sub `AppCallback` adapter with explicit `dmn.outcome/1` retry and error-routing behavior, backed by local container integration tests (invocation, event processing, duplicate delivery, failure routing, and latency overhead). *(Configuration-driven hot reload and substantial Workflow SDK integration deferred.)*
+- [ ] **P2 — Policy Replay Adoption Example:** End-to-end documented, CI-tested workflow: author a policy, generate a dbt package, replay two versions over a historical dataset, and produce a reviewable change report with exact changed-row counts and model provenance
+- [ ] *(Optional Stretch — pick at most one)* **Smart Payment Routing & Liquidity Optimizer Showcase (`IDEA-013`)** OR **Cloud & Distributed Benchmark Harness — Phase 1 (`IDEA-030`)** (narrowly scoped with one reproducible runner). *(Python wheels `IDEA-025`, Polars `IDEA-024`, Go `IDEA-026`, and hosted customer sandbox `IDEA-031` deferred to `v1.9.0+`.)*
 
 <a id="v170"></a>
 ## `v1.7.0` (Released) — Microsoft KQL, DuckDB SQL, OR-Tools CP-SAT, DevX & Starlight Polish
